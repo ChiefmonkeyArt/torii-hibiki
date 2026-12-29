@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tools/dev-server.mjs — local stand-in for the nginx fragment: serves web/
+// tools/dev-server.mjs — local stand-in for the Caddy site: serves web/
 // under /hibiki/ with the same headers install.sh writes, and proxies the
 // service paths to the feed service. Development only.
 import http from 'node:http';

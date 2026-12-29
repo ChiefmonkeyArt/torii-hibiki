@@ -115,3 +115,16 @@ test('ingest prune applies the content, engagement and deletion windows', async 
   ing.prune();
   assert.deepEqual(ids(db.getByFilters({})), ids([post, mine, fresh, del]));
 });
+
+test('publish goes to the owner\'s relays; the node relay is optional (ADR-0007)', async () => {
+  const { makeIngest } = await import('../src/ingest.mjs');
+  const dead = (n) => `ws://127.0.0.1:${n}`; // closed ports: nothing leaves the machine
+  const to = async (primaryRelay, ownerRelays) => {
+    const ing = makeIngest({ cfg: { owner, primaryRelay, indexRelays: [dead(1), dead(2), dead(3)] }, store: new EventStore({ database: new HibikiEventDatabase(':memory:') }) });
+    ing.graph.ownerRelays = ownerRelays;
+    return (await ing.publish(mk(1, 100, [], ownerSk), 50)).map((r) => r.relay);
+  };
+  assert.deepEqual(await to('', [dead(4), dead(5)]), [dead(4), dead(5)], 'only the owner\'s relays');
+  assert.deepEqual(await to('', []), [dead(2), dead(3)], 'the general index relays until the list is known');
+  assert.deepEqual(await to(dead(6), [dead(4)]), [dead(6), dead(4)], 'a node relay, when set, comes first');
+});

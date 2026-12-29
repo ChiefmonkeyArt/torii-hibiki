@@ -31,15 +31,14 @@ export function loadConfig(env = process.env) {
   return Object.freeze({
     owner,
     secret: Buffer.from(secret, 'hex'),
-    host: '127.0.0.1', // loopback only, nginx fronts it
+    host: '127.0.0.1', // loopback only, Caddy fronts it
     port,
     dataDir: env.HIBIKI_DATA || '/var/lib/hibiki',
-    // Shared node relay first (the Suite strfry), then public index relays used
-    // only to discover NIP-65 lists the node relay does not have yet.
-    primaryRelay: env.HIBIKI_PRIMARY_RELAY || 'ws://127.0.0.1:7777',
-    publicRelay: env.HIBIKI_PUBLIC_RELAY || '',
+    // Optional relay of the node's own, read first and always published to.
+    // Empty (the default, ADR-0007): the owner's relays, then the index relays.
+    primaryRelay: list(env.HIBIKI_PRIMARY_RELAY, '')[0] || '',
     indexRelays: list(env.HIBIKI_INDEX_RELAYS, 'wss://purplepag.es wss://relay.damus.io wss://nos.lol'),
-    origin: (env.HIBIKI_ORIGIN || '').replace(/\/+$/, ''), // e.g. https://chiefmonkey.art
+    origin: (env.HIBIKI_ORIGIN || '').replace(/\/+$/, ''), // e.g. https://hibiki.example.com
     basePath: '/hibiki',
     imgBackend: ['auto', 'sharp', 'vips', 'copy'].includes(env.HIBIKI_IMG_BACKEND) ? env.HIBIKI_IMG_BACKEND : 'auto',
     imgCacheBytes: Number(env.HIBIKI_IMG_CACHE_MB || 512) * 1024 * 1024,

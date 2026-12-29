@@ -1,4 +1,4 @@
-// server.mjs — Hibiki feed service. Loopback HTTP behind nginx.
+// server.mjs — Hibiki feed service. Loopback HTTP behind Caddy.
 //   /hibiki/api/*    owner API (session cookie from NIP-98 login)
 //   /hibiki/img/*    signed image proxy (re-encoded WebP, EXIF stripped)
 //   /hibiki/media/*  signed tap-to-play audio/video proxy with Range

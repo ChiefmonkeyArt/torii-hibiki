@@ -1,6 +1,6 @@
 # ADR-0002: Owner-approved Hibiki deploys run by the agent
 
-- **Status:** Accepted (2026-10-27; shipped in v0.2.4)
+- **Status:** Retired by [ADR-0007](0007-hibiki-on-kobo.md) in v0.2.15; the server it covered is gone. Was Accepted (2026-10-27; shipped in v0.2.4)
 - **Applies to:** the owner's own node, `chiefmonkey.art`, only. Other operators are never touched.
 - **Relates to:** Torii Quest ADR-0101 (deploy-only key with a forced command), ADR-0102 (admin key), ADR-0106 (never force-update; deploys are manual only).
 
