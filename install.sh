@@ -46,9 +46,10 @@ envval() { [[ -f "$2" ]] && sed -n "s/^$1=//p" "$2" | tail -n1 | tr -d "\"' \r" 
 
 # ---- preflight -------------------------------------------------------------
 for f in VERSION web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js web/signer.js web/qr.mjs \
-         service/package.json service/package-lock.json service/src/server.mjs service/src/eventdb.mjs service/src/schema.mjs service/src/compact.mjs service/src/links.mjs service/src/signerhop.mjs service/src/imgworker.mjs; do
+         service/package.json service/package-lock.json service/src/server.mjs service/src/eventdb.mjs service/src/schema.mjs service/src/compact.mjs service/src/links.mjs service/src/signerhop.mjs service/src/imgworker.mjs service/src/emoji.mjs service/src/emoji.json; do
   [[ -f "$SRC/$f" && ! -L "$SRC/$f" ]] || die "missing or symlinked $f"
 done
+for f in "$SRC"/web/stickers/*.webp; do [[ -f "$f" && ! -L "$f" ]] || die "missing or symlinked sticker ${f#$SRC/}"; done
 for f in "$SRC"/web/sec-*.js; do [[ -f "$f" && ! -L "$f" ]] || die "missing or symlinked napplet part ${f#$SRC/}"; done
 VERSION="$(head -c 32 "$SRC/VERSION" | tr -d '[:space:]')"
 [[ "$VERSION" =~ ^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ ]] || die "invalid VERSION '$VERSION'"
@@ -106,14 +107,15 @@ NODE="$NODE_BIN/node"; NPM="$NODE_BIN/npm"; export PATH="$NODE_BIN:$PATH"
 
 # ---- release -----------------------------------------------------------------
 RELEASE_DIR="${RELEASES}/$(date -u +%Y%m%d-%H%M%S)"
-install -d -m 0755 "$RELEASES" "$RELEASE_DIR" "$RELEASE_DIR/web/fonts" "$RELEASE_DIR/service/src"
+install -d -m 0755 "$RELEASES" "$RELEASE_DIR" "$RELEASE_DIR/web/fonts" "$RELEASE_DIR/web/stickers" "$RELEASE_DIR/service/src"
 install -m 0644 "$SRC/VERSION" "$RELEASE_DIR/VERSION"
 install -m 0644 "$SRC"/web/*.html "$SRC"/web/*.js "$SRC"/web/*.mjs "$SRC"/web/*.css "$RELEASE_DIR/web/"
 # Comment lines stay in the source; browsers do not need to download them (ADR-0010).
 sed -i '/^ *\/\/ /d' "$RELEASE_DIR"/web/{napplet,rank,shell,signer,wallet,sec-*}.js
 install -m 0644 "$SRC"/web/fonts/* "$RELEASE_DIR/web/fonts/"
+install -m 0644 "$SRC"/web/stickers/*.webp "$RELEASE_DIR/web/stickers/"
 install -m 0644 "$SRC"/service/package.json "$SRC"/service/package-lock.json "$RELEASE_DIR/service/"
-install -m 0644 "$SRC"/service/src/*.mjs "$RELEASE_DIR/service/src/"
+install -m 0644 "$SRC"/service/src/*.mjs "$SRC/service/src/emoji.json" "$RELEASE_DIR/service/src/"
 log "installing service dependencies (pinned, no package scripts)"
 # The service runs as one file holding only the code it uses (ADR-0013). The
 # bundler comes from the same pinned lock file and is removed again.

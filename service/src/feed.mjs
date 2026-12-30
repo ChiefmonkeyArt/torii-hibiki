@@ -7,6 +7,7 @@ import { nip19 } from 'nostr-tools';
 import { isRootNote, replyRefs, extract, hashtags, parseProfile, zapSats, tag } from './nostr.mjs';
 import { hostKind, storyKey, siteOf } from './links.mjs';
 import { writeRelays } from './ingest.mjs';
+import { emojiMap, picture } from './emoji.mjs';
 
 const ctx = {};
 vm.runInNewContext(fs.readFileSync(new URL('../../web/rank.js', import.meta.url), 'utf8'), ctx);
@@ -145,8 +146,8 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
       type: x.type,
       alt: x.alt,
       dim: x.dim,
-      src: x.type === 'image' ? signer.img(x.url, 640) : signer.media(x.url),
-      full: x.type === 'image' ? signer.img(x.url, 1080) : null,
+      src: x.type === 'image' ? picture(signer, x.url, 640) : signer.media(x.url),
+      full: x.type === 'image' ? picture(signer, x.url, 1080) : null,
       thumb: x.thumb ? signer.img(x.thumb, 640) : null,
     }));
   }
@@ -171,6 +172,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
       image: ev.kind === 30023 && tag(ev, 'image')?.startsWith('https://') ? signer.img(tag(ev, 'image'), 1080) : null,
       d: ev.kind >= 30000 ? tag(ev, 'd') || '' : undefined,
       t: hashtags(ev),
+      emoji: emojiMap(ev, signer),
       cw: cw ? (cw[1] || 'sensitive').slice(0, 80) : null,
       media: mediaOut(media),
       links: links.map((url) => ({ url, sig: signer.link(url) })),
@@ -230,7 +232,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
   function replyOut(r, eng, parent) {
     const e = eng.get(r.id) || NONE;
     const circle = g.follows.has(r.pubkey) || r.pubkey === cfg.owner;
-    return { id: r.id, pubkey: r.pubkey, created_at: r.created_at, parent, circle, likes: e.ge - 2 * e.rp, reposts: e.rp, replies: e.replies, zaps: e.z, s: spamScore(r) };
+    return { id: r.id, pubkey: r.pubkey, created_at: r.created_at, parent, circle, emoji: emojiMap(r, signer), likes: e.ge - 2 * e.rp, reposts: e.rp, replies: e.replies, zaps: e.z, s: spamScore(r) };
   }
 
   /** Two best replies for the inline peek: people you know first, then the most popular. */
@@ -238,7 +240,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
     const per = new Map(items.map((it) => [it.id, repliesTo(it.id, 120)]));
     const eng = engagement([...per.values()].flat().map((r) => r.id));
     for (const it of items) {
-      const rs = per.get(it.id).map((r) => ({ ...replyOut(r, eng, replyRefs(r).reply), content: r.content.slice(0, 400) })).filter((r) => r.s >= 0.5 && r.parent === it.id);
+      const rs = per.get(it.id).map((r) => ({ ...replyOut(r, eng, replyRefs(r).reply), content: r.content.slice(0, 400), media: mediaOut(extract(r).media.slice(0, 1)) })).filter((r) => r.s >= 0.5 && r.parent === it.id);
       it.peek = orderReplies(rs).slice(0, 2).map(({ s, ...r }) => r);
     }
   }
@@ -263,7 +265,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
     const q = {};
     for (const it of items) for (const id of it.quotes || []) {
       const ev = db.getEvent(id);
-      if (ev && ev.kind === 1) q[id] = { id, pubkey: ev.pubkey, created_at: ev.created_at, content: ev.content.slice(0, 600), media: mediaOut(extract(ev).media.slice(0, 1)) };
+      if (ev && ev.kind === 1) q[id] = { id, pubkey: ev.pubkey, created_at: ev.created_at, content: ev.content.slice(0, 600), emoji: emojiMap(ev, signer), media: mediaOut(extract(ev).media.slice(0, 1)) };
     }
     return q;
   }
