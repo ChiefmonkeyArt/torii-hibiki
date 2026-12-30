@@ -171,7 +171,8 @@ ExecStart=${NODE} --disable-warning=ExperimentalWarning src/server.mjs
 Restart=on-failure
 RestartSec=5
 MemoryMax=320M
-Environment=NODE_OPTIONS=--max-old-space-size=192
+Environment="NODE_OPTIONS=--max-old-space-size=192 --max-semi-space-size=4"
+Environment=MALLOC_ARENA_MAX=2
 TasksMax=64
 NoNewPrivileges=yes
 PrivateTmp=yes

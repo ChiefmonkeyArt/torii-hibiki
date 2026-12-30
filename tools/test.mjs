@@ -194,7 +194,7 @@ t('sign-in: any NIP-46 signer, no signer relay, the browser talks only to Hibiki
   const s = read('web/signer.js'), shell = read('web/shell.js'), cfg = read('service/src/config.mjs');
   assert.ok(!/WebSocket|fetch\(|XMLHttp/.test(s + shell.replace(/return fetch\(API/, '')), 'no direct connections');
   assert.ok(!/powr\.build|clave|amber|nsec\.app|primal/i.test(s + shell + cfg), 'no signer or signer relay is named');
-  assert.match(cfg, /signerRelays: list\(.*'wss:\/\/nos\.lol wss:\/\/nostr\.mom wss:\/\/relay\.ditto\.pub'/);
+  assert.match(cfg, /signerRelays: list\(.*'wss:\/\/relay\.ditto\.pub wss:\/\/offchain\.pub wss:\/\/relay\.nostr\.net'/);
   assert.ok(!/Buffer|process\.|require\(/.test(read('web/qr.mjs')), 'the QR encoder also runs in browsers');
   assert.match(s, /m\.result === pair\.secret/, 'the one-time secret is checked');
   assert.match(sh, /HIBIKI_SIGNER_RELAYS=/, 'the owner\'s relay choice survives updates');
@@ -355,6 +355,15 @@ t('news preferences: hidden sites go, follows-only filters, trusted sites get th
   assert.match(today, /storyPrefs\(/, 'Today honours the same preferences');
   assert.match(core, /' more'/, 'a story card offers the other comments');
   assert.match(core, /Also covered by/, 'the panel lists the other outlets');
+});
+t('your picture opens a menu with your profile, settings and sign out; pictures and mentions open profiles (v0.2.18)', () => {
+  const core = read('web/napplet.js'), menu = fnSrc(core, 'meMenu');
+  assert.match(core, /'aria-label': 'Your menu'[^\n]*\}, meMenu\)/, 'the top-right picture opens it');
+  for (const x of [/'Your profile', function \(\) \{ person\(me\)/, /'Your signal and settings', function \(\) \{ go\('signal'\)/, /'Sign out', function \(\) \{ tell\('feed\.logout'\)/]) assert.match(menu, x);
+  assert.match(read('web/shell.js'), /case 'feed\.logout'/, 'the shell signs you out');
+  assert.match(core, /closest\('\.av\.pk'\)[^\n]*person\(a\.dataset\.pk\)/, 'a picture opens the profile');
+  assert.match(core, /who\(pk, null, '@'\)/, 'a mention opens the profile');
+  assert.match(read('web/sec-person.js'), /p\.site/, 'the profile shows the website');
 });
 
 console.log(`\n${passed} passed`);

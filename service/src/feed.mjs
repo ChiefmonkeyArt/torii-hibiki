@@ -77,6 +77,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
 
   function profile(pk) {
     const ev = store.getReplaceable(0, pk);
+    if (!ev) ingest.want?.(pk);
     const p = ev ? parseProfile(ev) : { name: '', about: '', picture: '', nip05: '' };
     return { name: p.name || nip19.npubEncode(pk).slice(0, 12) + '…', about: p.about, nip05: p.nip05, lud16: p.lud16 || '', zap: !!(p.lud16 || p.lud06), pic: p.picture ? signer.img(p.picture, 96) : null, npub: nip19.npubEncode(pk) };
   }
@@ -429,7 +430,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
       .filter((e) => e.kind !== 1 || isRootNote(e)).sort((a, b) => b.created_at - a.created_at).slice(0, 40);
     const eng = engagement(posts.map((e) => e.id));
     const items = posts.map((e) => item(e, eng, new Map()));
-    const prof = { ...profile(pk), about: p.about || '', big: p.picture ? signer.img(p.picture, 320) : null };
+    const prof = { ...profile(pk), about: p.about || '', site: p.website || '', big: p.picture ? signer.img(p.picture, 320) : null };
     return {
       pubkey: pk, profile: prof, items,
       rel: { owner: pk === cfg.owner, follow: g.follows.has(pk), hop2: g.hop2.get(pk) || 0, muted: g.mutes.has(pk) },
