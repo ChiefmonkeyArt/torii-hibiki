@@ -84,7 +84,7 @@ export class HibikiEventDatabase extends NativeSqliteEventDatabase {
     // Replaceable kinds ignore any stray d tag: the slot is (pubkey, kind), stored with identifier ''.
     const d = isAddressableKind(k) ? getReplaceableIdentifier(event) : '';
     const q = this.q;
-    let winner = null;
+    let winner = /** @type {any} */ (null);
     const dup = this.tx(() => {
       const rows = isAddressableKind(k) ? q.addr.all(k, event.pubkey, d) : q.slot.all(k, event.pubkey);
       if (rows.some((r) => r.id === event.id)) return true;

@@ -67,7 +67,7 @@ export function makeSignerHop({ connect = connectRelays, ttl = TTL } = {}) {
     return s;
   };
   return {
-    async open({ tok, pk, relays: list } = {}, { owner = false, ip = '' } = {}) {
+    async open({ tok, pk, relays: list } = /** @type {any} */ ({}), { owner = false, ip = '' } = {}) {
       const relays = cleanRelays(list);
       if (!relays) throw new FetchError('signer relays must be one to four public wss:// addresses', 400);
       if (!HEX64.test(tok || '') || !HEX64.test(pk || '')) throw new FetchError('bad connection key', 400);

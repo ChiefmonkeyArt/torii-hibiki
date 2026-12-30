@@ -122,6 +122,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
     return m;
   }
 
+  /** @param {string} content */
   function quoteRefs(content) {
     const out = [];
     for (const m of (content || '').matchAll(MENTION)) {
@@ -133,6 +134,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
     }
     return out.slice(0, 2);
   }
+  /** @param {string} content */
   function mentionPks(content) {
     const out = new Set();
     for (const m of (content || '').matchAll(MENTION)) {
@@ -161,7 +163,8 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
     };
   }
 
-  /** Card shape shared by every section, from a light post. */
+  /** Card shape shared by every section, from a light post.
+   *  @param {{ ev: any, e: any, media: any, links: any, f: any, repostedBy?: any }} post */
   function item({ ev, e, media, links, f, repostedBy }) {
     const cw = ev.tags.find((t) => t[0] === 'content-warning');
     const limit = ev.kind === 30023 ? 1200 : 4000;
@@ -317,7 +320,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
       }
     }
     // One event, several outlets: fold the smaller stories into the most shared one.
-    const titled = [...groups.values()].filter((c) => c.rec?.title && c.kind === 'article').map((c) => ({ c, w: headWords(c.rec.title), d: siteOf(c.url) }));
+    const titled = [...groups.values()].filter((c) => c.rec?.title && c.kind === 'article').map((c) => /** @type {{ c: any, w: Set<string>, d: string, gone?: boolean }} */ ({ c, w: headWords(c.rec.title), d: siteOf(c.url) }));
     titled.sort((a, b) => b.c.sharers.size - a.c.sharers.size);
     for (let i = 0; i < titled.length; i++) {
       const A = titled[i];

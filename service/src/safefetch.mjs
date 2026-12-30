@@ -6,6 +6,7 @@ import https from 'node:https';
 import dns from 'node:dns';
 import net from 'node:net';
 
+/** @type {[string, number][]} */
 const BLOCK4 = [
   ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
   ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16],
@@ -88,7 +89,9 @@ export function open(url, opts = {}) {
   });
 }
 
-/** Buffers a whole body up to `cap` bytes. `anyStatus` returns error bodies too (status in the result). */
+/** Buffers a whole body up to `cap` bytes. `anyStatus` returns error bodies too (status in the result).
+ *  @param {string} url
+ *  @param {{ cap?: number, accept?: string, timeout?: number, anyStatus?: boolean }} [opts] */
 export async function fetchBuffer(url, { cap = 8 * 1024 * 1024, accept, timeout = 10000, anyStatus = false } = {}) {
   const { res, url: final } = await open(url, { accept, timeout });
   const status = res.statusCode || 0;

@@ -133,7 +133,7 @@ export async function sharpBackend({ idle = 15000 } = {}) {
   function start() {
     const c = fork(new URL('../src/imgworker.mjs', import.meta.url), { env, stdio: ['ignore', 'ignore', 'ignore', 'ipc'], execArgv: ['--optimize-for-size', '--max-old-space-size=32', '--max-semi-space-size=1'] });
     const end = () => { if (child !== c) return; child = null; for (const j of jobs.values()) j({ error: 'picture process stopped' }); };
-    c.on('message', (m) => jobs.get(m.id)?.(m)); c.on('exit', end); c.on('error', end);
+    c.on('message', (/** @type {any} */ m) => jobs.get(m.id)?.(m)); c.on('exit', end); c.on('error', end);
     return c;
   }
   const stop = () => { const c = child; child = null; c?.kill('SIGKILL'); for (const j of jobs.values()) j({ error: 'picture took too long' }); };
@@ -164,7 +164,7 @@ export async function sharpBackend({ idle = 15000 } = {}) {
 }
 
 /** Pick the best working backend. `prefer` = auto | sharp | vips | copy. */
-export async function loadImager(prefer = 'auto', log = () => {}) {
+export async function loadImager(prefer = 'auto', log = /** @type {(...a: any[]) => void} */ (() => {})) {
   if (prefer === 'auto' || prefer === 'sharp') {
     try { return await sharpBackend(); }
     catch (e) { log('imaging', `sharp unavailable: ${String(e.message).split('\n')[0]}`); if (prefer === 'sharp') throw e; }

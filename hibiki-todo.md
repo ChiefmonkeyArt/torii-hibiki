@@ -4,7 +4,8 @@
 
 ### Active tasks
 
-- **HIBIKI-LANGUAGE:** the owner decides whether the service moves to TypeScript, as Plebeian uses.
+- **HIBIKI-LANGUAGE (ADR-0015):** Release A (v0.2.25) adds the type check. Release B renames the service files to `.ts` and goes strict.
+- **HIBIKI-WALLET-WAIT:** every wallet request waits 2.5 seconds before it is sent, because `nwcTransport.listen` never sees `EOSE` through the pool. Ask each relay directly, in a release of its own (ADR-0015).
 - **HIBIKI-PRESS-ACCEPT (v0.2.21):** the owner checks one-press repost, like, reply and quote, with the signer set to always allow each kind for Hibiki.
 - **HIBIKI-EMOJI-INSTALL (v0.2.24):** install on Kobo once the owner says yes to this version, then the owner tries one emoji, one sticker and one added pack.
 - **HIBIKI-MEMORY-CHECK (v0.2.19):** read the service memory on 31 December, 13:00 GMT (137 MiB peak just after the first sync, limit 320 MiB).
@@ -33,6 +34,7 @@
 - HIBIKI-EMOJI-UPLOAD: the 184 pictures are on five Blossom servers (2 missing on nostr.download, not linked there), 2026-12-30.
 - HIBIKI-FOOTPRINT-INSTALL: v0.2.23 is running on Kobo, 2026-12-30.
 
+- v0.2.25: ADR-0015 accepted; the tests include a type check of the service, no change to what runs.
 - v0.2.24: ADR-0014 accepted; emoji picker, stickers, emoji packs from Nostr, update notice for open tabs.
 - v0.2.23: ADR-0013 accepted; lower memory use, one built file, pictures in their own process.
 - HIBIKI-QUOTE-INSTALL: v0.2.22 installed on Kobo 2026-12-30.
