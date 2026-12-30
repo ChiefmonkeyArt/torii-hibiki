@@ -1,0 +1,34 @@
+// The installed layout: runs install.sh's own copy commands, then starts the
+// service from the result. The repo folder always has every file; a server only
+// has what the installer copies.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+test('the service starts and every page file is there in the installed layout', { timeout: 30000 }, async (t) => {
+  const repo = fileURLToPath(new URL('../../', import.meta.url)), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hibiki-i-')), rel = path.join(dir, 'rel');
+  const sh = fs.readFileSync(path.join(repo, 'install.sh'), 'utf8');
+  const copy = sh.split('\n').filter((l) => /^install -.*"\$RELEASE_DIR/.test(l));
+  assert.ok(copy.length >= 6, 'found the copy commands');
+  execFileSync('bash', ['-euc', copy.join('\n')], { env: { ...process.env, SRC: repo.replace(/\/$/, ''), RELEASES: dir, RELEASE_DIR: rel } });
+  for (const f of fs.readdirSync(path.join(repo, 'web'))) assert.ok(fs.existsSync(path.join(rel, 'web', f)), `web/${f} is not installed`);
+  fs.symlinkSync(path.join(repo, 'service/node_modules'), path.join(rel, 'service/node_modules'));
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.mjs'], {
+    cwd: path.join(rel, 'service'), env: { ...process.env, HIBIKI_OWNER: 'ab'.repeat(32), HIBIKI_SECRET: 'cd'.repeat(32), HIBIKI_DATA: path.join(dir, 'data'), HIBIKI_ORIGIN: 'https://node.example', HIBIKI_PORT: String(port) },
+  });
+  let err = ''; p.stderr.on('data', (d) => { err += d; });
+  const gone = new Promise((r) => p.on('exit', r));
+  t.after(async () => { p.kill('SIGKILL'); await gone; fs.rmSync(dir, { recursive: true, force: true }); });
+  let j = null;
+  while (!j && p.exitCode === null) {
+    j = await fetch(`http://127.0.0.1:${port}/hibiki/api/health`).then((r) => r.json()).catch(() => null);
+    if (!j) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(j, 'the service stopped at startup: ' + err.slice(0, 400));
+  assert.equal(j.version, fs.readFileSync(path.join(repo, 'VERSION'), 'utf8').trim());
+});

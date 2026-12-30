@@ -1,6 +1,6 @@
 # ADR-0001: Hibiki — personalised Nostr discovery as a standalone Torii napplet
 
-Date: 2026-10-26. Status: **Accepted**, revision 4 (accepted by the owner 2026-10-27, first built in v0.2.0). Revision 2 followed review, revision 3 added Applesauce and made FIPS the preferred node path, and revision 4 records the content-first UX and the as-built P1 boundaries (section 9). Licence: GPL-3.0-or-later, matching Continuum, Plebeian Market, Quest and Suite. Sign-in is amended by [ADR-0008](0008-sign-in-with-any-signer.md) (v0.2.16): remote signers (NIP-46) work now, without Applesauce signers.
+Date: 2026-10-26. Status: **Accepted**, revision 4 (accepted by the owner 2026-10-27, first built in v0.2.0). Revision 2 followed review, revision 3 added Applesauce and made FIPS the preferred node path, and revision 4 records the content-first UX and the as-built P1 boundaries (section 9). Licence: GPL-3.0-or-later, matching Continuum, Plebeian Market, Quest and Suite. Sign-in is amended by [ADR-0008](0008-sign-in-with-any-signer.md) (v0.2.17): remote signers (NIP-46) work now, without Applesauce signers.
 
 ## Context
 

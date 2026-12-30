@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-12-30, @chiefmonkey)
 - **Date:** 2026-12-30
-- **Ships in:** v0.2.16
+- **Ships in:** v0.2.17 (v0.2.16 was tagged but never installed: its installer missed a file)
 - **Amends:** ADR-0001 (sign-in was browser extensions only; remote signers were planned for P2)
 
 ## Context

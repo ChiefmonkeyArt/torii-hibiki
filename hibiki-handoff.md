@@ -7,13 +7,13 @@
 First install on a new server (Kobo had its first install, v0.2.15, on 2026-12-30; ADR-0007):
 
 ```bash
-git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.16 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
+git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.17 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
 ```
 
 Updates (address, owner and secret are kept):
 
 ```bash
-cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.16 && sudo ./install.sh
+cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.17 && sudo ./install.sh
 ```
 
 It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. With no Node 22.13+ on the server it keeps its own pinned copy in `/apps/hibiki/node-v*` (`NODE_VERSION` and two checksums in `install.sh`; bump them together). There is no agent deploy access: ADR-0002 is retired.
@@ -22,7 +22,7 @@ It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. 
 
 **What the service does:** reads the owner's follows and where they post (NIP-65), stores 14 days of their public posts and reactions in SQLite, works out public features (circle, friend-of-friend, reactions, zaps, spam), and proxies images, video and link previews so third-party hosts never see the reader. It relays only events the owner signed in their own signer after confirming. It holds no keys.
 
-**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.16"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
+**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.17"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
 
 **Development:** `HIBIKI_DEV=1` (with owner, secret, data dir and origin in env) lets loopback requests skip sign-in; never set it on a VPS (the installer never writes it). Run `node service/src/server.mjs` and `node tools/dev-server.mjs` (serves `web/` with the production headers on :8790 and proxies the API). Tests: `npm test` (needs Node 22.13+ and `npm ci` in `service/`).
 
@@ -67,6 +67,8 @@ The installer now keeps two releases. Live result on chiefmonkey.art (v0.2.8): 1
 **v0.2.13 (ADR-0006, ADR-0005 amendment):** the napplet is `web/napplet.js` (core: state, cards, stories, navigation, shell bridge) plus `web/sec-<name>.js` per section, each `HibikiNap.def(name, function (K) {...})` taking names from the kit `K`. `need(name)` loads a part once (fixed `PARTS` list, relative `src`, CSP unchanged); `render()` loads data and part in parallel. Budgets (gzip): first load ≤ 32 KB (26,050), each part ≤ 8 KB, all ≤ 42 KB (40,305). A new section needs: a `sec-*.js` file, a `PARTS` entry, and any new kit names; `tools/test.mjs` checks all three, and `install.sh` refuses missing or symlinked parts. News: `headWords`/`sameEvent` in `feed.mjs` fold one event across outlets (3 shared words, half of the shorter headline; `outlets` on the story), stories carry `domain` and `topics`, ranking caps by domain. Owner news settings (`S.news`: followsOnly, sort, hidden, trusted, read, seen) go to the shell as `feed.news` and are kept in localStorage after `newsPrefs` checks them; `storyPrefs` applies them on News and Today; a trusted site adds rank part `trusted` (+0.5). `unent` (`tldr.mjs`) now knows Latin-1 names and unwraps `&amp;name;`; `signed()` decodes cached previews too.
 
 **v0.2.14 (ADR-0005 amendment):** `classify` treats a page as `shop` when `parseOg` counted 3 or more add-to-cart/basket/bag buttons (`cart`) or its summary or description contains the phrase (covers cached previews). `cleanTitle(title, site, url)` in `proxy.mjs` runs in `signed()`, so every served preview (News, Today, Watch, link cards) drops stray separators and a site-name head or tail; outlet folding also sees the clean title.
+
+**v0.2.17:** v0.2.16 with its installer fixed; do not install v0.2.16. `install.sh` copied only `.html`, `.js` and `.css` from `web/`, so `web/qr.mjs` was missing and the service stopped at startup. `service/test/install.test.mjs` now runs the installer's own copy commands and starts the service from the result, so any file the installer forgets fails the tests.
 
 **v0.2.16 (ADR-0008):** sign in with any NIP-46 signer, on phones and desktops. `web/signer.js` (trusted shell) makes the `nostrconnect://` link (or takes a `bunker://` one), keeps the disposable connection key in shell storage (`hibiki.signer`), seals and signs every message with `web/nwc.js`, and gives the rest of the shell the same interface as a browser extension (`nostr()` in `shell.js` picks the paired signer, else `window.nostr`). A pairing under way is kept in sessionStorage so a phone that drops the page can pick it up. `web/qr.mjs` (moved from `service/src`) draws the QR in the browser, so the node never sees the link's secret; the service uses the same file for invoices. The node's `service/src/signerhop.mjs` is a sealed mailbox: `POST signer/open`, `signer/send`, `signer/poll` (20 s long poll), one relay pool per session, in memory only, five minutes before sign-in and sliding for the owner. These routes are open before sign-in, so keep their limits. Relays: `HIBIKI_SIGNER_RELAYS` (commas), default nos.lol, nostr.mom, relay.ditto.pub; never a signer's own relay. Also fixed: the sign-in card stayed on the page behind the feed.
 
