@@ -38,4 +38,4 @@ The service has 21 files and about 2,950 lines. v0.2.24 checked with TypeScript 
 
 Release A adds comments only: the built service has the same code, piece by piece, as v0.2.24. Only comments and the brackets around them differ.
 
-The check found one real fault, left as it is because this release changes nothing that runs. `nwcTransport.listen` in `ingest.mjs` waits for an `EOSE` message before it sends a wallet request, but a subscription through the pool never passes that message on. Every wallet request therefore waits for the 2.5 second fallback. Asking each relay directly gave the answer in 0.06 to 0.57 seconds on two public relays. It gets its own release (HIBIKI-WALLET-WAIT).
+The check found one real fault, left as it is because this release changes nothing that runs. `nwcTransport.listen` in `ingest.mjs` waits for an `EOSE` message before it sends a wallet request, but a subscription through the pool never passes that message on. Every wallet request therefore waits for the 2.5 second fallback. Asking each relay directly gave the answer in 0.06 to 0.57 seconds on two public relays. Fixed in v0.2.26, a release of its own.
