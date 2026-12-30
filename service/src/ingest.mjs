@@ -1,8 +1,8 @@
 // ingest.mjs — reads the owner's social graph and their circle's posts.
 // Outbox model (NIP-65): each followed author is read from the relays they
 // say they write to, chosen by a greedy cover so a few relays reach most of
-// the circle. The shared node relay is always included and is where Hibiki
-// publishes. Nothing here holds a key.
+// the circle. Hibiki publishes to the owner's own write relays. A relay of the
+// node's own is optional (ADR-0007). Nothing here holds a key.
 import { RelayPool, RelayGroup } from 'applesauce-relay';
 import { nip19 } from 'nostr-tools';
 import { lastValueFrom, toArray, timeout, catchError, of } from 'rxjs';
@@ -63,7 +63,8 @@ const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.
 
 export function makeIngest({ cfg, store, log = () => {} }) {
   const pool = new RelayPool();
-  const primary = cfg.primaryRelay;
+  const primary = cfg.primaryRelay ? [cfg.primaryRelay] : [];
+  const general = cfg.indexRelays.slice(1); // the first index relay only takes profiles and lists
   const graph = { follows: new Set(), hop2: new Map(), mutes: new Set(), outbox: new Map(), ownerRelays: [], updated: 0 };
   const state = { lastSync: 0, lastGraph: 0, running: false, lastError: null, relaysUsed: 0 };
 
@@ -78,7 +79,7 @@ export function makeIngest({ cfg, store, log = () => {} }) {
   const keep = (evs) => { let n = 0; for (const e of evs) if (store.add(e)) n++; return n; };
 
   async function loadGraph() {
-    const discover = [primary, ...cfg.indexRelays];
+    const discover = [...primary, ...cfg.indexRelays];
     keep(await req(discover, [{ kinds: [0, 3, 10002, 10000], authors: [cfg.owner] }]));
     const k3 = store.getReplaceable(3, cfg.owner);
     const mine = store.getReplaceable(10002, cfg.owner);
@@ -88,7 +89,7 @@ export function makeIngest({ cfg, store, log = () => {} }) {
     graph.mutes = new Set((store.getReplaceable(10000, cfg.owner)?.tags || []).filter((t) => t[0] === 'p').map((t) => t[1]));
     const follows = [...graph.follows];
     for (const part of chunk(follows, 300)) keep(await req(discover, [{ kinds: [0, 10002, 3], authors: part }], 15000));
-    graph.outbox = new Map(follows.map((p) => [p, writeRelays(store.getReplaceable(10002, p))]));
+    graph.outbox = new Map([cfg.owner, ...follows].map((p) => [p, writeRelays(store.getReplaceable(10002, p))]));
     // 2-hop: how many of your follows follow each pubkey you do not follow.
     const hop2 = new Map();
     for (const p of follows) {
@@ -108,8 +109,8 @@ export function makeIngest({ cfg, store, log = () => {} }) {
     const now = Math.floor(Date.now() / 1000);
     const since = state.lastSync ? state.lastSync - 600 : now - 48 * HOUR;
     const authors = [cfg.owner, ...graph.follows];
-    const plan = chooseRelays(graph.outbox, authors, cfg.maxOutboxRelays, cfg.indexRelays.slice(1));
-    plan.set(primary, authors);
+    const plan = chooseRelays(graph.outbox, authors, cfg.maxOutboxRelays, general);
+    for (const r of primary) plan.set(r, authors);
     state.relaysUsed = plan.size;
     let n = 0;
     await Promise.all([...plan].map(async ([relay, who]) => {
@@ -117,13 +118,13 @@ export function makeIngest({ cfg, store, log = () => {} }) {
     }));
     // Explore: recent original posts from the strongest 2-hop accounts.
     const explore = [...graph.hop2.keys()].slice(0, 150);
-    for (const part of chunk(explore, 150)) n += keep(await req([primary, ...cfg.indexRelays], [{ kinds: [1, 20, 21, 22, 30023], authors: part, since: now - 24 * HOUR, limit: 400 }]));
+    for (const part of chunk(explore, 150)) n += keep(await req([...primary, ...cfg.indexRelays], [{ kinds: [1, 20, 21, 22, 30023], authors: part, since: now - 24 * HOUR, limit: 400 }]));
     // Profiles for explore authors.
     const missing = explore.filter((p) => !store.getReplaceable(0, p));
     for (const part of chunk(missing, 300)) keep(await req(cfg.indexRelays, [{ kinds: [0], authors: part }]));
     // Engagement on recent roots.
     const ids = store.getByFilters({ kinds: [1, 20, 21, 22, 30023], since: now - 48 * HOUR }).map((e) => e.id);
-    const engRelays = [primary, ...[...plan.keys()].slice(0, 6)];
+    const engRelays = [...primary, ...[...plan.keys()].slice(0, 6)];
     for (const part of chunk(ids, 150)) n += keep(await req(engRelays, [{ kinds: [...ENGAGE_KINDS, 1, 5], '#e': part, since: now - 72 * HOUR, limit: 2000 }]));
     // Quoted notes (nostr:note / nevent) so quote cards can render.
     const want = new Set();
@@ -131,7 +132,7 @@ export function makeIngest({ cfg, store, log = () => {} }) {
       try { const d = nip19.decode(m[1]); const id = d.type === 'note' ? d.data : d.data.id; if (!store.getEvent(id)) want.add(id); } catch {}
       if (want.size >= 300) break;
     }
-    for (const part of chunk([...want], 150)) n += keep(await req([primary, ...cfg.indexRelays], [{ ids: part }], 8000));
+    for (const part of chunk([...want], 150)) n += keep(await req([...primary, ...cfg.indexRelays], [{ ids: part }], 8000));
     state.lastSync = now;
     log('sync', `${n} new events from ${plan.size} relays`);
   }
@@ -160,34 +161,35 @@ export function makeIngest({ cfg, store, log = () => {} }) {
   /** On-demand: replies for a thread, fetched live from the author's outbox. */
   async function fetchThread(root) {
     const ev = store.getEvent(root);
-    const relays = [primary, ...(ev ? graph.outbox.get(ev.pubkey) || [] : []), ...cfg.indexRelays.slice(1)];
+    const relays = [...primary, ...(ev ? graph.outbox.get(ev.pubkey) || [] : []), ...general];
     keep(await req(relays.slice(0, 8), [{ kinds: [1, 7, 9735], '#e': [root], limit: 300 }], 5000));
   }
   async function fetchEvent(id) {
     if (store.getEvent(id)) return store.getEvent(id);
-    keep(await req([primary, ...cfg.indexRelays], [{ ids: [id] }], 5000));
+    keep(await req([...primary, ...cfg.indexRelays], [{ ids: [id] }], 5000));
     return store.getEvent(id);
   }
 
   /** On-demand: a person's profile, relay list and recent posts, for their profile page. */
   async function fetchAuthor(pk) {
-    const relays = [primary, ...(graph.outbox.get(pk) || writeRelays(store.getReplaceable(10002, pk))).slice(0, 4), ...cfg.indexRelays];
+    const relays = [...primary, ...(graph.outbox.get(pk) || writeRelays(store.getReplaceable(10002, pk))).slice(0, 4), ...cfg.indexRelays];
     keep(await req(relays.slice(0, 8), [{ kinds: [0, 10002], authors: [pk] }, { kinds: [1, 6, 20, 21, 22, 30023], authors: [pk], limit: 60 }, { kinds: [5], authors: [pk], limit: 100 }], 5000));
   }
   async function fetchProfile(pk) {
-    if (!store.getReplaceable(0, pk)) keep(await req([primary, ...cfg.indexRelays], [{ kinds: [0], authors: [pk] }], 4000));
+    if (!store.getReplaceable(0, pk)) keep(await req([...primary, ...cfg.indexRelays], [{ kinds: [0], authors: [pk] }], 4000));
     return store.getReplaceable(0, pk);
   }
   /** Reads `filters` from `relays`, keeps what arrives and returns it. */
   async function query(relays, filters, ms = 5000) { const evs = await req(relays, filters, ms); keep(evs); return evs; }
 
-  // Owner-signed events go to the node relay and the owner's write relays.
+  // Owner-signed events go to the owner's write relays (or the general index
+  // relays until their list is known) and the node relay, if there is one.
   // The event is stored first, so it shows in Hibiki at once; the answer
   // comes back as soon as one relay accepts it (or after 3 s), and the
   // slower relays finish in the background.
   async function publish(ev, firstWithin = 3000) {
     store.add(ev);
-    const relays = [...new Set([primary, ...graph.ownerRelays])].slice(0, 8);
+    const relays = [...new Set([...primary, ...(graph.ownerRelays.length ? graph.ownerRelays : general)])].slice(0, 8);
     const out = await firstAccepted(relays, (url) => pool.relay(url).publish(ev, { timeout: 8000 }), firstWithin);
     const failed = out.filter((r) => !r.ok && !r.pending);
     if (failed.length) log('publish', failed.map((r) => `${r.relay}: ${r.message}`).join('; '));
@@ -211,7 +213,7 @@ export function makeIngest({ cfg, store, log = () => {} }) {
     query: (relays, filters, ms) => req(relays, filters, ms),
   };
   async function fetchWallet() {
-    keep(await req([primary, ...graph.ownerRelays, ...cfg.indexRelays].slice(0, 10), [{ kinds: [30078], authors: [cfg.owner], '#d': ['hibiki/wallet'] }], 5000));
+    keep(await req([...primary, ...graph.ownerRelays, ...cfg.indexRelays].slice(0, 10), [{ kinds: [30078], authors: [cfg.owner], '#d': ['hibiki/wallet'] }], 5000));
   }
 
   let timer = null;

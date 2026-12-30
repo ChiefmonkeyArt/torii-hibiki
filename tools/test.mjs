@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // tools/test.mjs — no-dependency checks for the web app, headers, installer and
 // docs. The service has its own node:test suite in service/test (npm test runs both).
-import os from 'node:os';
 import cp from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,6 +23,7 @@ const html = read('web/index.html'), napHtml = read('web/napplet.html');
 const pkg = JSON.parse(read('package.json')), svcPkg = JSON.parse(read('service/package.json'));
 const lock = JSON.parse(read('service/package-lock.json'));
 const sh = read('install.sh');
+const FLIP = sh.lastIndexOf('mv -Tf "${CURRENT_LINK}.new" "$CURRENT_LINK"\nsystemctl'); // the release goes live here
 // The napplet is a core file plus parts loaded on first use (ADR-0006); its rules apply to all of them.
 const PART_FILES = fs.readdirSync(path.join(ROOT, 'web')).filter((f) => /^sec-[a-z]+\.js$/.test(f)).sort().map((f) => 'web/' + f);
 const NAP_FILES = ['web/napplet.js', ...PART_FILES];
@@ -76,7 +76,7 @@ t('installer writes exactly the CSP and headers from tools/headers.mjs', () => {
   for (const [k, v] of Object.entries({ ...HEADERS.common, ...HEADERS.shell, ...HEADERS.fonts })) {
     const name = k.replace(/(^|-)([a-z])/g, (_, d, c) => d + c.toUpperCase()).replace('Csp', 'CSP');
     if (k === 'content-security-policy') continue;
-    assert.ok(sh.toLowerCase().includes(`add_header ${k} "${v}"`.toLowerCase()), `${name}: ${v}`);
+    assert.ok(sh.toLowerCase().includes(`${k} "${v}"`.toLowerCase()), `${name}: ${v}`);
   }
 });
 t('no HTML injection sinks or dynamic code in browser code', () => {
@@ -203,54 +203,31 @@ t('conversation: names open profiles, Reply opens a form under that comment', ()
   assert.match(nap, /function composer\(/); assert.match(nap, /myReplies/, 'your reply shows at once');
   assert.match(nap, /posted ' \+ \w+\.dup \+ ' times|dup \+ ' times/, 'collapsed duplicates are labelled');
 });
-t('deploy access (ADR-0002): hook accepts only deploy vX.Y.Z or status', () => {
-  const run = (cmd) => cp.spawnSync('bash', [path.join(ROOT, 'ops/hibiki-deploy-hook')], { env: { ...process.env, SSH_ORIGINAL_COMMAND: cmd, HIBIKI_HOOK_DRYRUN: '1' }, encoding: 'utf8' });
-  assert.match(run('deploy v0.2.4').stdout, /would run: sudo -n \/usr\/local\/sbin\/hibiki-deploy v0\.2\.4/);
-  assert.match(run('status').stdout, /would run: curl/);
-  for (const bad of ['', 'bash', 'deploy main', 'deploy v0.2.4; id', 'deploy v0.2.4 && id', 'deploy v0.2', 'deploy $(id)', 'status; id', 'deploy v0.2.4\nid']) {
-    const r = run(bad); assert.equal(r.status, 2, `refused: ${JSON.stringify(bad)}`); assert.ok(!/would run/.test(r.stdout));
-  }
+t('old deploy access is gone (ADR-0007 retires ADR-0002)', () => {
+  for (const f of ['ops', '.github/workflows/deploy.yml']) assert.ok(!fs.existsSync(path.join(ROOT, f)), f);
 });
-t('deploy access (ADR-0002): only an annotated tag at main HEAD with matching VERSION installs', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hdep-'));
-  const g = (cwd, ...a) => cp.execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'init.defaultBranch=main', ...a], { cwd, encoding: 'utf8' });
-  const up = path.join(tmp, 'up'); fs.mkdirSync(up); g(up, 'init', '-q');
-  const commit = (v) => { fs.writeFileSync(path.join(up, 'VERSION'), v + '\n'); fs.writeFileSync(path.join(up, 'install.sh'), '#!/bin/sh\necho INSTALLED $(cat VERSION)\n', { mode: 0o755 }); g(up, 'add', '-A'); g(up, 'commit', '-qm', v); };
-  commit('0.9.0'); g(up, 'tag', '-a', 'v0.9.0', '-m', 'old');
-  commit('0.9.1'); g(up, 'tag', 'v0.9.1'); // lightweight
-  commit('0.9.3'); g(up, 'tag', '-a', 'v0.9.2', '-m', 'wrong version');
-  g(up, 'tag', '-a', 'v0.9.3', '-m', 'good');
-  const dep = (tag) => cp.spawnSync('bash', [path.join(ROOT, 'ops/hibiki-deploy'), tag], { env: { ...process.env, HIBIKI_DEPLOY_SRC: path.join(tmp, 'src'), HIBIKI_DEPLOY_REPO: up, HIBIKI_DEPLOY_LOCK: path.join(tmp, 'lock') }, encoding: 'utf8' });
-  try {
-    assert.match(dep('v0.9.3').stdout, /INSTALLED 0\.9\.3/);
-    for (const [tag, why] of [['v0.9.0', /not main HEAD/], ['v0.9.1', /not an annotated tag/], ['v0.9.2', /does not match/], ['v9.9.9', /not an annotated tag/], ['main', /not a release tag/], ['v0.9.3;id', /not a release tag/]]) {
-      const r = dep(tag); assert.notEqual(r.status, 0, tag); assert.match(r.stderr, why, tag); assert.ok(!/INSTALLED/.test(r.stdout), tag);
-    }
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
-});
-t('deploy access (ADR-0002): manual workflow, pinned host key, narrow sudoers, forced-command key', () => {
-  const wf = read('.github/workflows/deploy.yml'), setup = read('ops/install-deploy-access.sh');
-  const on = wf.slice(wf.indexOf('\non:'), wf.indexOf('\npermissions:'));
-  assert.match(on, /workflow_dispatch/); assert.ok(!/\b(push|schedule|pull_request|release|workflow_run)\b/.test(on), 'manual only');
-  assert.match(wf, /StrictHostKeyChecking=yes/); assert.match(wf, /permissions:\n  contents: read/);
-  assert.ok(!/\$\{\{ inputs\.tag \}\}"?\s*$/m.test(wf.split('run:').slice(1).join('')), 'inputs reach shell only through env');
-  assert.match(setup, /NOPASSWD: \/usr\/local\/sbin\/hibiki-deploy"/); assert.match(setup, /visudo -c -f/);
-  assert.match(setup, /command="\/usr\/local\/sbin\/hibiki-deploy-hook",restrict/);
-  assert.match(read('ops/hibiki-deploy.pub'), /^ssh-ed25519 \S+ hibiki-deploy@github-actions\n?$/);
-  assert.match(read('ops/hibiki-deploy'), /if \[\[ "\$\(id -u\)" -ne 0 \]\]; then/, 'test overrides are ignored as root');
-});
-t('installer: preflight, fragment-first, nginx -t and health-check rollback', () => {
+t('installer: Caddy checked first, nothing live before validation, rollback restores every file (ADR-0007)', () => {
   assert.ok(sh.startsWith('#!/usr/bin/env bash') && /set -euo pipefail/.test(sh));
-  const frag = sh.indexOf('cat > "${FRAGMENT_FILE}.new"'), test = sh.indexOf('if ! nginx -t'), flip = sh.lastIndexOf('mv -Tf "${CURRENT_LINK}.new" "$CURRENT_LINK"\nsystemctl'), reg = sh.indexOf('register "$APP"');
-  assert.ok(frag > 0 && test > frag && flip > test && reg > flip, 'fragment, nginx -t, flip, then register');
-  assert.match(sh, /rollback "\$\{UNIT\} did not report v\$\{VERSION\}"/);
+  assert.ok(!/nginx|torii|7777|CONTINUUM/i.test(sh), 'no nginx, Torii Base or local relay left');
+  const at = (x) => { const i = sh.indexOf(x); assert.ok(i > 0, x); return i; };
+  const order = [at('fix that first (nothing was changed)'), at('is already in use'), at('RELEASE_DIR="${RELEASES}/'), at('cat > "$SITE_FILE"'), at('Caddy rejected the site file'), at('systemctl stop "$UNIT"'), FLIP, at('did not report v'), at('Caddy did not reload')];
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'order of steps');
+  const rb = sh.slice(at('rollback() {'), at('everything was put back as it was'));
+  for (const f of ['SITE', 'ENV', 'UNIT']) assert.ok(rb.includes(`"$${f}_BACKUP" "$${f}_FILE"`), `${f} restored`);
+  assert.ok(![...sh.matchAll(/kobo/gi)].length, 'no server-specific names');
+  assert.match(sh, /runuser -u "\$\{CADDY_USER:-root\}"/, 'validates as the Caddy user, not root');
   assert.match(sh, /NPM" ci --omit=dev --ignore-scripts/);
   assert.match(sh, /KEEP_RELEASES=2\n/, 'current release plus one spare (ADR-0003)');
   assert.match(sh, /\[\[ "\$RELEASES\/\$d" == "\$CUR" \]\] \|\| rm -rf/, 'never removes the live release');
 });
+t('installer: a private Node only when needed, pinned and checksum-checked', () => {
+  assert.match(sh, /NODE_VERSION="v22\.\d+\.\d+"/);
+  assert.equal((sh.match(/NODE_SHA_(x64|arm64)="[0-9a-f]{64}"/g) || []).length, 2);
+  assert.ok(sh.indexOf('sha256sum -c') < sh.indexOf('tar -xzf'), 'checked before unpacking');
+});
 t('installer: compacts the event store with the service stopped, before the flip (ADR-0003)', () => {
-  const test = sh.indexOf('if ! nginx -t'), stop = sh.indexOf('systemctl stop "$UNIT"'), run = sh.indexOf('service/src/compact.mjs" "${DATA_DIR}/events.db"'), flip = sh.lastIndexOf('mv -Tf "${CURRENT_LINK}.new" "$CURRENT_LINK"\nsystemctl');
-  assert.ok(test > 0 && stop > test && run > stop && flip > run, 'nginx -t, stop, compact, then flip');
+  const test = sh.indexOf('Caddy rejected the site file'), stop = sh.indexOf('systemctl stop "$UNIT"'), run = sh.indexOf('service/src/compact.mjs" "${DATA_DIR}/events.db"');
+  assert.ok(test > 0 && stop > test && run > stop && FLIP > run, 'validate, stop, compact, then flip');
   assert.match(sh, /runuser -u "\$SVC_USER" -- env SQLITE_TMPDIR="\$DATA_DIR"/, 'runs as the service user, temp files on the data disk');
   assert.match(sh, /warning: event store compaction failed; continuing/, 'a failed compaction does not break the deploy');
   for (const f of ['service/src/eventdb.mjs', 'service/src/schema.mjs', 'service/src/compact.mjs', 'service/src/links.mjs']) assert.ok(sh.includes(f), `preflight lists ${f}`);
@@ -262,18 +239,17 @@ t('feed service keeps one version per replaceable slot (ADR-0003)', () => {
   assert.ok(fs.existsSync(path.join(ROOT, 'docs/adr/0003-event-store-replacement.md')), 'ADR-0003');
 });
 t('installer: image backend falls back from sharp to libvips on CPUs without x86-64-v2', () => {
-  const probe = sh.indexOf("import('sharp')"), apt = sh.indexOf('apt-get install -y -qq --no-install-recommends libvips-tools'), flip = sh.indexOf('if ! nginx -t');
-  assert.ok(probe > 0 && apt > probe && flip > apt, 'probe sharp, then install libvips-tools, before going live');
+  const probe = sh.indexOf("import('sharp')"), apt = sh.indexOf('apt-get install -y -qq --no-install-recommends libvips-tools');
+  assert.ok(probe > 0 && apt > probe && FLIP > apt, 'probe sharp, then install libvips-tools, before going live');
   assert.match(sh, /IMG="copy"/);
 });
 t('installer: service is unprivileged, loopback-only, memory-capped, keeps its secret', () => {
   for (const d of ['User=${SVC_USER}', 'NoNewPrivileges=yes', 'ProtectSystem=strict', 'ProtectHome=yes', 'PrivateTmp=yes', 'MemoryMax=', 'CapabilityBoundingSet=', 'ReadWritePaths=${DATA_DIR}', 'RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX'])
     assert.ok(sh.includes(d), d);
-  assert.match(sh, /proxy_pass http:\/\/127\.0\.0\.1:\$\{PORT\}/);
+  assert.match(sh, /reverse_proxy 127\.0\.0\.1:\$\{PORT\} \{\n\t\t\theader_up X-Real-IP \{remote_host\}/, 'sign-in rate limit sees the visitor, not Caddy');
   assert.match(sh, /SECRET="\$\(envval HIBIKI_SECRET "\$ENV_FILE"\)"/, 'secret survives upgrades');
   assert.match(sh, /install -m 0640 -o root -g "\$SVC_USER" "\$ENV_NEW" "\$ENV_FILE"/);
   assert.ok(!/HIBIKI_DEV/.test(sh), 'the dev auth bypass is never configured by the installer');
-  assert.match(sh, /CONTINUUM_ADMIN_NPUB/); assert.match(sh, /ws:\/\/127\.0\.0\.1:7777/);
 });
 t('GPL-3.0 licence present and declared', () => {
   assert.match(read('LICENSE'), /GNU GENERAL PUBLIC LICENSE\s+Version 3/);

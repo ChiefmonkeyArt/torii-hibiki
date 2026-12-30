@@ -152,7 +152,9 @@ test('config: owner as npub or hex, secret required, loopback only', () => {
   assert.throws(() => loadConfig({ HIBIKI_OWNER: npub }), /SECRET/);
   const c = loadConfig({ HIBIKI_OWNER: npub, HIBIKI_SECRET: 'ab'.repeat(32) });
   assert.equal(c.host, '127.0.0.1');
-  assert.equal(c.primaryRelay, 'ws://127.0.0.1:7777');
+  assert.equal(c.primaryRelay, '', 'no relay of its own unless set (ADR-0007)');
+  assert.ok(!c.indexRelays.some((r) => /kobo|primal/.test(r)));
+  assert.throws(() => loadConfig({ HIBIKI_OWNER: npub, HIBIKI_SECRET: 'ab'.repeat(32), HIBIKI_PRIMARY_RELAY: 'nope' }), /bad relay/);
   assert.equal(c.dev, false);
 });
 

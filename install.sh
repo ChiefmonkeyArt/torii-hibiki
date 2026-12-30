@@ -1,32 +1,29 @@
 #!/usr/bin/env bash
-# install.sh — owner-run installer for Hibiki (web app + feed service).
+# install.sh — owner-run installer for Hibiki (web app + feed service) on a
+# server that runs Caddy (ADR-0007).
 #
-#   git clone https://github.com/ChiefmonkeyArt/torii-hibiki.git && cd torii-hibiki \
-#     && git checkout v$(cat VERSION) && sudo ./install.sh [owner-npub]
+#   sudo ./install.sh hibiki.example.com npub1...     first install
+#   sudo ./install.sh                                 update (settings are kept)
 #
 # Lays the release under /apps/hibiki/releases/<ts> (web/, service/, VERSION),
-# installs the service's pinned dependencies from package-lock.json without
-# running package scripts, writes /etc/hibiki/hibiki.env (secret kept across
-# upgrades), installs the hibiki-feed systemd unit (unprivileged user, loopback
-# only, memory-capped), writes the nginx fragment (fragment-first contract),
-# validates with `nginx -t`, flips /apps/hibiki/current, restarts the service and
-# health-checks it, rolling everything back on failure. Before the flip it stops
-# the service and compacts the event store (service/src/compact.mjs, ADR-0003:
-# free-disk check, no backup: the store is a relay cache; safe to re-run). Then registers the Torii Base
-# launcher card and keeps the current release plus one spare. It touches nothing outside
-# /apps/hibiki, /etc/hibiki, /var/lib/hibiki, its unit and its nginx fragment.
+# installs the service's pinned dependencies without running package scripts,
+# writes /etc/hibiki/hibiki.env (secret kept across updates), the hibiki-feed
+# systemd unit (unprivileged user, loopback only, memory-capped) and one Caddy
+# site file. The whole Caddy setup is validated before anything goes live.
+# Then it compacts the event store with the service stopped (ADR-0003), flips
+# /apps/hibiki/current, health-checks the service and reloads Caddy, rolling
+# everything back on failure. Keeps the current release plus one spare. It
+# touches nothing outside /apps/hibiki, /etc/hibiki, /var/lib/hibiki, its unit
+# and its site file.
 set -euo pipefail
 umask 022
 
 APP="hibiki"
-DISPLAY_NAME="Hibiki"
-DESCRIPTION="Personal Nostr discovery feed"
 APP_ROOT="/apps/${APP}"
 RELEASES="${APP_ROOT}/releases"
 CURRENT_LINK="${APP_ROOT}/current"
-TORII_ROOT="${TORII_ROOT:-/opt/torii}"
-FRAGMENT_DIR="${TORII_ROOT}/nginx-fragments"
-FRAGMENT_FILE="${FRAGMENT_DIR}/${APP}.conf"
+CADDYFILE="/etc/caddy/Caddyfile"
+SITE_FILE="/etc/caddy/sites/${APP}.caddy"
 ENV_DIR="/etc/hibiki"
 ENV_FILE="${ENV_DIR}/hibiki.env"
 DATA_DIR="/var/lib/hibiki"
@@ -35,8 +32,10 @@ UNIT="hibiki-feed"
 UNIT_FILE="/etc/systemd/system/${UNIT}.service"
 PORT=8795
 KEEP_RELEASES=2
-SUITE_ENV="${SUITE_ENV:-/opt/torii-suite/checkout/.env}"
-CONTINUUM_CFG="${CONTINUUM_CFG:-${TORII_ROOT}/continuum-agent/config.yaml}"
+# Used only when the server has no Node 22.13+; never replaces the system's Node.
+NODE_VERSION="v22.24.0"
+NODE_SHA_x64="041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463"
+NODE_SHA_arm64="c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85"
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 log() { printf '==> %s\n' "$*"; }
@@ -59,33 +58,51 @@ if command -v git >/dev/null 2>&1 && git -C "$SRC" rev-parse --git-dir >/dev/nul
     || log "warning: HEAD is not tag v${VERSION}; run 'git checkout v${VERSION}' for a tagged install"
 fi
 
-NODE="$(command -v node || true)"; NPM="$(command -v npm || true)"
-[[ -n "$NODE" && -n "$NPM" ]] || die "node and npm are required (Node 22.13 or newer)"
-"$NODE" -e 'const [a,b]=process.versions.node.split(".").map(Number);
-  if(a<22||(a===22&&b<13))process.exit(1);
-  if(typeof WebSocket!=="function")process.exit(2);' \
-  || die "Node $("$NODE" -v) is too old: Hibiki needs Node 22.13+ (built-in sqlite and WebSocket)"
+node_ok() { [[ -x "$1/node" && -x "$1/npm" && ! "$(readlink -f "$1/node")" =~ ^/(home|root)/ ]] \
+  && "$1/node" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a<22||(a===22&&b<13)?1:0)'; }
 command -v curl >/dev/null 2>&1 || die "curl is required"
 command -v openssl >/dev/null 2>&1 || die "openssl is required"
 
-if command -v torii >/dev/null 2>&1; then TORII="torii"
-elif [[ -x "${TORII_ROOT}/bin/torii" ]]; then TORII="${TORII_ROOT}/bin/torii"
-else die "torii CLI not found — install Torii Base first"; fi
+command -v caddy >/dev/null 2>&1 && [[ -f "$CADDYFILE" ]] && systemctl is-active --quiet caddy \
+  || die "Caddy is not running from ${CADDYFILE}; Hibiki needs it (ADR-0007)"
+# Validate as Caddy's own user: as root it would create log files Caddy cannot write.
+CADDY_USER="$(systemctl show -p User --value caddy)"
+caddy_run() { runuser -u "${CADDY_USER:-root}" -- env HOME=/var/lib/caddy caddy "$@" --config "$CADDYFILE" --adapter caddyfile; }
+caddy_run validate >/dev/null 2>&1 || die "Caddy's current setup does not validate; fix that first (nothing was changed)"
 
-# ---- settings: owner, origin, secret (existing values win) ----------------
-OWNER="${1:-${HIBIKI_OWNER:-$(envval HIBIKI_OWNER "$ENV_FILE")}}"
-[[ -n "$OWNER" ]] || OWNER="$(envval CONTINUUM_ADMIN_NPUB "$SUITE_ENV")"
-[[ -n "$OWNER" || ! -f "$CONTINUUM_CFG" ]] || OWNER="$(sed -n 's/^admin_npub:[[:space:]]*//p' "$CONTINUUM_CFG" | tr -d "\"' \r" | head -n1)"
-[[ "$OWNER" =~ ^(npub1[02-9ac-hj-np-z]{58}|[0-9a-f]{64})$ ]] \
-  || die "owner npub not found — run: sudo ./install.sh npub1..."
+(( $(df -Pm / | awk 'NR==2{print $4}') >= 2048 )) || die "less than 2 GB of free disk"
+if ! systemctl is-active --quiet "$UNIT"; then
+  (( $(awk '/^MemAvailable/{print int($2/1024)}' /proc/meminfo) >= 500 )) || die "less than 500 MB of free memory"
+  [[ -z "$(ss -Hltn "sport = :${PORT}")" ]] || die "port ${PORT} is already in use"
+fi
 
-DOMAIN="${TORII_DOMAIN:-$(envval TORII_DOMAIN "$SUITE_ENV")}"
-[[ -n "$DOMAIN" ]] || DOMAIN="$(sed -n 's/^[[:space:]]*server_name[[:space:]]\+\([^ ;]*\).*/\1/p' /etc/nginx/sites-available/torii.conf 2>/dev/null | head -n1)"
-[[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || die "domain not found — run with TORII_DOMAIN=example.com"
+# ---- settings: address, owner, secret (saved values are kept) ---------------
+ORIGIN="$(envval HIBIKI_ORIGIN "$ENV_FILE")"
+DOMAIN="${1:-${ORIGIN#https://}}"
+[[ "$DOMAIN" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || die "address missing: sudo ./install.sh hibiki.example.com npub1..."
 ORIGIN="https://${DOMAIN}"
-
+OWNER="${2:-$(envval HIBIKI_OWNER "$ENV_FILE")}"
+[[ "$OWNER" =~ ^(npub1[02-9ac-hj-np-z]{58}|[0-9a-f]{64})$ ]] || die "owner npub missing: sudo ./install.sh ${DOMAIN} npub1..."
 SECRET="$(envval HIBIKI_SECRET "$ENV_FILE")"
 [[ "$SECRET" =~ ^[0-9a-f]{64,}$ ]] || SECRET="$(openssl rand -hex 32)"
+
+# ---- Node: the server's own if new enough, else a private copy ---------------
+NODE_BIN="$(dirname "$(command -v node || echo /usr/bin/node)")"
+if ! node_ok "$NODE_BIN"; then
+  NODE_BIN="${APP_ROOT}/node-${NODE_VERSION}/bin"
+  if ! node_ok "$NODE_BIN"; then
+    case "$(uname -m)" in x86_64) A=x64 ;; aarch64) A=arm64 ;; *) die "Hibiki needs Node 22.13 or newer" ;; esac
+    SHA="NODE_SHA_$A"; TMP="$(mktemp -d)"
+    log "downloading Node ${NODE_VERSION} for Hibiki only (the server's own Node is left alone)"
+    curl -fsSL --proto '=https' -o "$TMP/node.tar.gz" "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-${A}.tar.gz" \
+      && echo "${!SHA}  $TMP/node.tar.gz" | sha256sum -c --quiet || { rm -rf "$TMP"; die "Node download failed its check"; }
+    install -d -m 0755 "${NODE_BIN%/bin}.new"
+    tar -xzf "$TMP/node.tar.gz" -C "${NODE_BIN%/bin}.new" --strip-components=1 --no-same-owner; rm -rf "$TMP"
+    rm -rf "${NODE_BIN%/bin}"; mv "${NODE_BIN%/bin}.new" "${NODE_BIN%/bin}"
+    node_ok "$NODE_BIN" || die "Node ${NODE_VERSION} does not run on this server"
+  fi
+fi
+NODE="$NODE_BIN/node"; NPM="$NODE_BIN/npm"; export PATH="$NODE_BIN:$PATH"
 
 # ---- release -----------------------------------------------------------------
 RELEASE_DIR="${RELEASES}/$(date -u +%Y%m%d-%H%M%S)"
@@ -122,15 +139,16 @@ install -d -m 0700 -o "$SVC_USER" -g "$SVC_USER" "$DATA_DIR"
 install -d -m 0750 -o root -g "$SVC_USER" "$ENV_DIR"
 ENV_NEW="$(mktemp)"
 cat > "$ENV_NEW" <<ENV
-# ${ENV_FILE} — written by install.sh. Owner and secret are kept across upgrades.
+# ${ENV_FILE} — written by install.sh. Owner and secret are kept across updates.
 HIBIKI_OWNER=${OWNER}
 HIBIKI_SECRET=${SECRET}
 HIBIKI_PORT=${PORT}
 HIBIKI_DATA=${DATA_DIR}
 HIBIKI_ORIGIN=${ORIGIN}
-HIBIKI_PRIMARY_RELAY=${HIBIKI_PRIMARY_RELAY:-$(envval HIBIKI_PRIMARY_RELAY "$ENV_FILE" | grep . || echo ws://127.0.0.1:7777)}
-HIBIKI_PUBLIC_RELAY=${HIBIKI_PUBLIC_RELAY:-$(envval HIBIKI_PUBLIC_RELAY "$ENV_FILE" | grep . || echo "wss://relay.${DOMAIN}")}
+HIBIKI_PRIMARY_RELAY=${HIBIKI_PRIMARY_RELAY-$(envval HIBIKI_PRIMARY_RELAY "$ENV_FILE")}
 ENV
+ENV_BACKUP=""
+if [[ -f "$ENV_FILE" ]]; then ENV_BACKUP="$(mktemp)"; cp -p "$ENV_FILE" "$ENV_BACKUP"; fi
 install -m 0640 -o root -g "$SVC_USER" "$ENV_NEW" "$ENV_FILE"; rm -f "$ENV_NEW"
 
 UNIT_BACKUP=""
@@ -181,65 +199,65 @@ UNITEOF
 chmod 0644 "$UNIT_FILE"
 systemctl daemon-reload
 
-# ---- nginx fragment (fragment-first) -----------------------------------------
-install -d -m 0755 "$FRAGMENT_DIR"
-FRAG_BACKUP=""
-if [[ -f "$FRAGMENT_FILE" ]]; then FRAG_BACKUP="$(mktemp)"; cp -p "$FRAGMENT_FILE" "$FRAG_BACKUP"; fi
-COMMON='add_header X-Content-Type-Options "nosniff" always; add_header Referrer-Policy "no-referrer" always; add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;'
-cat > "${FRAGMENT_FILE}.new" <<NGINX
-# ${FRAGMENT_FILE} — ${DISPLAY_NAME}. Written by install.sh; do not edit.
-location = /${APP} { return 301 /${APP}/; }
-location ~ ^/${APP}/(api|img|media)/ {
-    proxy_pass http://127.0.0.1:${PORT};
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Real-IP \$remote_addr;
-    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto \$scheme;
-    proxy_buffering off;
-    proxy_read_timeout 120s;
-    client_max_body_size 128k;
+# ---- Caddy site --------------------------------------------------------------
+# Header values mirror tools/headers.mjs (tests check they match).
+install -d -m 0755 "$(dirname "$SITE_FILE")"
+SITE_BACKUP=""
+if [[ -f "$SITE_FILE" ]]; then SITE_BACKUP="$(mktemp)"; cp -p "$SITE_FILE" "$SITE_BACKUP"; fi
+cat > "$SITE_FILE" <<CADDY
+# ${SITE_FILE} — Hibiki. Written by install.sh; do not edit.
+${DOMAIN} {
+	redir / /${APP}/
+	redir /${APP} /${APP}/
+
+	@service path /${APP}/api/* /${APP}/img/* /${APP}/media/*
+	handle @service {
+		request_body {
+			max_size 128KB
+		}
+		reverse_proxy 127.0.0.1:${PORT} {
+			header_up X-Real-IP {remote_host}
+			flush_interval -1
+		}
+	}
+
+	handle_path /${APP}/* {
+		root * ${CURRENT_LINK}/web
+		encode gzip
+		header {
+			x-content-type-options "nosniff"
+			referrer-policy "no-referrer"
+			permissions-policy "geolocation=(), microphone=(), camera=()"
+		}
+		@page not path /fonts/*
+		header @page cache-control "no-cache"
+		@shell path / /index.html
+		header @shell {
+			content-security-policy "SHELL_CSP_VALUE"
+			x-frame-options "SAMEORIGIN"
+		}
+		header /napplet.html content-security-policy "NAPPLET_CSP_VALUE"
+		header /fonts/* {
+			access-control-allow-origin "*"
+			cache-control "public, max-age=2592000"
+		}
+		file_server
+	}
+
+	handle {
+		respond 404
+	}
 }
-location = /${APP}/index.html {
-    alias ${CURRENT_LINK}/web/index.html;
-    add_header Cache-Control "no-cache" always;
-    add_header Content-Security-Policy "SHELL_CSP_VALUE" always;
-    add_header X-Frame-Options "SAMEORIGIN" always;
-    ${COMMON}
-}
-location = /${APP}/napplet.html {
-    alias ${CURRENT_LINK}/web/napplet.html;
-    add_header Cache-Control "no-cache" always;
-    add_header Content-Security-Policy "NAPPLET_CSP_VALUE" always;
-    ${COMMON}
-}
-location /${APP}/fonts/ {
-    alias ${CURRENT_LINK}/web/fonts/;
-    add_header Access-Control-Allow-Origin "*" always;
-    add_header Cache-Control "public, max-age=2592000" always;
-    ${COMMON}
-}
-location /${APP}/ {
-    alias ${CURRENT_LINK}/web/;
-    index index.html;
-    gzip on;
-    gzip_vary on;
-    gzip_types text/plain text/css text/javascript application/javascript;
-    add_header Cache-Control "no-cache" always;
-    ${COMMON}
-}
-NGINX
-# The CSP strings are kept in one place (tools/headers.mjs mirrors them; tests
-# check they match). Substituted here so the heredoc stays readable.
+CADDY
 SHELL_CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 NAPPLET_CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts"
-sed -i -e "s|SHELL_CSP_VALUE|${SHELL_CSP}|" -e "s|NAPPLET_CSP_VALUE|${NAPPLET_CSP}|" "${FRAGMENT_FILE}.new"
-mv -f "${FRAGMENT_FILE}.new" "$FRAGMENT_FILE"
+sed -i -e "s|SHELL_CSP_VALUE|${SHELL_CSP}|" -e "s|NAPPLET_CSP_VALUE|${NAPPLET_CSP}|" "$SITE_FILE"
 
 PREV_RELEASE="$(readlink -f "$CURRENT_LINK" 2>/dev/null || true)"
 rollback() {
   log "rolling back: $1"
-  if [[ -n "$FRAG_BACKUP" ]]; then install -m 0644 "$FRAG_BACKUP" "$FRAGMENT_FILE"; else rm -f "$FRAGMENT_FILE"; fi
+  if [[ -n "$SITE_BACKUP" ]]; then install -m 0644 "$SITE_BACKUP" "$SITE_FILE"; else rm -f "$SITE_FILE"; fi
+  if [[ -n "$ENV_BACKUP" ]]; then cp -p "$ENV_BACKUP" "$ENV_FILE"; else rm -f "$ENV_FILE"; fi
   if [[ -n "$UNIT_BACKUP" ]]; then install -m 0644 "$UNIT_BACKUP" "$UNIT_FILE"; else systemctl disable --now "$UNIT" >/dev/null 2>&1 || true; rm -f "$UNIT_FILE"; fi
   systemctl daemon-reload
   if [[ -n "$PREV_RELEASE" && -d "$PREV_RELEASE" ]]; then
@@ -247,11 +265,14 @@ rollback() {
     [[ -z "$UNIT_BACKUP" ]] || systemctl restart "$UNIT" || true
   else rm -f "$CURRENT_LINK"; fi
   rm -rf "$RELEASE_DIR"
-  nginx -t >/dev/null 2>&1 && "$TORII" reload >/dev/null 2>&1 || true
-  die "$1; fragment, unit and release rolled back"
+  systemctl reload caddy || true
+  rm -f "$SITE_BACKUP" "$UNIT_BACKUP" "$ENV_BACKUP"
+  die "$1; everything was put back as it was"
 }
 
-if ! nginx -t >/dev/null 2>&1; then nginx -t || true; rollback "nginx -t failed"; fi
+caddy_run validate >/dev/null 2>&1 || { caddy_run validate 2>&1 | tail -n 5 || true; rollback "Caddy rejected the site file"; }
+caddy_run adapt 2>/dev/null | grep -cF "\"${DOMAIN}\"" >/dev/null \
+  || rollback "${CADDYFILE} does not load ${SITE_FILE}; add this line to it: import sites/*.caddy"
 
 # ---- compact the event store (ADR-0003) ---------------------------------------
 # Removes replaced versions of replaceable/addressable events left by v0.2.7 and
@@ -269,7 +290,7 @@ fi
 # ---- flip, start, health-check -----------------------------------------------
 ln -sfn "$RELEASE_DIR" "${CURRENT_LINK}.new" && mv -Tf "${CURRENT_LINK}.new" "$CURRENT_LINK"
 systemctl enable "$UNIT" >/dev/null 2>&1
-systemctl restart "$UNIT"
+systemctl restart "$UNIT" || true
 HEALTH=""
 for _ in $(seq 1 20); do
   HEALTH="$(curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/${APP}/api/health" 2>/dev/null || true)"
@@ -277,16 +298,23 @@ for _ in $(seq 1 20); do
   HEALTH=""; sleep 1
 done
 if [[ -z "$HEALTH" ]]; then journalctl -u "$UNIT" -n 30 --no-pager || true; rollback "${UNIT} did not report v${VERSION}"; fi
-rm -f "$FRAG_BACKUP" "$UNIT_BACKUP"
-
-log "registering launcher card '${APP}' v${VERSION}"
-"$TORII" register "$APP" --display "$DISPLAY_NAME" --desc "$DESCRIPTION" --version "$VERSION"
-"$TORII" reload
+systemctl reload caddy || rollback "Caddy did not reload"
+rm -f "$SITE_BACKUP" "$UNIT_BACKUP" "$ENV_BACKUP"
 
 CUR="$(readlink -f "$CURRENT_LINK")"
 find "$RELEASES" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*-[0-9]*' -printf '%f\n' | sort -r \
   | tail -n +$((KEEP_RELEASES + 1)) | while IFS= read -r d; do
       [[ "$RELEASES/$d" == "$CUR" ]] || rm -rf -- "${RELEASES:?}/$d"
     done
+for d in "$APP_ROOT"/node-v*; do [[ ! -d "$d" || "$d/bin" == "$NODE_BIN" ]] || rm -rf -- "$d"; done
 
-log "done: ${DISPLAY_NAME} v${VERSION} live at ${ORIGIN}/${APP}/ (owner ${OWNER:0:12}…, images via ${IMG})"
+# A new address can take a minute to get its certificate, so this only reports.
+log "checking ${ORIGIN}/${APP}/ (a first install waits for its certificate)"
+LIVE=""
+for _ in $(seq 1 30); do
+  LIVE="$(curl -fsS --max-time 5 "${ORIGIN}/${APP}/api/health" 2>/dev/null || true)"
+  [[ "$LIVE" == *"\"version\":\"${VERSION}\""* ]] && break
+  LIVE=""; sleep 2
+done
+[[ -n "$LIVE" ]] || log "warning: running, but ${ORIGIN} does not answer yet; check its DNS record and 'journalctl -u caddy -n 30'"
+log "done: Hibiki v${VERSION} at ${ORIGIN}/${APP}/ (owner ${OWNER:0:12}…, images via ${IMG})"

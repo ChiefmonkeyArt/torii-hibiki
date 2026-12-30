@@ -170,7 +170,7 @@ export function makeZaps({ cfg, ingest, store, get = getJson }) {
 
   /** Relays the wallet should publish the receipt to: public ones only, never loopback. */
   function receiptRelays() {
-    const pub = [cfg.publicRelay, ...ingest.graph.ownerRelays].filter((r) => /^wss:\/\//.test(r || ''));
+    const pub = [cfg.primaryRelay, ...ingest.graph.ownerRelays].filter((r) => /^wss:\/\//.test(r || ''));
     return [...new Set(pub.length ? pub : cfg.indexRelays.filter((r) => /^wss:\/\//.test(r)))].slice(0, 5);
   }
   async function info(pk) {

@@ -25,7 +25,7 @@ async function boot(deps = {}) {
     graph: { follows: new Set([friend]), hop2: new Map(), mutes: new Set(), outbox: new Map(), ownerRelays: [], updated: Date.now() },
     state: { lastSync: now(), relaysUsed: 3, lastError: null },
     tick() {}, stop() {}, async fetchThread() {}, async fetchEvent(id) { return store.getEvent(id); },
-    async publish(ev) { published.push(ev); return [{ relay: 'ws://127.0.0.1:7777', ok: true, message: '' }]; },
+    async publish(ev) { published.push(ev); return [{ relay: 'wss://relay.example', ok: true, message: '' }]; },
     async fetchAuthor(pk) { ingest.authorAsked = pk; }, async fetchProfile(pk) { return store.getReplaceable(0, pk); },
     async query() { return ingest.queryResult || []; },
     async fetchWallet() { ingest.walletAsked = (ingest.walletAsked || 0) + 1; },
