@@ -6,11 +6,12 @@
 import { RelayPool, RelayGroup } from 'applesauce-relay';
 import { nip19 } from 'nostr-tools';
 import { lastValueFrom, tap, timeout, catchError, of, ignoreElements, defaultIfEmpty } from 'rxjs';
+import { limit } from './proxy.mjs';
 
 export const CONTENT_KINDS = [1, 6, 20, 21, 22, 30023, 9802, 30311, 30004];
 export const ENGAGE_KINDS = [7, 6, 16, 9735];
 export const DELETE_DAYS = 90; // kind 5 outlives anything it can delete (ADR-0004)
-const HOUR = 3600;
+const HOUR = 3600, AWAY = 30 * 60000; // nobody looking for this long: sync this often (ADR-0013)
 const QUOTE = /nostr:(note1[02-9ac-hj-np-z]{58}|nevent1[02-9ac-hj-np-z]+)/g;
 
 export function writeRelays(ev) {
@@ -63,11 +64,14 @@ const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.
 
 export function makeIngest({ cfg, store, log = () => {} }) {
   const pool = new RelayPool();
-  const disk = store.database || store;
+  // Everything is read from the database; the store only checks and adds, and
+  // does not keep a second copy (ADR-0013).
+  const disk = store.database;
+  const keep = (e) => { try { return store.add(e); } finally { store.memory.prune(); } };
   const primary = cfg.primaryRelay ? [cfg.primaryRelay] : [];
   const general = cfg.indexRelays.slice(1); // the first index relay only takes profiles and lists
   const graph = { follows: new Set(), hop2: new Map(), mutes: new Set(), outbox: new Map(), ownerRelays: [], updated: 0 };
-  const state = { lastSync: 0, lastGraph: 0, running: false, lastError: null, relaysUsed: 0 };
+  const state = { rev: 0, seen: Date.now(), lastSync: 0, lastGraph: 0, running: false, lastError: null, relaysUsed: 0 };
 
   // Relays that do not answer this server (some refuse data centres). Checked
   // each hour, so nobody's posts or names wait on a relay that never replies.
@@ -97,27 +101,24 @@ export function makeIngest({ cfg, store, log = () => {} }) {
       complete: RelayGroup.completeAfterIdle({ grace: 2500, idle: 1500, cap: ms }),
     }).pipe(tap(each), ignoreElements(), timeout(ms + 5000), catchError((e) => { log('req', relays.length, e.message); return of(null); }), defaultIfEmpty(null)));
   }
-  const tidy = () => { try { store.memory?.prune?.(); } catch {} };
   /** Reads and stores; events already held are skipped before any checking. Resolves to how many were new. */
   async function pull(relays, filters, ms = 12000, each = null) {
     let n = 0, bad = 0, why = '';
     await read(relays, filters, ms, (e) => {
       each?.(e);
       try {
-        if (store.hasEvent(e.id) || !store.add(e)) return;
-        n++;
-        if (e.kind === 3) store.memory?.remove?.(e); // follow lists are large and only read from disk
-        if (store.memory?.size > 2000) tidy();
+        if (!store.hasEvent(e.id) && keep(e)) n++;
       } catch (x) { bad++; why = x.message; } // one odd event must not end a sync
     });
     if (bad) log('skipped', bad, why);
+    if (n && !state.running) state.rev++; // a sync counts once, at its end
     return n;
   }
 
   // ---- names: everyone Hibiki shows gets their profile looked up ----
   const finders = [...primary, ...(cfg.profileRelays || []), ...cfg.indexRelays];
   const wanted = new Set(), tried = new Set();
-  const nameless = (pk) => !tried.has(pk) && !store.getReplaceable(0, pk);
+  const nameless = (pk) => !tried.has(pk) && !disk.hasReplaceable(0, pk);
   /** The feed calls this for anyone it has no profile for. */
   function want(pk) { if (wanted.size < 1000 && !tried.has(pk)) wanted.add(pk); }
   /** Looks up missing profiles, each person once an hour at most. */
@@ -125,7 +126,8 @@ export function makeIngest({ cfg, store, log = () => {} }) {
     const list = [...new Set([...pks, ...wanted])].filter(nameless).slice(0, 1500);
     wanted.clear();
     for (const p of list) tried.add(p);
-    await Promise.all(chunk(list, 150).map(async (part) => await pull(finders, [{ kinds: [0], authors: part }], ms)));
+    const four = limit(4);
+    await Promise.all(chunk(list, 150).map((part) => four(() => pull(finders, [{ kinds: [0], authors: part }], ms))));
     return list.length;
   }
 
@@ -137,12 +139,12 @@ export function makeIngest({ cfg, store, log = () => {} }) {
     const discover = finders;
     await check(discover);
     await pull(discover, [{ kinds: [0, 3, 10002, 10000], authors: [cfg.owner] }]);
-    const k3 = store.getReplaceable(3, cfg.owner);
-    const mine = store.getReplaceable(10002, cfg.owner);
+    const k3 = disk.getReplaceable(3, cfg.owner);
+    const mine = disk.getReplaceable(10002, cfg.owner);
     graph.ownerRelays = writeRelays(mine);
     graph.follows = new Set((k3?.tags || []).filter((t) => t[0] === 'p' && /^[0-9a-f]{64}$/.test(t[1])).map((t) => t[1]));
     graph.follows.delete(cfg.owner);
-    graph.mutes = new Set((store.getReplaceable(10000, cfg.owner)?.tags || []).filter((t) => t[0] === 'p').map((t) => t[1]));
+    graph.mutes = new Set((disk.getReplaceable(10000, cfg.owner)?.tags || []).filter((t) => t[0] === 'p').map((t) => t[1]));
     const follows = [...graph.follows];
     // One filter per kind, in small parts: relays cap each answer.
     // After the first full read, only what changed since.
@@ -150,7 +152,7 @@ export function makeIngest({ cfg, store, log = () => {} }) {
     await readAll(follows.filter((p) => !known.has(p)));
     await readAll(follows.filter((p) => known.has(p)), { since: graphAt - 2 * HOUR });
     known = new Set(follows.filter((p) => kinds.every((k) => disk.hasReplaceable(k, p)))); graphAt = started;
-    graph.outbox = new Map([cfg.owner, ...follows].map((p) => [p, writeRelays(store.getReplaceable(10002, p))]));
+    graph.outbox = new Map([cfg.owner, ...follows].map((p) => [p, writeRelays(disk.getReplaceable(10002, p))]));
     // 2-hop: how many of your follows follow each pubkey you do not follow.
     const hop2 = new Map();
     for (const p of follows) {
@@ -176,14 +178,16 @@ export function makeIngest({ cfg, store, log = () => {} }) {
     for (const r of primary) plan.set(r, authors);
     state.relaysUsed = plan.size;
     let n = 0;
-    await Promise.all([...plan].map(async ([relay, who]) => {
+    const four = limit(4); // relays at once
+    await Promise.all([...plan].map(([relay, who]) => four(async () => {
       for (const part of chunk(who, 250)) n += await pull([relay], [{ kinds: CONTENT_KINDS, authors: part, since, limit: 500 }, { kinds: [5], authors: part, since, limit: 500 }]);
-    }));
+    })));
     // Explore: recent original posts from the strongest 2-hop accounts.
     const explore = [...graph.hop2.keys()].slice(0, 150);
     for (const part of chunk(explore, 150)) n += await pull([...primary, ...cfg.indexRelays], [{ kinds: [1, 20, 21, 22, 30023], authors: part, since: now - 24 * HOUR, limit: 400 }]);
     // Engagement on recent roots.
-    const ids = store.getByFilters({ kinds: [1, 20, 21, 22, 30023], since: now - 48 * HOUR }).map((e) => e.id);
+    const lately = (what, kinds) => disk.each(`SELECT ${what} FROM events WHERE kind IN (${kinds}) AND created_at >= ? ORDER BY created_at DESC`, now - 48 * HOUR);
+    const ids = [...lately('id', '1, 20, 21, 22, 30023')].map((e) => e.id);
     const engRelays = [...primary, ...[...plan.keys()].slice(0, 6)];
     // A new post's reactions are read in full, then only the latest (in full again each hour).
     const engage = async (list, from) => { for (const part of chunk(list, 150)) n += await pull(engRelays, [{ kinds: [...ENGAGE_KINDS, 1, 5], '#e': part, since: from, limit: 2000 }]); };
@@ -193,23 +197,22 @@ export function makeIngest({ cfg, store, log = () => {} }) {
     for (const id of fresh) asked.add(id);
     // Quoted notes (nostr:note / nevent) so quote cards can render.
     const want = new Set();
-    for (const e of store.getByFilters({ kinds: [1], since: now - 48 * HOUR })) for (const m of (e.content || '').matchAll(QUOTE)) {
-      try { const d = nip19.decode(m[1]); const id = d.type === 'note' ? d.data : d.data.id; if (!store.getEvent(id)) want.add(id); } catch {}
-      if (want.size >= 300) break;
+    for (const e of lately('content', '1')) for (const m of e.content.matchAll(QUOTE)) {
+      try { const d = nip19.decode(m[1]); const id = d.type === 'note' ? d.data : d.data.id; if (want.size < 300 && !disk.hasEvent(id)) want.add(id); } catch {}
     }
     for (const part of chunk([...want], 150)) n += await pull([...primary, ...cfg.indexRelays], [{ ids: part }], 8000);
     // Names for your circle, explore and everyone who posted or replied lately.
-    await names([...authors, ...explore, ...store.getByFilters({ kinds: [1], since: now - 48 * HOUR }).map((e) => e.pubkey)], 12000);
+    await names([...authors, ...explore, ...[...lately('pubkey', '1')].map((e) => e.pubkey)], 12000);
     state.lastSync = now;
     log('sync', `${n} new events from ${plan.size} relays`);
   }
 
   function prune() {
-    const now = Math.floor(Date.now() / 1000), db = store.database;
+    const now = Math.floor(Date.now() / 1000), db = disk;
     try {
-      db?.removeByFilters?.({ kinds: [...CONTENT_KINDS, ...ENGAGE_KINDS], until: now - cfg.retainDays * 86400 });
-      db?.pruneEngagement?.(now - (cfg.engageDays ?? cfg.retainDays) * 86400, cfg.owner);
-      db?.removeByFilters?.({ kinds: [5], until: now - DELETE_DAYS * 86400 });
+      db.removeByFilters({ kinds: [...CONTENT_KINDS, ...ENGAGE_KINDS], until: now - cfg.retainDays * 86400 });
+      db.pruneEngagement(now - (cfg.engageDays ?? cfg.retainDays) * 86400, cfg.owner);
+      db.removeByFilters({ kinds: [5], until: now - DELETE_DAYS * 86400 });
     } catch (e) { log('prune', e.message); }
   }
 
@@ -220,33 +223,36 @@ export function makeIngest({ cfg, store, log = () => {} }) {
       if (Date.now() - state.lastGraph > HOUR * 1000) { await loadGraph(); state.lastGraph = Date.now(); prune(); }
       await syncContent();
       state.lastError = null;
-      tidy();
     } catch (e) { state.lastError = e.message; log('tick', e.stack || e.message); }
-    finally { state.running = false; }
+    finally { state.running = false; state.rev++; }
   }
+  /** The timer: every few minutes while someone is looking, else every half hour. */
+  const due = () => { if (Date.now() - state.seen < AWAY || Date.now() - state.lastSync * 1000 >= AWAY) tick(); };
+  /** The owner opened a page: if they were away, catch up now. */
+  function present() { const back = Date.now() - state.seen >= AWAY; state.seen = Date.now(); if (back) tick(); }
 
   /** On-demand: replies for a thread, fetched live from the author's outbox. */
   async function fetchThread(root) {
-    const ev = store.getEvent(root);
+    const ev = disk.getEvent(root);
     const relays = [...primary, ...(ev ? graph.outbox.get(ev.pubkey) || [] : []), ...general];
     await pull(relays.slice(0, 8), [{ kinds: [1, 7, 9735], '#e': [root], limit: 300 }], 5000);
   }
   async function fetchEvent(id) {
-    if (store.getEvent(id)) return store.getEvent(id);
+    if (disk.getEvent(id)) return disk.getEvent(id);
     await pull([...primary, ...cfg.indexRelays], [{ ids: [id] }], 5000);
-    return store.getEvent(id);
+    return disk.getEvent(id);
   }
 
   /** On-demand: a person's profile, follow list, relay list and recent posts, for their profile page. */
   async function fetchAuthor(pk) {
-    const relays = [...primary, ...(graph.outbox.get(pk) || writeRelays(store.getReplaceable(10002, pk))).slice(0, 4), ...finders];
+    const relays = [...primary, ...(graph.outbox.get(pk) || writeRelays(disk.getReplaceable(10002, pk))).slice(0, 4), ...finders];
     await pull(relays.filter((r) => !down.has(r)).slice(0, 8), [{ kinds: [0, 10002], authors: [pk] }, { kinds: [3], authors: [pk], limit: 1 }, { kinds: [1, 6, 20, 21, 22, 30023], authors: [pk], limit: 60 }, { kinds: [5], authors: [pk], limit: 100 }], 5000);
   }
   /** A relay where this person's posts can be found, as a hint in shared links. */
-  const hint = (pk) => [...(graph.outbox.get(pk) || writeRelays(store.getReplaceable(10002, pk))), ...general].find((r) => !down.has(r)) || '';
+  const hint = (pk) => [...(graph.outbox.get(pk) || writeRelays(disk.getReplaceable(10002, pk))), ...general].find((r) => !down.has(r)) || '';
   async function fetchProfile(pk) {
-    if (!store.getReplaceable(0, pk)) await pull(finders, [{ kinds: [0], authors: [pk] }], 4000);
-    return store.getReplaceable(0, pk);
+    if (!disk.getReplaceable(0, pk)) await pull(finders, [{ kinds: [0], authors: [pk] }], 4000);
+    return disk.getReplaceable(0, pk);
   }
   /** Reads `filters` from `relays`, keeps what arrives and returns it. */
   async function query(relays, filters, ms = 5000) { const evs = []; await pull(relays, filters, ms, (e) => evs.push(e)); return evs; }
@@ -257,7 +263,7 @@ export function makeIngest({ cfg, store, log = () => {} }) {
   // comes back as soon as one relay accepts it (or after 3 s), and the
   // slower relays finish in the background.
   async function publish(ev, firstWithin = 3000) {
-    store.add(ev);
+    keep(ev); state.rev++;
     const relays = [...new Set([...primary, ...(graph.ownerRelays.length ? graph.ownerRelays : general)])].slice(0, 8);
     const out = await firstAccepted(relays, (url) => pool.relay(url).publish(ev, { timeout: 8000 }), firstWithin);
     const failed = out.filter((r) => !r.ok && !r.pending);
@@ -287,8 +293,8 @@ export function makeIngest({ cfg, store, log = () => {} }) {
 
   let timer = null;
   return {
-    graph, state, tick, prune, names, want, down, hint, fetchThread, fetchEvent, fetchAuthor, fetchProfile, fetchWallet, query, publish, nwcTransport,
-    start() { tick(); timer = setInterval(tick, cfg.syncMinutes * 60000); timer.unref?.(); },
+    graph, state, tick, due, present, prune, names, want, down, hint, fetchThread, fetchEvent, fetchAuthor, fetchProfile, fetchWallet, query, publish, nwcTransport,
+    start() { tick(); timer = setInterval(due, cfg.syncMinutes * 60000); timer.unref?.(); },
     stop() { clearInterval(timer); },
   };
 }

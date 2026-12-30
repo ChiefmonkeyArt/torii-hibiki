@@ -46,7 +46,7 @@ envval() { [[ -f "$2" ]] && sed -n "s/^$1=//p" "$2" | tail -n1 | tr -d "\"' \r" 
 
 # ---- preflight -------------------------------------------------------------
 for f in VERSION web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js web/signer.js web/qr.mjs \
-         service/package.json service/package-lock.json service/src/server.mjs service/src/eventdb.mjs service/src/schema.mjs service/src/compact.mjs service/src/links.mjs service/src/signerhop.mjs; do
+         service/package.json service/package-lock.json service/src/server.mjs service/src/eventdb.mjs service/src/schema.mjs service/src/compact.mjs service/src/links.mjs service/src/signerhop.mjs service/src/imgworker.mjs; do
   [[ -f "$SRC/$f" && ! -L "$SRC/$f" ]] || die "missing or symlinked $f"
 done
 for f in "$SRC"/web/sec-*.js; do [[ -f "$f" && ! -L "$f" ]] || die "missing or symlinked napplet part ${f#$SRC/}"; done
@@ -115,8 +115,11 @@ install -m 0644 "$SRC"/web/fonts/* "$RELEASE_DIR/web/fonts/"
 install -m 0644 "$SRC"/service/package.json "$SRC"/service/package-lock.json "$RELEASE_DIR/service/"
 install -m 0644 "$SRC"/service/src/*.mjs "$RELEASE_DIR/service/src/"
 log "installing service dependencies (pinned, no package scripts)"
-( cd "$RELEASE_DIR/service" && "$NPM" ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error ) \
-  || { rm -rf "$RELEASE_DIR"; die "npm ci failed"; }
+# The service runs as one file holding only the code it uses (ADR-0013). The
+# bundler comes from the same pinned lock file and is removed again.
+( cd "$RELEASE_DIR/service" && "$NPM" ci --ignore-scripts --no-audit --no-fund --loglevel=error \
+  && "$NPM" run --silent build && "$NPM" prune --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error ) \
+  || { rm -rf "$RELEASE_DIR"; die "npm ci or the build failed"; }
 # Image re-encoding: sharp's prebuilt binaries need an x86-64-v2 (or arm64) CPU.
 # On older or emulated CPUs, use the distro's libvips CLI instead (built for any
 # x86-64); without either, the service serves originals with metadata stripped.
@@ -169,11 +172,10 @@ User=${SVC_USER}
 Group=${SVC_USER}
 EnvironmentFile=${ENV_FILE}
 WorkingDirectory=${CURRENT_LINK}/service
-ExecStart=${NODE} --disable-warning=ExperimentalWarning src/server.mjs
+ExecStart=${NODE} --disable-warning=ExperimentalWarning --optimize-for-size --max-semi-space-size=1 --max-old-space-size=96 dist/server.mjs
 Restart=on-failure
 RestartSec=5
 MemoryMax=320M
-Environment="NODE_OPTIONS=--max-old-space-size=192 --max-semi-space-size=4"
 Environment=MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072
 TasksMax=64
 NoNewPrivileges=yes

@@ -106,11 +106,19 @@ export class HibikiEventDatabase extends NativeSqliteEventDatabase {
     return this.tx(() => { const row = this.q.one.get(id); return row ? this.drop(row) : false; });
   }
 
-  removeByFilters(filters) {
-    const rows = this.getByFilters(filters);
-    if (!rows.length) return 0;
-    return this.tx(() => { let n = 0; for (const r of rows) if (this.drop(r)) n++; return n; });
+  /** Rows one at a time, so a large answer is never all in memory (ADR-0013). */
+  each(sql, ...args) { return this.db.prepare(sql).iterate(...args); }
+
+  /** Deletes what `batch()` finds, 500 rows at a time, until nothing is left. */
+  sweep(batch) {
+    for (let total = 0; ;) {
+      const rows = batch(), n = rows.length ? this.tx(() => rows.filter((r) => this.drop(r)).length) : 0;
+      if (!n) return total;
+      total += n;
+    }
   }
+
+  removeByFilters(filters) { return this.sweep(() => this.getByFilters([filters].flat().map((f) => ({ ...f, limit: 500 })))); }
 
   /**
    * ADR-0004: drop other people's reactions, reposts and zap receipts older than
@@ -118,12 +126,11 @@ export class HibikiEventDatabase extends NativeSqliteEventDatabase {
    */
   pruneEngagement(until, owner) {
     const kinds = ENGAGE_PRUNE_KINDS.join(', ');
-    const rows = this.db.prepare(`SELECT id, kind, tags FROM events
+    const old = this.db.prepare(`SELECT id, kind, tags FROM events
       WHERE kind IN (${kinds}) AND created_at < ? AND pubkey != ?
         AND NOT EXISTS (SELECT 1 FROM event_tags WHERE tag_name = 'p' AND tag_value = ? AND event_id = events.id)
-        AND NOT EXISTS (SELECT 1 FROM event_tags WHERE tag_name = 'P' AND tag_value = ? AND event_id = events.id)`).all(until, owner, owner, owner);
-    if (!rows.length) return 0;
-    return this.tx(() => { let n = 0; for (const r of rows) if (this.drop(r)) n++; return n; });
+        AND NOT EXISTS (SELECT 1 FROM event_tags WHERE tag_name = 'P' AND tag_value = ? AND event_id = events.id) LIMIT 500`);
+    return this.sweep(() => old.all(until, owner, owner, owner));
   }
 }
 

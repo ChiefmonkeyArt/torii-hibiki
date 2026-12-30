@@ -75,43 +75,47 @@ export function sameEvent(a, b) {
 
 export function makeFeed({ cfg, store, ingest, signer, links = null }) {
   const g = ingest.graph;
-  const db = store.database || store;
+  // Reads go straight to the database: the store would keep a second copy of
+  // every event it hands out (ADR-0013).
+  const db = store.database;
   const now = () => Math.floor(Date.now() / 1000);
 
   function profile(pk) {
-    const ev = store.getReplaceable(0, pk);
+    const ev = db.getReplaceable(0, pk);
     if (!ev) ingest.want?.(pk);
     const p = ev ? parseProfile(ev) : { name: '', about: '', picture: '', nip05: '' };
     return { name: p.name || nip19.npubEncode(pk).slice(0, 12) + '…', about: p.about.slice(0, 400), nip05: p.nip05, lud16: p.lud16 || '', zap: !!(p.lud16 || p.lud06), pic: p.picture ? signer.img(p.picture, 96) : null, npub: nip19.npubEncode(pk) };
   }
 
-  /** Engagement on a set of ids, split into circle and wider audience. */
-  function engagement(ids) {
-    const m = new Map(ids.map((id) => [id, { ce: new Set(), ge: 0, z: 0, rp: 0, replies: 0, via: [], me: {} }]));
-    if (!ids.length) return m;
+  // Everything that points at one post, newest first, without signatures or the
+  // copy of the post a repost carries.
+  const about = db.db.prepare(`SELECT e.kind, e.pubkey, e.tags, CASE e.kind WHEN 7 THEN e.content END AS content
+    FROM event_tags t CROSS JOIN events e ON e.id = t.event_id
+    WHERE t.tag_name = 'e' AND t.tag_value = ? AND e.kind IN (1, 6, 7, 16, 9735) ORDER BY e.created_at DESC, e.id`);
+  const NONE = { ce: 0, ge: 0, z: 0, rp: 0, replies: 0, via: [], me: null };
+
+  /** Engagement on a set of ids, split into circle and wider audience. `m` keeps earlier counts. */
+  function engagement(ids, m = new Map()) {
     const set = new Set(ids);
-    for (let i = 0; i < ids.length; i += 200) {
-      for (const e of store.getByFilters({ kinds: [7, 6, 16, 9735, 1], '#e': ids.slice(i, i + 200) })) {
-        let target = null;
-        if (e.kind === 1) { const r = replyRefs(e); target = set.has(r.reply) ? r.reply : set.has(r.root) ? r.root : null; }
-        else { const es = e.tags.filter((t) => t[0] === 'e'); target = es.length ? es[es.length - 1][1] : null; }
-        const x = target && m.get(target);
-        if (!x) continue;
-        let who = e.pubkey, sats = 0;
-        if (e.kind === 9735) { sats = zapSats(e); try { who = JSON.parse(tag(e, 'description') || '{}').pubkey || who; } catch {} }
+    for (const id of set) {
+      if (m.has(id)) continue;
+      const x = { ...NONE, via: [] }, near = new Set();
+      m.set(id, x);
+      for (const e of about.iterate(id)) {
+        e.tags = JSON.parse(e.tags);
+        if (e.kind === 1) { const r = replyRefs(e); if ((set.has(r.reply) ? r.reply : r.root) === id) x.replies++; continue; }
+        if (e.tags.findLast((t) => t[0] === 'e')?.[1] !== id || (e.kind === 7 && e.content === '-')) continue;
+        let who = e.pubkey;
+        if (e.kind === 9735) { x.z += zapSats(e); try { who = JSON.parse(tag(e, 'description') || '{}').pubkey || who; } catch {} }
         const rp = e.kind === 6 || e.kind === 16;
-        if (e.kind === 1) { x.replies++; continue; }
-        if (e.kind === 7 && e.content === '-') continue;
         x.ge += rp ? 2 : 1;
-        x.z += sats;
         if (rp) x.rp++;
         // The owner's own likes and reposts mark the post as theirs but do not
         // boost it: liking something must not reshuffle your own feed.
-        if (who === cfg.owner) { if (e.kind === 7) x.me.l = 1; else if (rp) x.me.r = 1; continue; }
-        if (g.follows.has(who)) {
-          if (!x.ce.has(who)) x.via.push({ pk: who, how: rp ? 'reposted' : e.kind === 9735 ? 'zapped' : 'liked' });
-          x.ce.add(who);
-        }
+        if (who === cfg.owner) { if (e.kind === 7) (x.me ||= {}).l = 1; else if (rp) (x.me ||= {}).r = 1; continue; }
+        if (!g.follows.has(who) || near.has(who)) continue;
+        near.add(who); x.ce++;
+        if (x.via.length < 3) x.via.push({ pk: who, how: rp ? 'reposted' : e.kind === 9735 ? 'zapped' : 'liked' });
       }
     }
     return m;
@@ -147,10 +151,17 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
     }));
   }
 
-  /** Core item shape shared by every section. */
-  function item(ev, eng, dupes, extra = {}) {
-    const { media, links } = extract(ev);
-    const e = eng.get(ev.id) || { ce: new Set(), ge: 0, z: 0, rp: 0, replies: 0, via: [], me: {} };
+  /** What ranking needs from a post. The card is built later, only for posts that are shown (ADR-0013). */
+  function light(ev, eng, dupes) {
+    const { media, links } = extract(ev), e = eng.get(ev.id) || NONE;
+    return {
+      ev, e, media, links, id: ev.id, pubkey: ev.pubkey, created_at: ev.created_at,
+      f: { c: g.follows.has(ev.pubkey) || ev.pubkey === cfg.owner ? 1 : 0, h: g.hop2.get(ev.pubkey) || 0, ce: e.ce, ge: e.ge, z: e.z, a: Math.max(0, (now() - ev.created_at) / H), s: spamScore(ev, dupes?.get(hashText(ev))), m: media.length ? 1 : 0, l: links.length ? 1 : 0 },
+    };
+  }
+
+  /** Card shape shared by every section, from a light post. */
+  function item({ ev, e, media, links, f, repostedBy }) {
     const cw = ev.tags.find((t) => t[0] === 'content-warning');
     const limit = ev.kind === 30023 ? 1200 : 4000;
     return {
@@ -165,59 +176,59 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
       links: links.map((url) => ({ url, sig: signer.link(url) })),
       quotes: quoteRefs(ev.content),
       replies: e.replies,
-      via: e.via.slice(0, 3),
-      me: e.me.l || e.me.r ? e.me : undefined,
-      f: { c: g.follows.has(ev.pubkey) || ev.pubkey === cfg.owner ? 1 : 0, h: g.hop2.get(ev.pubkey) || 0, ce: e.ce.size, ge: e.ge, z: e.z, a: Math.max(0, (now() - ev.created_at) / H), s: spamScore(ev, dupes.get(hashText(ev))), m: media.length ? 1 : 0, l: links.length ? 1 : 0 },
-      ...extra,
+      via: e.via,
+      me: e.me || undefined,
+      f, repostedBy,
     };
   }
+  const card = (ev, eng) => item(light(ev, eng));
 
   const hashText = (ev) => crypto.createHash('sha1').update((ev.content || '').trim().toLowerCase()).digest('base64').slice(0, 12);
 
-  function candidates(kinds, sinceH, authors) {
-    const since = now() - sinceH * H;
-    const evs = store.getByFilters({ kinds, since, authors, limit: 3000 });
-    return evs.filter((e) => !g.mutes.has(e.pubkey));
+  const circle = () => [cfg.owner, ...g.follows, ...g.hop2.keys()];
+  function candidates(kinds, sinceH, authors = circle()) {
+    return db.getByFilters({ kinds, since: now() - sinceH * H, authors, limit: 3000 }).filter((e) => !g.mutes.has(e.pubkey));
+  }
+  /** The post a repost points at: the stored one, or the copy inside it. */
+  function original(e) {
+    const id = e.tags.find((t) => t[0] === 'e')?.[1];
+    let ev = id && db.getEvent(id);
+    if (id && !ev) { try { const j = JSON.parse(e.content); if (j && j.id === id && j.kind === 1) ev = j; } catch {} }
+    return ev && isRootNote(ev) && !g.mutes.has(ev.pubkey) ? ev : null;
   }
 
+  /** The circle's posts and reposts in a window; Today reads them once and uses them for every part of the page. */
+  const recent = (sinceH) => ({ evs: candidates([1, 6, 20], sinceH), eng: new Map() });
+
   /** Original posts and reposts of originals from the circle (+2-hop explore). */
-  function circleItems(sinceH = 48) {
-    const authors = [cfg.owner, ...g.follows, ...g.hop2.keys()];
-    const evs = candidates([1, 6, 20], sinceH, authors);
-    const roots = [], reposted = new Map();
+  function circleItems(sinceH = 48, { evs, eng } = recent(sinceH)) {
+    const since = now() - sinceH * H, all = new Map(), reposted = new Map();
     for (const e of evs) {
-      if (e.kind === 6) {
-        const id = e.tags.find((t) => t[0] === 'e')?.[1];
-        if (!id) continue;
-        let inner = store.getEvent(id);
-        if (!inner) { try { const j = JSON.parse(e.content); if (j && j.id === id && j.kind === 1) inner = j; } catch {} }
-        if (inner && isRootNote(inner) && !g.mutes.has(inner.pubkey)) {
-          if (!reposted.has(inner.id)) reposted.set(inner.id, { ev: inner, by: [] });
-          if (g.follows.has(e.pubkey)) reposted.get(inner.id).by.push(e.pubkey);
-        }
-      } else if (e.kind === 20 || isRootNote(e)) roots.push(e);
+      if (e.created_at < since) continue;
+      if (e.kind !== 6) { if (e.kind === 20 || isRootNote(e)) all.set(e.id, e); continue; }
+      const ev = original(e);
+      if (!ev) continue;
+      if (!reposted.has(ev.id)) reposted.set(ev.id, { ev, by: [] });
+      if (g.follows.has(e.pubkey)) reposted.get(ev.id).by.push(e.pubkey);
     }
-    const all = new Map(roots.map((e) => [e.id, e]));
     for (const [id, r] of reposted) if (!all.has(id)) all.set(id, r.ev);
-    const list = [...all.values()];
     const dupes = new Map();
-    for (const e of list) { const h = hashText(e); dupes.set(h, (dupes.get(h) || 0) + 1); }
-    const eng = engagement(list.map((e) => e.id));
-    return list.map((e) => {
-      const it = item(e, eng, dupes);
-      const rp = reposted.get(e.id);
-      if (rp && rp.by.length) { it.repostedBy = rp.by.slice(0, 3); it.f.c = 1; it.f.ce += rp.by.length; }
-      return it;
+    for (const e of all.values()) { const h = hashText(e); dupes.set(h, (dupes.get(h) || 0) + 1); }
+    engagement([...all.keys()], eng);
+    return [...all.values()].map((e) => {
+      const x = light(e, eng, dupes), by = reposted.get(e.id)?.by;
+      if (by?.length) { x.repostedBy = by.slice(0, 3); x.f.c = 1; x.f.ce += by.length; }
+      return x;
     });
   }
 
   /** Replies to `id` (direct or in its thread), muted authors removed. */
   function repliesTo(id, limit) {
-    return store.getByFilters({ kinds: [1], '#e': [id], limit })
+    return db.getByFilters({ kinds: [1], '#e': [id], limit })
       .filter((r) => { const x = replyRefs(r); return (x.reply === id || x.root === id) && !g.mutes.has(r.pubkey); });
   }
   function replyOut(r, eng, parent) {
-    const e = eng.get(r.id) || { ge: 0, rp: 0, replies: 0, z: 0 };
+    const e = eng.get(r.id) || NONE;
     const circle = g.follows.has(r.pubkey) || r.pubkey === cfg.owner;
     return { id: r.id, pubkey: r.pubkey, created_at: r.created_at, parent, circle, likes: e.ge - 2 * e.rp, reposts: e.rp, replies: e.replies, zaps: e.z, s: spamScore(r) };
   }
@@ -251,7 +262,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
   function quoted(items) {
     const q = {};
     for (const it of items) for (const id of it.quotes || []) {
-      const ev = store.getEvent(id);
+      const ev = db.getEvent(id);
       if (ev && ev.kind === 1) q[id] = { id, pubkey: ev.pubkey, created_at: ev.created_at, content: ev.content.slice(0, 600), media: mediaOut(extract(ev).media.slice(0, 1)) };
     }
     return q;
@@ -268,37 +279,37 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
    * a link nobody could read needs two sharers and a readable address.
    */
   const richness = (r) => (!r || r.failed ? 0 : 1 + (r.title ? 1 : 0) + (r.tldr ? 2 : 0) + (r.image ? 1 : 0));
-  function linkStories(sinceH, want = 'article') {
-    const items = circleItems(sinceH).filter((it) => it.links.length);
-    links?.want([...new Set(items.flatMap((it) => it.links.map((l) => l.url)))]);
+  function linkStories(want = 'article', src) {
+    const items = circleItems(72, src).filter((it) => it.links.length);
+    links?.want([...new Set(items.flatMap((it) => it.links))]);
     const groups = new Map(), dev = new Map();
     for (const it of items) {
-      const said = commentLen(it.content) >= 20;
-      for (const l of it.links) {
-        const rec = links?.get(l.url);
-        const kind = rec ? rec.kind : hostKind(l.url) || 'pending';
+      const text = it.ev.content, said = commentLen(text) >= 20;
+      for (const url of it.links) {
+        const rec = links?.get(url);
+        const kind = rec ? rec.kind : hostKind(url) || 'pending';
         if (kind === 'code' && want === 'article') {
-          const k = storyKey(l.url);
-          if (!dev.has(k)) dev.set(k, { url: l.url, sig: l.sig, title: new URL(l.url).pathname.split('/').filter(Boolean).slice(0, 2).join('/') || siteOf(l.url), site: siteOf(l.url), sharers: [], created_at: 0 });
+          const k = storyKey(url);
+          if (!dev.has(k)) dev.set(k, { url, sig: signer.link(url), title: new URL(url).pathname.split('/').filter(Boolean).slice(0, 2).join('/') || siteOf(url), site: siteOf(url), sharers: [], created_at: 0 });
           const d = dev.get(k); if (!d.sharers.includes(it.pubkey)) d.sharers.push(it.pubkey); d.created_at = Math.max(d.created_at, it.created_at);
           continue;
         }
         const ok = want === 'article' ? kind === 'article' || kind === 'pending' || kind === 'unknown' : kind === want;
         if (!ok) continue;
-        const key = rec?.key || storyKey(l.url);
-        if (!groups.has(key)) groups.set(key, { key, url: l.url, sig: l.sig, kind, rec, sharers: new Map(), notes: [], topics: new Set(), f: { c: 0, h: 0, ce: 0, ge: 0, z: 0, a: Infinity, s: 0, d: 0, m: 0 } });
+        const key = rec?.key || storyKey(url);
+        if (!groups.has(key)) groups.set(key, { key, url, kind, rec, sharers: new Map(), notes: [], topics: new Set(), f: { c: 0, h: 0, ce: 0, ge: 0, z: 0, a: Infinity, s: 0, d: 0, m: 0 } });
         const c = groups.get(key);
         // Several addresses for one story: keep the copy the node read best.
-        if (richness(rec) > richness(c.rec)) { c.rec = rec; c.url = l.url; c.sig = l.sig; c.kind = kind; }
+        if (richness(rec) > richness(c.rec)) { c.rec = rec; c.url = url; c.kind = kind; }
         const share = (pk, worth) => {
           const w = worth * (g.follows.has(pk) || pk === cfg.owner ? 1 : 0.5);
           c.sharers.set(pk, Math.max(c.sharers.get(pk) || 0, w));
         };
         share(it.pubkey, said ? 1 : 0.35);
         for (const pk of it.repostedBy || []) share(pk, 0.35);
-        for (const t of it.t || []) { const v = String(t).toLowerCase().slice(0, 40); if (c.topics.size < 12 && !NO_TOPIC.has(v)) c.topics.add(v); }
-        if (said && c.notes.length < 8) c.notes.push({ id: it.id, pubkey: it.pubkey, content: it.content.slice(0, 280), created_at: it.created_at });
-        else if (c.notes.length < 8 && !c.notes.some((n) => n.pubkey === it.pubkey)) c.notes.push({ id: it.id, pubkey: it.pubkey, content: it.content.slice(0, 280), created_at: it.created_at, bare: 1 });
+        for (const t of hashtags(it.ev)) { const v = String(t).toLowerCase().slice(0, 40); if (c.topics.size < 12 && !NO_TOPIC.has(v)) c.topics.add(v); }
+        if (said && c.notes.length < 8) c.notes.push({ id: it.id, pubkey: it.pubkey, content: text.slice(0, 280), created_at: it.created_at });
+        else if (c.notes.length < 8 && !c.notes.some((n) => n.pubkey === it.pubkey)) c.notes.push({ id: it.id, pubkey: it.pubkey, content: text.slice(0, 280), created_at: it.created_at, bare: 1 });
         const f = c.f;
         f.c = f.c || it.f.c; f.h = Math.max(f.h, it.f.h); f.ce += it.f.ce; f.ge += it.f.ge; f.z += it.f.z; f.a = Math.min(f.a, it.f.a); f.s = Math.max(f.s, it.f.s);
       }
@@ -314,7 +325,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
         if (B.gone || B.d === A.d || B.w.size < 3 || !sameEvent(A.w, B.w)) continue;
         B.gone = true;
         const a = A.c, b = B.c;
-        (a.outlets ||= []).push({ site: b.rec.site || B.d, domain: B.d, url: b.url, sig: b.sig, title: b.rec.title });
+        (a.outlets ||= []).push({ site: b.rec.site || B.d, domain: B.d, url: b.url, sig: signer.link(b.url), title: b.rec.title });
         for (const [pk, w] of b.sharers) a.sharers.set(pk, Math.max(a.sharers.get(pk) || 0, w));
         for (const n of b.notes) if (!a.notes.some((x) => x.id === n.id)) a.notes.push(n);
         for (const t of b.topics) a.topics.add(t);
@@ -335,7 +346,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
       // Best note first: comments before bare shares, circle before others.
       const notes = c.notes.sort((a, b) => (a.bare || 0) - (b.bare || 0) || (c.sharers.get(b.pubkey) || 0) - (c.sharers.get(a.pubkey) || 0)).slice(0, 8);
       stories.push({
-        id: c.sig, url: c.url, sig: c.sig, pubkey: pks[0], site: r.site || siteOf(r.url || c.url), domain: siteOf(c.url),
+        id: signer.link(c.url), url: c.url, sig: signer.link(c.url), pubkey: pks[0], site: r.site || siteOf(r.url || c.url), domain: siteOf(c.url),
         topics: [...c.topics].slice(0, 6), outlets: (c.outlets || []).slice(0, 5),
         created_at: Math.max(...c.notes.map((n) => n.created_at), 0) || now() - Math.round(c.f.a * H),
         sharers: pks.slice(0, 8), shared: pks.length, inCircle: pks.filter((pk) => g.follows.has(pk) || pk === cfg.owner).length, notes: notes.map(({ bare, ...n }) => n),
@@ -348,54 +359,63 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
     return { stories, dev: [...dev.values()].sort((a, b) => b.sharers.length - a.sharers.length || b.created_at - a.created_at) };
   }
 
-  /** Queue this window's links for a background read (called after each sync). */
-  function warmLinks() { if (links) linkStories(72); }
+  let looked = 0; // the last stored row whose links were queued
+  /** Queues the links in posts stored since the last call for a background read (after a restart: the last 72 hours). */
+  function warmLinks() {
+    if (!links) return;
+    const last = db.db.prepare('SELECT max(rowid) AS n FROM events').get().n || 0, near = new Set(circle()), urls = new Set();
+    for (const r of db.each(`SELECT kind, pubkey, content, tags FROM events WHERE rowid > ? AND kind IN (1, 6, 20) AND created_at >= ?
+        AND (kind = 6 OR content LIKE '%https://%')`, looked, now() - 72 * H)) {
+      if (!near.has(r.pubkey) || g.mutes.has(r.pubkey)) continue;
+      const e = { ...r, tags: JSON.parse(r.tags) }, ev = e.kind === 6 ? original(e) : e;
+      if (ev && (ev.kind === 20 || isRootNote(ev))) for (const u of extract(ev).links) urls.add(u);
+    }
+    if (links.want([...urls]) !== false) looked = last; // a full queue: the rest next time
+  }
+
+  const video = (n) => {
+    const vids = candidates([1, 21, 22], 7 * 24).filter((e) => (e.kind !== 1 || isRootNote(e)) && extract(e).media.some((m) => m.type === 'video'));
+    const eng = engagement(vids.map((e) => e.id));
+    return top(vids.map((e) => light(e, eng)), n).map(item);
+  };
+  const live = (n) => db.getByFilters({ kinds: [30311], authors: [...g.follows], since: now() - 12 * H, limit: 50 })
+    .filter((e) => tag(e, 'status') === 'live').slice(0, n)
+    .map((e) => ({ id: e.id, pubkey: e.pubkey, created_at: e.created_at, title: (tag(e, 'title') || 'Live').slice(0, 120), image: tag(e, 'image')?.startsWith('https://') ? signer.img(tag(e, 'image'), 640) : null, viewers: Number(tag(e, 'current_participants')) || null, f: { c: 1, a: 0, ce: 0, ge: 0, z: 0 } }));
+  const articles = (n) => {
+    const arts = candidates([30023], 30 * 24), eng = engagement(arts.map((e) => e.id));
+    return top(arts.map((e) => light(e, eng)), n).map(item);
+  };
+  const ranked = (stories, n) => Rank.rerank(stories, Rank.DEFAULTS, { perAuthor: 2, by: 'domain' }).slice(0, n);
 
   const builders = {
     circle() {
-      const items = top(circleItems(), 150);
+      const items = top(circleItems(), 150).map(item);
       peekAll(items.slice(0, 60));
       return { items };
     },
     news() {
-      const { stories, dev } = linkStories(72);
-      const sorted = Rank.rerank(stories, Rank.DEFAULTS, { perAuthor: 2, by: 'domain' }).slice(0, 60);
-      const curators = store.getByFilters({ kinds: [30004], authors: [...g.follows], limit: 40 })
+      const { stories, dev } = linkStories();
+      const curators = db.getByFilters({ kinds: [30004], authors: [...g.follows], limit: 40 })
         .map((e) => ({ id: e.id, pubkey: e.pubkey, title: (tag(e, 'title') || tag(e, 'd') || '').slice(0, 80), size: e.tags.filter((t) => t[0] === 'a' || t[0] === 'e').length }))
         .filter((c) => c.size > 0).slice(0, 12);
-      return { clusters: sorted, curators, dev: dev.slice(0, 6) };
+      return { clusters: ranked(stories, 60), curators, dev: dev.slice(0, 6) };
     },
-    watch() {
-      const vids = candidates([1, 21, 22], 7 * 24, [cfg.owner, ...g.follows, ...g.hop2.keys()])
-        .filter((e) => (e.kind !== 1 || isRootNote(e)) && extract(e).media.some((m) => m.type === 'video'));
-      const eng = engagement(vids.map((e) => e.id));
-      const live = store.getByFilters({ kinds: [30311], authors: [...g.follows], since: now() - 12 * H, limit: 50 })
-        .filter((e) => tag(e, 'status') === 'live')
-        .map((e) => ({ id: e.id, pubkey: e.pubkey, created_at: e.created_at, title: (tag(e, 'title') || 'Live').slice(0, 120), image: tag(e, 'image')?.startsWith('https://') ? signer.img(tag(e, 'image'), 640) : null, viewers: Number(tag(e, 'current_participants')) || null, f: { c: 1, a: 0, ce: 0, ge: 0, z: 0 } }));
-      const shared = Rank.rerank(linkStories(72, 'video').stories, Rank.DEFAULTS, { perAuthor: 2, by: 'domain' }).slice(0, 8);
-      return { items: top(vids.map((e) => item(e, eng, new Map())), 60), live, shared };
-    },
+    watch: () => ({ items: video(60), live: live(50), shared: ranked(linkStories('video').stories, 8) }),
     listen() {
-      const evs = candidates([1], 7 * 24, [cfg.owner, ...g.follows, ...g.hop2.keys()])
-        .filter((e) => isRootNote(e) && extract(e).media.some((m) => m.type === 'audio'));
+      const evs = candidates([1], 7 * 24).filter((e) => isRootNote(e) && extract(e).media.some((m) => m.type === 'audio'));
       const eng = engagement(evs.map((e) => e.id));
-      return { items: top(evs.map((e) => item(e, eng, new Map())), 60) };
+      return { items: top(evs.map((e) => light(e, eng)), 60).map(item) };
     },
     read() {
-      const arts = candidates([30023], 30 * 24, [cfg.owner, ...g.follows, ...g.hop2.keys()]);
-      const eng = engagement(arts.map((e) => e.id));
-      const items = top(arts.map((e) => item(e, eng, new Map())), 60);
-      const hl = store.getByFilters({ kinds: [9802], authors: [...g.follows], limit: 60 })
+      const hl = db.getByFilters({ kinds: [9802], authors: [...g.follows], limit: 60 })
         .map((e) => ({ id: e.id, pubkey: e.pubkey, created_at: e.created_at, text: e.content.slice(0, 400), source: (tag(e, 'r') || '').startsWith('https://') ? tag(e, 'r') : null, a: tag(e, 'a') || null }));
-      return { items, highlights: hl.slice(0, 30) };
+      return { items: articles(60), highlights: hl.slice(0, 30) };
     },
     today() {
-      const c = builders.circle().items;
-      const best = c.filter((x) => x.f.ce > 0 || x.f.m).slice(0, 12);
-      const r = builders.read().items.slice(0, 4);
-      const w = builders.watch();
-      const n = builders.news().clusters.slice(0, 5);
-      return { hero: best.find((x) => x.media.some((m) => m.type === 'image')) || best[0] || null, items: best, read: r, watch: w.items.slice(0, 4), live: w.live.slice(0, 3), news: n };
+      const src = recent(72), news = ranked(linkStories('article', src).stories, 5);
+      const items = top(circleItems(48, src), 150).filter((x) => x.f.ce > 0 || x.f.m).slice(0, 12).map(item);
+      peekAll(items);
+      return { hero: items.find((x) => x.media.some((m) => m.type === 'image')) || items[0] || null, items, read: articles(4), watch: video(4), live: live(3), news };
     },
   };
 
@@ -409,7 +429,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
 
   /** Full conversation for the right panel, every reply, best first. */
   function thread(id) {
-    const root = store.getEvent(id);
+    const root = db.getEvent(id);
     const rs = repliesTo(id, 500);
     const eng = engagement([id, ...rs.map((r) => r.id)]);
     // The same person posting the same words more than once shows once, with a count.
@@ -422,21 +442,21 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
     }
     const replies = orderReplies(uniq).map((r) => (r.dup > 1 ? r : (({ dup, ...x }) => x)(r)));
     const spam = replies.filter((r) => r.s < 0.5).length;
-    const items = root ? [item(root, eng, new Map())] : [];
+    const items = root ? [card(root, eng)] : [];
     return { root: items[0] || null, replies: replies.filter((r) => r.s >= 0.5), hiddenSpam: spam, profiles: withProfiles([...items, ...replies]), quoted: quoted(items) };
   }
 
   /** A person's page: their profile, how they relate to the owner, and their recent original posts. */
   function author(pk) {
-    const ev = store.getReplaceable(0, pk);
+    const ev = db.getReplaceable(0, pk);
     const p = ev ? parseProfile(ev) : {};
-    const posts = store.getByFilters({ kinds: [1, 20, 21, 22, 30023], authors: [pk], limit: 200 })
+    const posts = db.getByFilters({ kinds: [1, 20, 21, 22, 30023], authors: [pk], limit: 200 })
       .filter((e) => e.kind !== 1 || isRootNote(e)).sort((a, b) => b.created_at - a.created_at).slice(0, 40);
     const eng = engagement(posts.map((e) => e.id));
-    const items = posts.map((e) => item(e, eng, new Map()));
+    const items = posts.map((e) => card(e, eng));
     const prof = { ...profile(pk), url: VIEWER + nip19.npubEncode(pk), about: p.about || '', site: p.website || '', big: p.picture ? signer.img(p.picture, 320) : null, banner: p.banner ? signer.img(p.banner, 1080) : null };
     const known = knownBy(pk), list = db.getReplaceable(3, pk); // follow lists stay out of memory
-    const more = { follows: list ? list.tags.filter((t) => t[0] === 'p').length : null, known: known.length, knownPks: known.slice(0, 12), relays: writeRelays(store.getReplaceable(10002, pk)) };
+    const more = { follows: list ? list.tags.filter((t) => t[0] === 'p').length : null, known: known.length, knownPks: known.slice(0, 12), relays: writeRelays(db.getReplaceable(10002, pk)) };
     return {
       pubkey: pk, profile: prof, items, more,
       rel: { owner: pk === cfg.owner, follow: g.follows.has(pk), hop2: g.hop2.get(pk) || 0, muted: g.mutes.has(pk) },
@@ -446,8 +466,8 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
 
   /** People you follow who follow `pk`, read from the stored follow lists. */
   function knownBy(pk) {
-    const sql = (db.db || {}).prepare ? db.db.prepare('SELECT pubkey FROM events WHERE kind = 3 AND instr(tags, ?) > 0') : null;
-    return (sql ? sql.all(pk) : []).map((r) => r.pubkey).filter((p) => p !== pk && g.follows.has(p));
+    const sql = db.db.prepare('SELECT pubkey FROM events WHERE kind = 3 AND instr(tags, ?) > 0');
+    return sql.all(pk).map((r) => r.pubkey).filter((p) => p !== pk && g.follows.has(p));
   }
 
   /**
@@ -456,7 +476,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
    * notes, 16 for anything else).
    */
   function share(id) {
-    const ev = store.getEvent(id);
+    const ev = db.getEvent(id);
     if (!ev) return null;
     const { kind, pubkey } = ev, relay = ingest.hint?.(pubkey) || '', relays = relay ? [relay] : [];
     const d = tag(ev, 'd') || '', addr = kind >= 30000 && kind < 40000 ? `${kind}:${pubkey}:${d}` : null;
@@ -471,16 +491,16 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
 
   /** Full long-form article for the reader. */
   function note(id) {
-    const ev = store.getEvent(id);
+    const ev = db.getEvent(id);
     if (!ev) return null;
-    const it = item(ev, engagement([id]), new Map());
+    const it = card(ev, engagement([id]));
     it.content = ev.content.slice(0, 200000);
     // Pre-sign every image the article embeds; the napplet can load nothing else.
     it.imgs = {};
     for (const m of it.content.matchAll(/!\[[^\]]*\]\((https:\/\/[^)\s]+)\)/g)) if (Object.keys(it.imgs).length < 40) it.imgs[m[1]] = signer.img(m[1], 1080);
     if (ev.kind === 30023) {
       const addr = `30023:${ev.pubkey}:${tag(ev, 'd') || ''}`;
-      it.highlights = store.getByFilters({ kinds: [9802], '#a': [addr], limit: 50 }).map((h) => ({ pubkey: h.pubkey, text: h.content.slice(0, 400) }));
+      it.highlights = db.getByFilters({ kinds: [9802], '#a': [addr], limit: 50 }).map((h) => ({ pubkey: h.pubkey, text: h.content.slice(0, 400) }));
     }
     return { item: it, profiles: withProfiles([it], (it.highlights || []).map((h) => h.pubkey)) };
   }
@@ -492,7 +512,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
     for (const it of items) by.set(it.pubkey, (by.get(it.pubkey) || 0) + 1);
     const voices = [...by].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([pk, n]) => ({ pk, n, circle: g.follows.has(pk) }));
     const tags = new Map();
-    for (const it of items) for (const t of it.t) tags.set(t, (tags.get(t) || 0) + 1);
+    for (const it of items) for (const t of hashtags(it.ev)) tags.set(t, (tags.get(t) || 0) + 1);
     return {
       follows: g.follows.size, hop2: g.hop2.size, mutes: g.mutes.size, relays: ingest.state.relaysUsed,
       lastSync: ingest.state.lastSync, items48h: items.length,

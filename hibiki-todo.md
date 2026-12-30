@@ -4,7 +4,8 @@
 
 ### Active tasks
 
-- **HIBIKI-QUOTE-INSTALL (v0.2.22):** install on Kobo once the owner says yes to this version.
+- **HIBIKI-FOOTPRINT-INSTALL (v0.2.23):** install on Kobo once the owner says yes to this version. Compare with v0.2.22 (107 MiB after the first sync, peak 122).
+- **HIBIKI-LANGUAGE:** the owner decides whether the service moves to TypeScript, as Plebeian uses.
 - **HIBIKI-PRESS-ACCEPT (v0.2.21):** the owner checks one-press repost, like, reply and quote, with the signer set to always allow each kind for Hibiki.
 - **HIBIKI-EMOJI:** emoji picker, Nostr custom emoji (NIP-30) and stickers. Options and mockup first, then an ADR; the 42 KB page budget needs the owner's decision.
 - **HIBIKI-MEMORY-CHECK (v0.2.19):** read the service memory on 31 December, 13:00 GMT (137 MiB peak just after the first sync, limit 320 MiB).
@@ -31,6 +32,8 @@
 
 ### Done
 
+- v0.2.23: ADR-0013 accepted; lower memory use, one built file, pictures in their own process.
+- HIBIKI-QUOTE-INSTALL: v0.2.22 installed on Kobo 2026-12-30.
 - v0.2.22: the Quote box opens empty again.
 - HIBIKI-PRESS-INSTALL: v0.2.21 installed on Kobo 2026-12-30.
 - v0.2.21: ADR-0012 accepted; one press publishes, zaps within the limits are paid at once.

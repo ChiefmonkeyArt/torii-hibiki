@@ -19,8 +19,10 @@ test('the service starts and every page file is there in the installed layout', 
   const comments = (d) => (fs.readFileSync(path.join(d, 'web/napplet.js'), 'utf8').match(/^ *\/\/ /gm) || []).length;
   assert.ok(comments(repo) > 10 && comments(rel) === 0, 'comment lines are not served');
   fs.symlinkSync(path.join(repo, 'service/node_modules'), path.join(rel, 'service/node_modules'));
+  execFileSync('npm', ['run', '--silent', 'build'], { cwd: path.join(rel, 'service') });
+  const flags = /^ExecStart=\$\{NODE\} (.*)$/m.exec(sh)[1].split(' ');
   const port = 20000 + Math.floor(Math.random() * 20000);
-  const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.mjs'], {
+  const p = spawn(process.execPath, flags, {
     cwd: path.join(rel, 'service'), env: { ...process.env, HIBIKI_OWNER: 'ab'.repeat(32), HIBIKI_SECRET: 'cd'.repeat(32), HIBIKI_DATA: path.join(dir, 'data'), HIBIKI_ORIGIN: 'https://node.example', HIBIKI_PORT: String(port) },
   });
   let err = ''; p.stderr.on('data', (d) => { err += d; });

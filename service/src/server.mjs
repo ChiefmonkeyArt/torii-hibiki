@@ -39,7 +39,7 @@ export function createApp(cfg, deps = {}) {
   const ingest = deps.ingest || makeIngest({ cfg, store, log });
   const links = deps.links || makeLinks({ fetchMeta: proxies.link, log });
   const feed = makeFeed({ cfg, store, ingest, signer, links });
-  const zaps = makeZaps({ cfg, ingest, store, get: deps.zapGet });
+  const zaps = makeZaps({ cfg, ingest, store: db, get: deps.zapGet });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
   const hop = makeSignerHop({ connect: deps.signerConnect });
   const seen = new Map();
@@ -55,8 +55,21 @@ export function createApp(cfg, deps = {}) {
   };
   const B = cfg.basePath;
 
+  // Finished pages, kept until something in them can have changed: a sync, the
+  // owner's own post, a name or a link just read, or ten minutes; 15 seconds
+  // while a sync runs (ADR-0013).
+  const pages = new Map();
+  function page(name) {
+    const { rev: n, running } = ingest.state, rev = `${n}|${ingest.graph.follows.size}|${links.rev?.()}|${Math.floor(Date.now() / (running ? 15000 : 600000))}`, hit = pages.get(name);
+    if (hit?.rev === rev) return hit.body;
+    pages.delete(name);
+    const body = Buffer.from(JSON.stringify(feed.section(name)));
+    pages.set(name, { rev, body });
+    return body;
+  }
+
   const json = (res, code, obj, extra = {}) => {
-    const body = JSON.stringify(obj);
+    const body = Buffer.isBuffer(obj) ? obj : JSON.stringify(obj);
     res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra });
     res.end(body);
   };
@@ -94,10 +107,11 @@ export function createApp(cfg, deps = {}) {
       } catch (e) { if (!e.status && !(e instanceof SyntaxError)) throw e; return json(res, e.status || 400, { error: e.status ? e.message : 'bad request' }); }
     }
     if (!authed(req)) return json(res, 401, { error: 'sign in as the owner of this node' });
+    ingest.present?.();
     // Built once more if names it was missing have just been found.
     const named = async (make) => { const out = make(); return await ingest.names?.() ? make() : out; };
 
-    if (route === 'feed') { const out = feed.section(q.get('section') || 'today'); ingest.names?.().catch(() => {}); return json(res, 200, out); }
+    if (route === 'feed') { const out = page(q.get('section') || 'today'); ingest.names?.().catch(() => {}); return json(res, 200, out); }
     if (route === 'signal') return json(res, 200, feed.signal());
     let m;
     if ((m = /^thread\/([0-9a-f]{64})$/.exec(route))) {
@@ -140,7 +154,7 @@ export function createApp(cfg, deps = {}) {
     // Wallet Connect: the browser's encrypted wallet record, and the relay hop to the wallet.
     if (route === 'wallet') {
       if (q.get('live') === '1') await ingest.fetchWallet().catch((e) => log('wallet fetch', e.message));
-      const ev = store.getReplaceable(30078, cfg.owner, 'hibiki/wallet');
+      const ev = db.getReplaceable(30078, cfg.owner, 'hibiki/wallet');
       return json(res, 200, { event: ev && ev.content ? ev : null });
     }
     if ((route === 'nwc/info' || route === 'nwc/request') && post) {
@@ -181,7 +195,7 @@ export function createApp(cfg, deps = {}) {
   }
 
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 10000 }, handle);
-  return { server, store, ingest, feed, signer, handle, close() { ingest.stop(); hop.close(); server.close(); try { db.close(); } catch {} } };
+  return { server, store, ingest, feed, signer, handle, close() { ingest.stop(); hop.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -193,6 +207,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const warm = () => { try { app.feed.warmLinks(); } catch (e) { console.log('links warm', e.message); } };
   setTimeout(warm, 90000).unref();
   setInterval(warm, cfg.syncMinutes * 60000).unref();
-  const memTimer = setInterval(() => { try { app.store.memory?.prune?.(); } catch {} }, 60000); memTimer.unref();
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { app.close(); process.exit(0); });
 }
