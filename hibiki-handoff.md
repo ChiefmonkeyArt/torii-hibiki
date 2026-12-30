@@ -7,13 +7,13 @@
 First install on a new server (Kobo had its first install, v0.2.15, on 2026-12-30; ADR-0007):
 
 ```bash
-git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.19 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
+git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.20 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
 ```
 
 Updates (address, owner and secret are kept):
 
 ```bash
-cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.19 && sudo ./install.sh
+cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.20 && sudo ./install.sh
 ```
 
 It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. With no Node 22.13+ on the server it keeps its own pinned copy in `/apps/hibiki/node-v*` (`NODE_VERSION` and two checksums in `install.sh`; bump them together). There is no agent deploy access: ADR-0002 is retired.
@@ -22,7 +22,7 @@ It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. 
 
 **What the service does:** reads the owner's follows and where they post (NIP-65), stores 14 days of their public posts and reactions in SQLite, works out public features (circle, friend-of-friend, reactions, zaps, spam), and proxies images, video and link previews so third-party hosts never see the reader. It relays only events the owner signed in their own signer after confirming. It holds no keys.
 
-**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.19"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
+**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.20"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
 
 **Development:** `HIBIKI_DEV=1` (with owner, secret, data dir and origin in env) lets loopback requests skip sign-in; never set it on a VPS (the installer never writes it). Run `node service/src/server.mjs` and `node tools/dev-server.mjs` (serves `web/` with the production headers on :8790 and proxies the API). Tests: `npm test` (needs Node 22.13+ and `npm ci` in `service/`).
 
@@ -79,5 +79,7 @@ The installer now keeps two releases. Live result on chiefmonkey.art (v0.2.8): 1
 **v0.2.18 (ADR-0009):** names and relays. `service/src/ingest.mjs` checks each relay once an hour (`check`, `down`) and plans around the ones that do not answer; `want(pk)` and `names()` look up every missing profile (follows, repliers, mentions) on `finders` (index relays plus `HIBIKI_PROFILE_RELAYS`), once an hour per person at most. Follows are asked for one kind at a time in parts of 150. After the first full read only changes are fetched. One event the store refuses is skipped and logged as `skipped`, where before it ended the sync. The unit sets `MALLOC_ARENA_MAX=2` and `--max-semi-space-size=4`. In the page, the top-right picture opens `meMenu` (profile, settings, sign out), and pictures and @mentions open profiles.
 
 **v0.2.19 (ADR-0010):** memory, sharing, profile. `pull()` in `ingest.mjs` stores each event as it arrives and drops kind 3 from the memory store; read follow lists with `disk.getReplaceable(3, pk)`, never `store`, which would load them back. `proxy.mjs` queues pictures with `limit(4)` for downloads and `limit(1)` for conversion. `/api/share/<id>` (`share()` in `feed.mjs`) returns the link, the Nostr address, quote tags and an unsigned repost; the shell method is `feed.share`. `shareAct()` in `napplet.js` draws the button, `sec-share.js` holds the menu and the quote sheet, `menu()` and `sheet()` are the shared pop-ups. `author()` adds `more` (follows, who in your circle follows them, relays) and a banner, shown in the right column by `sec-person.js`. `install.sh` strips lines starting with `// ` from the page scripts and reloads Caddy only when `hibiki.caddy` changed.
+
+**v0.2.20 (ADR-0011):** no share menu. `shareActs()` in `napplet.js` returns the Repost, Quote, Copy link and Copy Nostr address buttons (Post about it and Copy link for stories); `sec-share.js` holds what they do. Words sit in `.w` spans, hidden by a container query on `.acts` under 500 px and always in `.mini` and `.cacts`. The shell's `never` table says which kinds may skip its question: `skip7` for likes, `skip6` for reposts (kinds 6 and 16); the switches are on Your signal.
 
 **Kobo:** another session holds the only server access and runs installs after the owner's yes to a named version. Checkout `/root/torii-hibiki`, data about 40 MB. Hibiki is a standalone app that anyone can install or not; it is not part of the Plebeian, Quest and Continuum trio.

@@ -8,7 +8,7 @@ HibikiNap.def('watch', function (K) {
     var items = ranked(d.items);
     V.pg.appendChild(items.length ? h('div', { class: 'grid sm' }, items.map(videoCard)) : h('div', { class: 'glass empty' }, 'No videos from your circle this week.'));
     // Video links (YouTube and the like) shared in the circle; they open on the original site.
-    if ((d.shared || []).length) { V.pg.appendChild(sec('Shared videos', 'Links your circle is sharing \u00B7 open on the original site')); V.pg.appendChild(h('div', { class: 'grid sm' }, d.shared.map(function (c) { return h('div', { class: 'glass card' }, linkCard({ url: c.url, sig: c.sig }), h('div', { class: 'row' }, sharedLine(c), h('span', { class: 'cacts end' }, K.shareAct(K.story(c), true)))); }))); }
+    if ((d.shared || []).length) { V.pg.appendChild(sec('Shared videos', 'Links your circle is sharing \u00B7 open on the original site')); V.pg.appendChild(h('div', { class: 'grid sm' }, d.shared.map(function (c) { return h('div', { class: 'glass card' }, linkCard({ url: c.url, sig: c.sig }), h('div', { class: 'row' }, sharedLine(c), h('span', { class: 'cacts end' }, K.shareActs(K.story(c))))); }))); }
   }
   return { watch: watch };
 });
