@@ -4,7 +4,9 @@
 
 ### Active tasks
 
-- **HIBIKI-PRESS-INSTALL (v0.2.21):** install on Kobo once the owner says yes to this version. Then the owner checks one-press repost, like, reply and quote, with the signer set to always allow each kind for Hibiki.
+- **HIBIKI-QUOTE-INSTALL (v0.2.22):** install on Kobo once the owner says yes to this version.
+- **HIBIKI-PRESS-ACCEPT (v0.2.21):** the owner checks one-press repost, like, reply and quote, with the signer set to always allow each kind for Hibiki.
+- **HIBIKI-EMOJI:** emoji picker, Nostr custom emoji (NIP-30) and stickers. Options and mockup first, then an ADR; the 42 KB page budget needs the owner's decision.
 - **HIBIKI-MEMORY-CHECK (v0.2.19):** read the service memory on 31 December, 13:00 GMT (137 MiB peak just after the first sync, limit 320 MiB).
 - **HIBIKI-ZAP-ACCEPT (v0.2.5):** the owner zaps a real post with a small amount, once with a WebLN wallet (Alby) and once by scanning the QR, and checks the bolt total updates. v0.2.6 accepts wallets that ignore the NIP-57 description hash (Primal) with the amount still checked; such zaps may not show as paid automatically. Note any wallet that fails, with the message shown.
 - **HIBIKI-ONETAP-ACCEPT (v0.2.7):** connect an NWC wallet (Primal Wallet, Alby Hub or Alby Go, Zeus or Coinos; Wallet of Satoshi has no NWC) on Your signal, with the signer set to auto-sign kind 9734. Check: a tap zaps 21 sats at once (v0.2.21), a second device sees the wallet after sign-in, comment like and zap work, a zap past the daily total asks first, and the divider width survives a reload.
@@ -29,6 +31,8 @@
 
 ### Done
 
+- v0.2.22: the Quote box opens empty again.
+- HIBIKI-PRESS-INSTALL: v0.2.21 installed on Kobo 2026-12-30.
 - v0.2.21: ADR-0012 accepted; one press publishes, zaps within the limits are paid at once.
 - HIBIKI-BAR-INSTALL: v0.2.20 installed on Kobo 2026-12-30.
 - v0.2.20: ADR-0011 accepted; share buttons on the bar, speech bubble on Reply, optional no-question reposts.

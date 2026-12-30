@@ -17,7 +17,7 @@ HibikiNap.def('share', function (K) {
     }).then(function () { toast('Reposted'); }, function (e) { delete S.reposted[it.id]; draw(); quiet(e); });
   }
   // A new post with the quoted post, or the story's link, under your words.
-  function compose(it, words) {
+  function compose(it, draw, words) { // the bar passes (it, draw); words only when a failed post comes back
     var title = it.story ? 'Post about this story' : 'Quote post', sh = K.sheet(title);
     var ta = h('textarea', { class: 'zin qta', rows: '4', maxlength: '5000', placeholder: 'Add your thoughts\u2026', 'aria-label': 'Your post' });
     var meta = (it.c && it.c.meta) || {};
@@ -27,7 +27,7 @@ HibikiNap.def('share', function (K) {
       sh.close(); // at once; your words come back if it fails
       Promise.resolve(it.story ? null : info(it)).then(function (x) {
         return rpc('feed.propose', { kind: 1, content: t + '\n\n' + (x ? 'nostr:' + x.nid : it.url), tags: x ? x.quote : [['r', it.url]], title: 'Publish this post?', preview: t });
-      }).then(function () { toast('Posted'); }, function (e) { quiet(e); compose(it, t); });
+      }).then(function () { toast('Posted'); }, function (e) { quiet(e); compose(it, null, t); });
     });
     if (words) ta.value = words;
     sh.box._keep = !!words;
