@@ -4,6 +4,7 @@
 - **Date:** 2026-12-30
 - **Ships in:** v0.2.20
 - **Changes:** ADR-0010 decision 3 (one Share button that opens a menu) and the rule from v0.2.2 that only likes may skip Hibiki's own question
+- **Amended by:** [ADR-0012](0012-one-press-is-the-decision.md) (decision 3: one switch, starting off)
 
 ## The problem
 

@@ -2,7 +2,7 @@
 
 **What resonates with you.** Hibiki is a personal Nostr discovery feed. It's a standalone Torii napplet that finds people and posts beyond your circle, tuned to your own taste and humour. Torii nodes cooperate to score spam, and their scores are signed and advisory.
 
-Status: **v0.2.20, first working feed.** Your circle's original posts, news, video, audio and long reads, gathered by your own node and ranked in your browser. Replies from everyone line up under each post (people you know first, then the most popular), videos show preview frames and play in a big player with the post, actions and replies beside them, and News shows only real articles your circle shares: one story per article, a lead card, then a tight list with the site, a one-line TL;DR picked from the article by your node (no AI, no sats), who in your circle shared it and their best comment. One event covered by several outlets is one story, and you can sort, filter by topic or follows only, hide or trust a site, and see what is new since your last visit, all kept in your browser. Shared videos go to Watch and code links to a small Dev strip. Connect a Nostr Wallet Connect wallet and a tap on the bolt zaps 21 sats, with a 3 second Undo and limits you set. Images and links come through your node, so outside hosts never see you reading.
+Status: **v0.2.21, first working feed.** Your circle's original posts, news, video, audio and long reads, gathered by your own node and ranked in your browser. Replies from everyone line up under each post (people you know first, then the most popular), videos show preview frames and play in a big player with the post, actions and replies beside them, and News shows only real articles your circle shares: one story per article, a lead card, then a tight list with the site, a one-line TL;DR picked from the article by your node (no AI, no sats), who in your circle shared it and their best comment. One event covered by several outlets is one story, and you can sort, filter by topic or follows only, hide or trust a site, and see what is new since your last visit, all kept in your browser. Shared videos go to Watch and code links to a small Dev strip. Connect a Nostr Wallet Connect wallet and a tap on the bolt zaps 21 sats at once, within limits you set. Images and links come through your node, so outside hosts never see you reading.
 
 ## Documents
 
@@ -13,6 +13,7 @@ Status: **v0.2.20, first working feed.** Your circle's original posts, news, vid
 - [ADR-0009: find every name, and plan around silent relays](docs/adr/0009-names-and-silent-relays.md) — Accepted
 - [ADR-0010: keep big things out of memory, and let every post be shared](docs/adr/0010-light-memory-and-sharing.md) — Accepted
 - [ADR-0011: share buttons sit on the bar, with no menu](docs/adr/0011-share-buttons-on-the-bar.md) — Accepted
+- [ADR-0012: one press is the decision](docs/adr/0012-one-press-is-the-decision.md) — Accepted
 - [Implementation roadmap](docs/roadmap.md) — P0 preview → P6 mount anywhere
 - Continuity: [strategy](hibiki-strategy.md), [todo](hibiki-todo.md), [progress](hibiki-progress.md), [handoff](hibiki-handoff.md)
 
@@ -26,7 +27,7 @@ Status: **v0.2.20, first working feed.** Your circle's original posts, news, vid
 
 ## How it works
 
-- **Web app** (`web/`): a small trusted shell (`index.html`, `shell.js`) signs you in with your own signer (a browser extension, or any NIP-46 remote signer by app link, QR code or `bunker://` link) and asks you to confirm anything before it is signed (you can turn this off for likes only). The feed itself (`napplet.html`, `napplet.js`, `rank.js`) runs in a sandboxed iframe with no network access; it only talks to the shell.
+- **Web app** (`web/`): a small trusted shell (`index.html`, `shell.js`) signs you in with your own signer (a browser extension, or any NIP-46 remote signer by app link, QR code or `bunker://` link) and passes on what you press: likes, reposts, replies and posts go out on one press, and zaps are paid at once within your own limits (you can turn a question back on). The feed itself (`napplet.html`, `napplet.js`, `rank.js`) runs in a sandboxed iframe with no network access; it only talks to the shell.
 - **Feed service** (`service/`, `hibiki-feed`): a single Node process on loopback. It reads who you follow and where they post (NIP-65), keeps 14 days of their public posts and reactions in SQLite, computes public features (circle, friend-of-friend, reactions, zaps, spam), and proxies images, video and link previews. It relays only events you signed, and carries sealed messages to a remote signer without being able to read them. It holds no keys.
 - **Ranking** happens in your browser with your own weights, which never leave it.
 
@@ -35,13 +36,13 @@ Status: **v0.2.20, first working feed.** Your circle's original posts, news, vid
 You need: Caddy running from `/etc/caddy/Caddyfile` with an `import sites/*.caddy` line, a DNS record for Hibiki's own address, 500 MB of free memory and 2 GB of free disk. If the server has no Node 22.13+, the installer keeps a private copy for Hibiki and leaves the server's Node alone. First install, with your address and npub:
 
 ```bash
-git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.20 && sudo ./install.sh hibiki.example.com npub1...
+git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.21 && sudo ./install.sh hibiki.example.com npub1...
 ```
 
 Updates keep those settings:
 
 ```bash
-cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.20 && sudo ./install.sh
+cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.21 && sudo ./install.sh
 ```
 
 Hibiki is then at `https://<address>/hibiki/`. The installer writes `/apps/hibiki/`, `/etc/hibiki/hibiki.env`, `/var/lib/hibiki`, the sandboxed `hibiki-feed` service and `/etc/caddy/sites/hibiki.caddy`. It checks the whole Caddy setup before anything goes live and puts everything back if a step fails. v0.2.14 is the last version for Torii Base with nginx.

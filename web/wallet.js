@@ -4,8 +4,8 @@
  * own key (NIP-44 via the signer) as a kind 30078 record, so it follows the
  * owner to any device where they sign in. Wallet messages are signed and
  * encrypted here with the connection key (web/nwc.js) and the node only
- * relays them. Limits: a tap pays the owner's tap amount; anything over the
- * per-zap cap or the daily total goes back to the confirm dialog.
+ * relays them. Limits: zaps within the per-zap cap and the daily total are
+ * paid at once (ADR-0012); anything over goes to the confirm dialog.
  * GPL-3.0-or-later. */
 (function () {
   'use strict';
@@ -117,47 +117,33 @@
       return Promise.resolve(x.sign(30078, [['d', 'hibiki/wallet']], '')).then(function (ev) { return x.call('publish', { method: 'POST', body: JSON.stringify(ev) }); });
     }
 
-    // ---- shell-owned toast with Undo (the napplet cannot hide or skip it) ----
+    // ---- shell-owned toast: what is being paid, which the napplet cannot hide ----
     var tray = null;
     function toast(text) {
       if (!tray) { tray = document.createElement('div'); tray.className = 'ztray'; tray.setAttribute('role', 'status'); document.body.appendChild(tray); }
-      var el = document.createElement('div'), t = document.createElement('span'), b = document.createElement('button'), bar = document.createElement('i');
-      el.className = 'zt glass'; t.textContent = text; b.type = 'button'; b.className = 'btn sm'; b.textContent = 'Undo';
-      el.appendChild(t); el.appendChild(b); el.appendChild(bar); tray.appendChild(el);
-      var api = { el: el, undo: b, set: function (s, cls) { t.textContent = s; b.remove(); bar.remove(); if (cls) el.classList.add(cls); setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 300); }, 2600); } };
-      return api;
+      var el = document.createElement('div'); el.className = 'zt glass'; el.textContent = text; tray.appendChild(el);
+      return function (s, cls) { el.textContent = s; el.classList.add(cls); setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 300); }, 2600); };
     }
-    // One tap: the napplet has already animated; the shell owns the amount,
-    // the limits, the 3 s Undo and the payment. `prepare` signs the zap
-    // request and fetches the checked invoice while the Undo runs.
-    function oneTap(d, prepare, fallback) {
-      if (!(W || has)) return Promise.reject(new Error('nowallet'));
-      var l = state(), sats = l.tap, name = String(d.name || 'them').slice(0, 40);
-      if (sats > l.cap || l.spent + sats > l.daily) return fallback(sats);
-      if (Date.now() - lastTap < 600) return Promise.reject(new Error('slow down'));
+    function room(sats) { var l = state(); return sats <= l.cap && l.spent + sats <= l.daily; }
+    // A zap within the limits, paid at once (ADR-0012). The shell has checked the
+    // press and the limits; `prepare` signs the request and fetches the checked invoice.
+    function quick(d, sats, prepare) {
+      if (Date.now() - lastTap < 600) return Promise.reject(new Error('cancelled')); // a double tap pays once
       lastTap = Date.now();
-      spend(sats); push();
-      var tt = toast('Zapping ' + name + ' ' + sats.toLocaleString() + ' sats'), undone = false;
-      var wait = new Promise(function (res, rej) {
-        var timer = setTimeout(res, 3000);
-        tt.undo.onclick = function () { undone = true; clearTimeout(timer); rej(new Error('cancelled')); };
-      });
-      var prep = unlock().then(function () { return prepare(sats); });
-      prep.catch(function () {}); // reported below, after the Undo window
-      return wait.then(function () { return prep; }).then(function (inv) {
-        tt.set('Paying ' + name + ' ' + sats.toLocaleString() + ' sats\u2026');
+      spend(sats); push(); // counted first, so quick zaps in a row cannot pass the daily total
+      var what = String(d.name || 'them').slice(0, 40) + ' ' + sats.toLocaleString() + ' sats', tell = toast('Zapping ' + what + '\u2026');
+      var fail = function (e) { spend(-sats); push(); tell('Zap not sent: ' + e.message, 'bad'); throw new Error('cancelled'); };
+      return prepare().then(function (inv) {
         return request('pay_invoice', { invoice: inv.pr }).then(function () {
-          tt.set('Zapped ' + name + ' ' + sats.toLocaleString() + ' sats', 'ok'); push();
+          tell('Zapped ' + what, 'ok'); push();
           return { paid: true, sats: sats, req: inv.req };
         }, function (e) {
-          if (!/did not answer/.test(e.message)) spend(-sats); // a timeout may still have paid
-          push(); tt.set('Zap not sent: ' + e.message, 'bad'); throw e;
+          if (/did not answer/.test(e.message)) { tell('Your wallet did not answer. Check it before zapping again.', 'bad'); throw new Error('cancelled'); } // may still have paid
+          if (d.one) return fail(e);
+          spend(-sats); push(); tell('Zap not sent: ' + e.message, 'bad');
+          return { pr: inv.pr, qr: inv.qr, sats: sats, req: inv.req, bound: inv.bound, walletError: e.message };
         });
-      }, function (e) {
-        spend(-sats); push();
-        if (undone) tt.set('Zap cancelled'); else tt.set('Zap not sent: ' + (e.message === 'nowallet' ? 'no wallet connected' : e.message), 'bad');
-        throw e;
-      });
+      }, fail);
     }
 
     // ---- settings dialog (shell-owned: the secret never enters the napplet) ----
@@ -185,15 +171,15 @@
         } else busy(false, 'Paste the Wallet Connect link from your wallet first.');
       };
       var kids = [el('h2', {}, ['Wallet for one-tap zaps']),
-        el('p', { className: 'm' }, [s.connected ? (s.where === 'browser' ? 'Connected in this browser.' : 'Connected, saved encrypted to your npub.') + ' Today: ' + s.spent.toLocaleString() + ' of ' + s.daily.toLocaleString() + ' sats.' : 'Tap the bolt to zap at once, from your own wallet. Works with wallets that offer Nostr Wallet Connect: Primal Wallet, Alby Hub and Alby Go, Zeus, Coinos and others. Wallet of Satoshi does not support it.']),
+        el('p', { className: 'm' }, [s.connected ? (s.where === 'browser' ? 'Connected in this browser.' : 'Connected, saved encrypted to your npub.') + ' Today: ' + s.spent.toLocaleString() + ' of ' + s.daily.toLocaleString() + ' sats.' : 'Tap the bolt to zap at once, with no question and no undo, from your own wallet. Works with wallets that offer Nostr Wallet Connect: Primal Wallet, Alby Hub and Alby Go, Zeus, Coinos and others. Wallet of Satoshi does not support it.']),
         el('p', { className: 'm' }, ['In your wallet, create a connection for Hibiki (set a budget there too), then paste its link here. ' + (s.connected ? 'Paste a new link to replace the current one.' : '')]),
-        ta, el('div', { className: 'wlg' }, [tap[0], cap[0], day[0]]), el('p', { className: 'm' }, ['Hold the bolt to choose an amount. Bigger zaps, and taps past the daily total, show the confirm dialog. Allow Hibiki to sign zap requests (kind 9734) in your signer, or it will ask every time.']), msg];
+        ta, el('div', { className: 'wlg' }, [tap[0], cap[0], day[0]]), el('p', { className: 'm' }, ['Hold the bolt to choose an amount. Zaps within these limits are paid at once and cannot be undone. Bigger zaps, and zaps past the daily total, ask you first. Allow Hibiki to sign zap requests (kind 9734) in your signer, or it will ask every time.']), msg];
       var row = el('div', { className: 'row' }, [s.connected ? el('button', { type: 'button', className: 'btn', textContent: 'Disconnect', onclick: function () { forget().then(function () { msg.textContent = 'Disconnected.'; open(); }, function (e) { msg.textContent = 'Removed here; could not clear the saved record: ' + e.message; }); } }) : el('span'), el('span', {}, [close, document.createTextNode(' '), go])]);
       kids.push(row);
       kids.forEach(function (k) { dlg.appendChild(k); });
       if (!dlg.open) dlg.showModal();
     }
 
-    return { init: init, state: state, open: open, pay: pay, oneTap: oneTap, unlock: unlock, ready: function () { return !!(W || has); }, _parse: parse, _limits: limits };
+    return { init: init, state: state, open: open, pay: pay, quick: quick, room: room, spend: function (n) { spend(n); push(); }, unlock: unlock, ready: function () { return !!(W || has); }, _parse: parse, _limits: limits };
   };
 })();

@@ -45,7 +45,7 @@
       var id = 'r' + (++seq);
       pending[id] = [res, rej];
       parent.postMessage({ type: type, id: id, data: data || {} }, '*');
-      setTimeout(function () { if (pending[id]) { delete pending[id]; rej(new Error('timeout')); } }, ms || 45000);
+      setTimeout(function () { if (pending[id]) { delete pending[id]; rej(new Error('timeout')); } }, ms || (type === 'feed.propose' ? 150000 : 45000)); // a signer may wait for its owner
     });
   }
   function tell(type, data) { parent.postMessage({ type: type, data: data || {} }, '*'); }
@@ -57,7 +57,6 @@
       if (m.type === 'feed.result') p[0](m.data); else p[1](Object.assign(new Error(m.data && m.data.message), m.data));
     } else if (m.type === 'feed.init') init(m.data);
     else if (m.type === 'feed.theme') document.documentElement.dataset.theme = m.data.theme;
-    else if (m.type === 'feed.asks') Object.assign(S, m.data);
     else if (m.type === 'feed.walletstate') { var was = !!(S.wallet && S.wallet.connected); S.wallet = m.data; if (was !== !!m.data.connected && S.section === 'signal') render(); }
   });
 
@@ -270,16 +269,16 @@
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); clearTimeout(timer); zapSheet(it); });
     return b;
   }
-  // One tap: animate now, let the shell pay behind its 3 s Undo. The shell picks
-  // the amount and enforces the limits; a cancel or failure rolls back here.
-  function oneTap(it, redraw) {
-    var sats = S.wallet.tap;
+  // Animate now while the shell pays. The shell checks the amount against the
+  // limits; a cancel or failure rolls back here. No sats means the tap amount.
+  function oneTap(it, redraw, amt, note) {
+    var sats = amt || S.wallet.tap;
     S.zapped[it.id] = (S.zapped[it.id] || 0) + sats; S.zapFx[it.id] = Date.now(); redraw();
     var undo = function () { S.zapped[it.id] = Math.max(0, (S.zapped[it.id] || 0) - sats); S.zapFx[it.id] = 0; redraw(); };
-    rpc('feed.zap', { pubkey: it.pubkey, id: it.id || null, kind: it.kind || null, name: prof(it.pubkey).name, one: true }, 300000).then(function (r) {
+    rpc('feed.zap', { pubkey: it.pubkey, id: it.id || null, kind: it.kind || null, name: prof(it.pubkey).name, one: !amt, sats: amt, comment: note }, 300000).then(function (r) {
       if (r.paid) { if (r.sats !== sats) { S.zapped[it.id] += r.sats - sats; redraw(); } return; }
       undo(); if (r.pr) zapSheet(it, r); // over a limit and no wallet payment: pay by QR
-    }, function (e) { undo(); if (e.message === 'nowallet') zapSheet(it); });
+    }, function (e) { undo(); if (e.message === 'nowallet') zapSheet(it); else quiet(e); });
   }
   function replyRow(r, share) {
     var pop = (r.likes || 0) + (r.reposts || 0);
@@ -313,14 +312,13 @@
     popEl.style.left = Math.max(10, Math.min(window.innerWidth - 300, r.right - 290)) + 'px';
   }
 
-  // ---------- actions (each goes through the shell's confirm + sign) ----------
-  // Likes show at once when the owner has turned off "Ask before liking".
+  // ---------- actions (each goes through the shell) ----------
+  // Everything shows at once and is put back if it fails (ADR-0012).
   function like(it, redraw) {
     redraw = redraw || function () { patch(it); };
-    var fast = !S.askLikes;
-    if (fast) { S.liked[it.id] = 1; redraw(); }
+    S.liked[it.id] = 1; redraw();
     rpc('feed.propose', { kind: 7, content: '+', tags: [['e', it.id], ['p', it.pubkey], ['k', String(it.kind || 1)]], title: 'Like this post?', preview: '\u2665 ' + prof(it.pubkey).name + ': ' + String(it.content || '').slice(0, 160) })
-      .then(function () { if (!fast) { S.liked[it.id] = 1; redraw(); toast('Liked'); } }, function (e) { if (fast) { delete S.liked[it.id]; redraw(); } quiet(e); });
+      .catch(function (e) { delete S.liked[it.id]; redraw(); quiet(e); });
   }
   // Like and zap for a reply in the side panel; redraws only itself.
   function cActs(r) {
@@ -447,8 +445,9 @@
     var box;
     var send = btn('Reply', { class: 'btn p sm' }, function () {
       var t = ta.value.trim(); if (!t) { ta.focus(); return; }
-      send.disabled = true; send.textContent = 'Sending\u2026';
-      sendReply(root, parent, t).then(function (res) { ta.value = ''; after(t, res || {}, box); }, quiet).then(function () { send.disabled = false; send.textContent = 'Reply'; });
+      ta.value = '';
+      var end = after(t, box);
+      sendReply(root, parent, t).then(end, function (e) { quiet(e); end(null); if (!inline && !ta.value) ta.value = t; });
     });
     ta.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send.click(); }
@@ -465,15 +464,19 @@
     if (S.focus === 'replies') setTimeout(function () { pb.scrollTop = head.offsetTop - pb.offsetTop - 8; }, 0); // panel only, never the page
     var last = { replies: [] }, inline = null;
     function posted(parent) {
-      return function (text, res, box) {
-        var id = res.id || ('local' + Date.now());
-        (myReplies[it.id] = myReplies[it.id] || []).push({ id: id, pubkey: S.me && S.me.owner, created_at: Math.floor(Date.now() / 1000), parent: parent ? parent.id : it.id, circle: true, likes: 0, reposts: 0, replies: 0, content: text, media: [], mine: 1 });
-        it.replies = (it.replies || 0) + 1; patch(it);
-        var ok = (res.relays || []).filter(function (x) { return x.ok; }).length;
-        toast(ok ? 'Reply published' : 'Reply saved on your node; relays are still confirming');
-        if (box && box.classList.contains('inl')) box.remove();
+      return function (text, box) {
+        var id = 'local' + Date.now(), all = myReplies[it.id] = myReplies[it.id] || [], r = { id: id, pubkey: S.me && S.me.owner, created_at: Math.floor(Date.now() / 1000), parent: parent ? parent.id : it.id, circle: true, likes: 0, reposts: 0, replies: 0, content: text, media: [], mine: 1 };
+        all.push(r); it.replies = (it.replies || 0) + 1; patch(it);
+        var inl = box.classList.contains('inl');
         draw();
-        var el = list.querySelector('[data-rid="' + id + '"]'); if (el) el.scrollIntoView({ block: 'nearest' });
+        function at(x) { return list.querySelector('[data-rid="' + x + '"]'); }
+        var el = at(id); if (el) el.scrollIntoView({ block: 'nearest' });
+        // Published: take the real id. Failed: take it back and return the words.
+        return function (res) {
+          if (res) { el = at(id); r.id = res.id || id; if (el) el.dataset.rid = r.id; toast('Reply published'); return; }
+          all.splice(all.indexOf(r), 1); it.replies--; patch(it); draw();
+          if (inl && (el = at(parent.id))) { el.querySelector('.rbtn').click(); inline._ta.value = text; }
+        };
       };
     }
     var bottom = composer(it, null, posted(null), false);
@@ -768,13 +771,13 @@
 
   var started = false;
   function init(d) {
-    if (d.news) Object.assign(S.news, d.news); S.me = d.me; if (d.me && d.me.profile) S.profiles[d.me.owner] = d.me.profile; S.weights = R.weights(d.tune || R.DEFAULTS); S.version = d.version || (d.me && d.me.version); Object.assign(S, d.asks); if (d.wallet) S.wallet = d.wallet; setSplit(d.split || 0);
+    if (d.news) Object.assign(S.news, d.news); S.me = d.me; if (d.me && d.me.profile) S.profiles[d.me.owner] = d.me.profile; S.weights = R.weights(d.tune || R.DEFAULTS); S.version = d.version || (d.me && d.me.version); S.ask = d.ask; if (d.wallet) S.wallet = d.wallet; setSplit(d.split || 0);
     document.documentElement.dataset.theme = d.theme || 'light';
     if (!d.me || !d.me.signedIn) return;
     if (S.me.profile) S.profiles[S.me.owner] = S.me.profile;
     if (!started) { started = true; render(); if (!d.onboarded) need('signal').then(function (m) { m.onboarding(); }, failed); }
   }
   // The kit the section files use.
-  var K = { V: V, need: need, newsSave: newsSave, storyPrefs: storyPrefs, toggleSite: toggleSite, zapSheet: zapSheet, openReader: openReader, NS: NS, R: R, S: S, act: act, add: add, cActs: cActs, copy: copy, menu: menu, mine: mine, quiet: quiet, quoteCard: quoteCard, closePanel: closePanel, select: select, shareActs: shareActs, sheet: sheet, ago: ago, articleCard: articleCard, avatar: avatar, btn: btn, clear: clear, fmt: fmt, go: go, h: h, icon: icon, lay: lay, like: like, linkCard: linkCard, liveCard: liveCard, load: load, modal: modal, noteCard: noteCard, openModal: openModal, patch: patch, prof: prof, ranked: ranked, render: render, renderPanel: renderPanel, richText: richText, root: root, rpc: rpc, sec: sec, sharedLine: sharedLine, signalPill: signalPill, siteHue: siteHue, story: story, storyCard: storyCard, tell: tell, toast: toast, viaLine: viaLine, videoCard: videoCard, who: who };
+  var K = { V: V, oneTap: oneTap, need: need, newsSave: newsSave, storyPrefs: storyPrefs, toggleSite: toggleSite, zapSheet: zapSheet, openReader: openReader, NS: NS, R: R, S: S, act: act, add: add, cActs: cActs, copy: copy, menu: menu, mine: mine, quiet: quiet, quoteCard: quoteCard, closePanel: closePanel, select: select, shareActs: shareActs, sheet: sheet, ago: ago, articleCard: articleCard, avatar: avatar, btn: btn, clear: clear, fmt: fmt, go: go, h: h, icon: icon, lay: lay, like: like, linkCard: linkCard, liveCard: liveCard, load: load, modal: modal, noteCard: noteCard, openModal: openModal, patch: patch, prof: prof, ranked: ranked, render: render, renderPanel: renderPanel, richText: richText, root: root, rpc: rpc, sec: sec, sharedLine: sharedLine, signalPill: signalPill, siteHue: siteHue, story: story, storyCard: storyCard, tell: tell, toast: toast, viaLine: viaLine, videoCard: videoCard, who: who };
   tell('feed.ready');
 })();
