@@ -118,9 +118,11 @@ install -m 0644 "$SRC"/service/package.json "$SRC"/service/package-lock.json "$R
 install -m 0644 "$SRC"/service/src/*.mjs "$SRC/service/src/emoji.json" "$RELEASE_DIR/service/src/"
 log "installing service dependencies (pinned, no package scripts)"
 # The service runs as one file holding only the code it uses (ADR-0013). The
-# bundler comes from the same pinned lock file and is removed again.
+# bundler comes from the same pinned lock file and is removed again. npm keeps
+# the type checker, as nostr-tools may use it, so it is removed by name (ADR-0015).
 ( cd "$RELEASE_DIR/service" && "$NPM" ci --ignore-scripts --no-audit --no-fund --loglevel=error \
-  && "$NPM" run --silent build && "$NPM" prune --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error ) \
+  && "$NPM" run --silent build && "$NPM" prune --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error \
+  && rm -rf node_modules/typescript node_modules/.bin/ts* ) \
   || { rm -rf "$RELEASE_DIR"; die "npm ci or the build failed"; }
 # Image re-encoding: sharp's prebuilt binaries need an x86-64-v2 (or arm64) CPU.
 # On older or emulated CPUs, use the distro's libvips CLI instead (built for any

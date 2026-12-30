@@ -220,6 +220,14 @@ t('wallet crypto bundle matches its source and pinned versions', () => {
   if (/Cannot find (package|module) 'esbuild'/.test(r.stderr)) { console.log('     (esbuild not installed; rebuild check skipped)'); return; }
   assert.equal(r.status, 0, r.stderr || r.stdout);
 });
+t('the service passes the type check, which stays off the server (ADR-0015)', () => {
+  for (const x of ['typescript', '@types/node']) assert.match(svcPkg.devDependencies[x], /^\d+\.\d+\.\d+$/, `${x} pinned exactly`);
+  assert.match(sh, /prune --omit=dev[^]{0,120}&& rm -rf node_modules\/typescript /, 'npm prune keeps it, so the installer removes it');
+  const tsc = path.join(ROOT, 'service/node_modules/typescript/bin/tsc');
+  if (!fs.existsSync(tsc)) { console.log('     (typescript not installed; type check skipped)'); return; }
+  const r = cp.spawnSync(process.execPath, [tsc, '-p', path.join(ROOT, 'service'), '--pretty', 'false'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout || r.stderr);
+});
 t('sign-in: any NIP-46 signer, no signer relay, the browser talks only to Hibiki (ADR-0008)', () => {
   const s = read('web/signer.js'), shell = read('web/shell.js'), cfg = read('service/src/config.mjs');
   assert.ok(!/WebSocket|fetch\(|XMLHttp/.test(s + shell.replace(/return fetch\(API/, '')), 'no direct connections');

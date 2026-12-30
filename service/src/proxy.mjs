@@ -18,7 +18,7 @@ export function limit(n) {
   };
 }
 
-export function makeProxies({ signer, cache, imager, log = () => {} }) {
+export function makeProxies({ signer, cache, imager, log = /** @type {(...a: any[]) => void} */ (() => {}) }) {
   // imager: a promise of { name, render(body, width) } from imaging.mjs
   const im = Promise.resolve(imager);
   const inflight = new Map();

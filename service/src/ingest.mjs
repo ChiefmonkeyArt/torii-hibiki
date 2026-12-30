@@ -62,7 +62,7 @@ export async function firstAccepted(relays, send, ms) {
 
 const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
 
-export function makeIngest({ cfg, store, log = () => {} }) {
+export function makeIngest({ cfg, store, log = /** @type {(...a: any[]) => void} */ (() => {}) }) {
   const pool = new RelayPool();
   // Everything is read from the database; the store only checks and adds, and
   // does not keep a second copy (ADR-0013).
@@ -198,7 +198,7 @@ export function makeIngest({ cfg, store, log = () => {} }) {
     // Quoted notes (nostr:note / nevent) so quote cards can render.
     const want = new Set();
     for (const e of lately('content', '1')) for (const m of e.content.matchAll(QUOTE)) {
-      try { const d = nip19.decode(m[1]); const id = d.type === 'note' ? d.data : d.data.id; if (want.size < 300 && !disk.hasEvent(id)) want.add(id); } catch {}
+      try { const d = /** @type {any} */ (nip19.decode(m[1])); const id = d.type === 'note' ? d.data : d.data.id; if (want.size < 300 && !disk.hasEvent(id)) want.add(id); } catch {}
     }
     for (const part of chunk([...want], 150)) n += await pull([...primary, ...cfg.indexRelays], [{ ids: part }], 8000);
     // Names for your circle, explore and everyone who posted or replied lately.
@@ -279,7 +279,7 @@ export function makeIngest({ cfg, store, log = () => {} }) {
       const fire = () => { if (!ready) { ready = true; onReady(); } };
       const t = setTimeout(fire, 2500);
       const sub = pool.subscription(relays, [filter]).subscribe({
-        next: (m) => { if (m === 'EOSE') fire(); else if (m && typeof m === 'object' && m.kind) onEvent(m); },
+        next: (/** @type {any} */ m) => { if (m === 'EOSE') fire(); else if (m && typeof m === 'object' && m.kind) onEvent(m); },
         error: (e) => { log('nwc sub', e?.message); fire(); },
       });
       return () => { clearTimeout(t); sub.unsubscribe(); };

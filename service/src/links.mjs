@@ -103,7 +103,7 @@ export function canonicalOf(url, meta) {
  * unknown links. fetchMeta(url) is the link-preview fetch (disk-cached), so a
  * link is read from the web at most once per cache lifetime.
  */
-export function makeLinks({ fetchMeta, log = () => {}, max = 4000, concurrency = 2, retryMs = 6 * 3600e3 }) {
+export function makeLinks({ fetchMeta, log = /** @type {(...a: any[]) => void} */ (() => {}), max = 4000, concurrency = 2, retryMs = 6 * 3600e3 }) {
   const known = new Map(), queue = [], queued = new Set();
   let running = 0, rev = 0, waiters = [];
 

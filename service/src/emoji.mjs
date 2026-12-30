@@ -42,7 +42,7 @@ export function parsePack(ev) {
   return { a: `30030:${ev.pubkey}:${tag(ev, 'd') || ''}`, name: (tag(ev, 'title') || tag(ev, 'name') || tag(ev, 'd') || 'Emoji').slice(0, 60), e };
 }
 
-export function makeEmoji({ cfg, ingest, store, signer, profile, log = () => {} }) {
+export function makeEmoji({ cfg, ingest, store, signer, profile, log = /** @type {(...a: any[]) => void} */ (() => {}) }) {
   const file = path.join(cfg.dataDir, 'emoji.json');
   const relays = () => [...new Set([cfg.primaryRelay, ...cfg.indexRelays.slice(1)])].filter(Boolean);
   const ask = async (filter, ms) => (await ingest.nwcTransport.query(relays(), [filter], ms)).filter((e) => e.kind === filter.kinds[0]);

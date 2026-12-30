@@ -17,7 +17,7 @@ export function makeCache(dir, capBytes) {
   async function sweep() {
     if (sweeping) return; sweeping = true;
     try {
-      const items = [];
+      const items = /** @type {[string, number, number][]} */ ([]);
       for (const f of await fsp.readdir(dir)) {
         try { const s = await fsp.stat(path.join(dir, f)); items.push([f, s.mtimeMs, s.size]); } catch {}
       }

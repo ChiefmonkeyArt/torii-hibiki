@@ -8,6 +8,7 @@
   },
   "main": "src/server.mjs",
   "scripts": {
+    "check": "tsc -p .",
     "start": "node --disable-warning=ExperimentalWarning src/server.mjs",
     "build": "esbuild src/server.mjs --bundle --platform=node --format=esm --target=node22 --external:sharp --outfile=dist/server.mjs --log-level=warning --banner:js=\"import{createRequire}from'node:module';const require=createRequire(import.meta.url);\""
   },
@@ -19,8 +20,10 @@
     "rxjs": "7.8.2",
     "sharp": "0.35.5"
   },
-  "version": "0.2.24",
+  "version": "0.2.25",
   "devDependencies": {
-    "esbuild": "0.25.12"
+    "@types/node": "22.20.8",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
   }
 }

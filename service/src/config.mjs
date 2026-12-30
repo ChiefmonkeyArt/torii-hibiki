@@ -8,7 +8,7 @@ export function decodePubkey(v) {
   v = String(v || '').trim();
   if (HEX64.test(v)) return v;
   if (v.startsWith('npub1')) {
-    const d = nip19.decode(v);
+    const d = nip19.decode(/** @type {string} */ (v));
     if (d.type === 'npub' && HEX64.test(d.data)) return d.data;
   }
   return null;
