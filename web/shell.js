@@ -88,7 +88,7 @@
   }
   var confirmQ = Promise.resolve();
   // One dialog at a time; each request waits for the previous decision.
-  // o: { title, body, meta, yes, sub, skip7 }
+  // o: { title, body, meta, yes, sub, never }: never = [setting, words] when the owner may choose not to be asked
   function ask(o) {
     var run = function () {
       return new Promise(function (resolve, reject) {
@@ -98,8 +98,8 @@
         $('c-kind').textContent = o.meta || '';
         $('c-sub').textContent = o.sub || 'Your signer will ask you to sign this event. Nothing is sent until you approve.';
         $('c-yes').textContent = o.yes || 'Sign and publish';
-        $('c-skip').hidden = !o.skip7; $('c-skipbox').checked = false;
-        var done = function (ok) { if (ok && o.skip7 && $('c-skipbox').checked) store.set('skip7', true); dlg.close(); $('c-yes').onclick = $('c-no').onclick = null; ok ? resolve() : reject(new Error('cancelled')); };
+        $('c-skip').hidden = !o.never; $('c-skipbox').checked = false; if (o.never) $('c-what').textContent = o.never[1];
+        var done = function (ok) { if (ok && o.never && $('c-skipbox').checked) { store.set(o.never[0], true); send('feed.asks', asks()); } dlg.close(); $('c-yes').onclick = $('c-no').onclick = null; ok ? resolve() : reject(new Error('cancelled')); };
         $('c-yes').onclick = function () { done(true); };
         $('c-no').onclick = function () { done(false); };
         dlg.oncancel = function () { done(false); };
@@ -112,8 +112,9 @@
   }
   function sign(kind, tags, content) { return Promise.resolve(nostr()).then(function (n) { return n.signEvent({ kind: kind, created_at: Math.floor(Date.now() / 1000), tags: tags || [], content: content || '' }); }); }
   function confirmPublish(draft) {
-    // Likes can skip the dialog once the owner opts out (re-enable on the Signal page).
-    return ask({ title: draft.title || 'Publish to Nostr?', body: draft.preview || draft.content || '', meta: 'kind ' + draft.kind + (draft.tags && draft.tags.length ? ' · ' + draft.tags.length + ' tags' : ''), skip7: draft.kind === 7, skip: draft.kind === 7 && store.get('skip7', false) })
+    // Likes and reposts can each skip the dialog once the owner opts out (re-enable on the Signal page).
+    var never = { 7: ['skip7', 'likes'], 6: ['skip6', 'reposts'], 16: ['skip6', 'reposts'] }[draft.kind];
+    return ask({ title: draft.title || 'Publish to Nostr?', body: draft.preview || draft.content || '', meta: 'kind ' + draft.kind + (draft.tags && draft.tags.length ? ' · ' + draft.tags.length + ' tags' : ''), never: never, skip: never && store.get(never[0], false) })
       .then(function () { return sign(draft.kind, draft.tags, draft.content); })
       .then(function (ev) { return call('publish', { method: 'POST', body: JSON.stringify(ev) }); });
   }
@@ -163,7 +164,8 @@
   }
   var INVOICE = /^lnbc[0-9a-z]{20,2000}$/;
 
-  function init() { send('feed.init', { me: me, theme: theme(), tune: store.get('tune', null), news: store.get('news', null), onboarded: store.get('onboarded', false), askLikes: !store.get('skip7', false), split: store.get('split', 0), wallet: wallet && wallet.state(), version: me && me.version }); }
+  function asks() { return { askLikes: !store.get('skip7', false), askReposts: !store.get('skip6', false) }; }
+  function init() { send('feed.init', { me: me, theme: theme(), tune: store.get('tune', null), news: store.get('news', null), onboarded: store.get('onboarded', false), asks: asks(), split: store.get('split', 0), wallet: wallet && wallet.state(), version: me && me.version }); }
   // News preferences from the napplet: only known fields, bounded lists, plain values.
   function newsPrefs(d) {
     var list = function (a, re, n) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string' && re.test(x); }).slice(-n) : []; };
@@ -200,6 +202,7 @@
       case 'feed.news': store.set('news', newsPrefs(d)); break;
       case 'feed.pref':
         if (typeof d.askLikes === 'boolean') store.set('skip7', !d.askLikes);
+        if (typeof d.askReposts === 'boolean') store.set('skip6', !d.askReposts);
         if (d.split === 0 || (d.split >= 280 && d.split <= 1600)) store.set('split', Math.round(d.split));
         break;
       case 'feed.wallet': if (wallet) wallet.open(); break;

@@ -3,6 +3,7 @@
 - **Status:** Accepted. The owner asked for these changes on 30 December 2026
 - **Date:** 2026-12-30
 - **Ships in:** v0.2.19
+- **Changed by:** ADR-0011 (decision 3: the buttons sit on the bar, with no menu)
 - **Builds on:** ADR-0001 (the browser talks only to Hibiki), ADR-0006 (page size limits), ADR-0007 (Kobo), ADR-0009 (follow lists)
 
 ## The problem

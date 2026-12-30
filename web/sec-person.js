@@ -7,7 +7,7 @@ HibikiNap.def('person', function (K) {
   function relTags(rel) { return h('div', { class: 'tags' }, rel.owner ? tagEl('You', 'f') : rel.follow ? tagEl('In your circle', 'f') : rel.hop2 ? tagEl('Followed by ' + rel.hop2 + ' in your circle') : tagEl('Outside your circle'), rel.muted ? tagEl('Muted', 'warn') : null); }
   function acts(p, rel) {
     return h('div', { class: 'acts' }, p.zap && !rel.owner ? act([icon('bolt'), ' Zap'], { class: 'zb' }, function () { zapSheet({ pubkey: S.person }); }) : null,
-      act([icon('share'), ' Copy link'], {}, function () { copy(p.url, 'Link copied'); }),
+      act([icon('link'), ' Copy link'], {}, function () { copy(p.url, 'Link copied'); }),
       act('Copy npub', {}, function () { copy(p.npub, 'npub copied'); }));
   }
   function site(p) { return p.site ? btn(p.site.replace(/^https:\/\/(www\.)?|\/$/g, '').slice(0, 60), { class: 'lk', title: p.site }, function () { K.tell('feed.open', { url: p.site }); }) : null; }

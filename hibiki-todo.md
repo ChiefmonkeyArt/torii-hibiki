@@ -4,7 +4,8 @@
 
 ### Active tasks
 
-- **HIBIKI-SHARE-INSTALL (v0.2.19):** install on Kobo once the owner says yes to this version. Then check Repost, Quote post and Copy link on a post, a video and an article, open a profile and read the right-hand column, and look at the service memory after a day.
+- **HIBIKI-BAR-INSTALL (v0.2.20):** install on Kobo once the owner says yes to this version. Then the owner checks Quote, Copy link and the new bar on a post, a video and an article.
+- **HIBIKI-MEMORY-CHECK (v0.2.19):** read the service memory on 31 December, 13:00 GMT (137 MiB peak just after the first sync, limit 320 MiB).
 - **HIBIKI-ZAP-ACCEPT (v0.2.5):** the owner zaps a real post with a small amount, once with a WebLN wallet (Alby) and once by scanning the QR, and checks the bolt total updates. v0.2.6 accepts wallets that ignore the NIP-57 description hash (Primal) with the amount still checked; such zaps may not show as paid automatically. Note any wallet that fails, with the message shown.
 - **HIBIKI-ONETAP-ACCEPT (v0.2.7):** connect an NWC wallet (Primal Wallet, Alby Hub or Alby Go, Zeus or Coinos; Wallet of Satoshi has no NWC) on Your signal, with the signer set to auto-sign kind 9734. Check: a tap zaps 21 sats after the 3 s toast, Undo cancels with nothing paid, a second device sees the wallet after sign-in, comment like and zap work, a zap past the daily total asks first, and the divider width survives a reload.
 - **HIBIKI-STORE-ACCEPT (v0.2.11, migration done):** the v0.2.11 deploy moved the tag table (446.6 MB to 208.4 MB, 282,457 rows dropped); the v0.2.12 deploy compacted again after the engagement prune (208.5 MB to 134.1 MB, 75,654 events, 203,384 tag rows, 6,551.9 MB free). The v0.2.13 deploy found nothing to compact (140.1 MB, 75,479 events, 202,887 tag rows). After a restart the service log shows `store: N deletions replayed` once any are stored. Feed, replies, highlights and zap totals still fill. Later options in ADR-0004: index only the tag names Hibiki queries, integer event ids in `event_tags`.
@@ -28,6 +29,8 @@
 
 ### Done
 
+- v0.2.20: ADR-0011 accepted; share buttons on the bar, speech bubble on Reply, optional no-question reposts.
+- HIBIKI-SHARE-INSTALL: v0.2.19 installed on Kobo 2026-12-30; the owner's first repost was published.
 - v0.2.19: ADR-0010 accepted; lower memory use, share menu on every post, full profile in the right-hand column, Caddy reloaded only when needed.
 - HIBIKI-NAMES-INSTALL: v0.2.18 installed on Kobo 2026-12-30.
 - v0.2.18: ADR-0009 accepted; missing names looked up, silent relays skipped, profile menu with sign-out.

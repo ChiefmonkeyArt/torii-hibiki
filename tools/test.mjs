@@ -135,12 +135,13 @@ t('size budgets (gzip, ADR-0006): shell <= 8 KB, signer <= 6 KB, QR (on use) <= 
   for (const [n, b] of parts) assert.ok(b <= 8 * 1024, `part ${n} ${b}`);
   assert.ok(all <= 42 * 1024, `napplet in all ${all}`); assert.ok(fonts <= 64 * 1024, `fonts ${fonts}`);
 });
-t('replies and likes: no reply gating, in-place like, opt-out only for likes', () => {
+t('replies and likes: no reply gating, in-place like, opt-out only for likes and reposts', () => {
   const nap = readNap(), shell = read('web/shell.js');
   assert.ok(!/outside your circle/.test(nap) && !/showOthers/.test(nap), 'every reply is shown, no Show gate');
   assert.match(nap, /function patch\(it\)/); assert.ok(!/S\.liked\[it\.id\] = 1; render\(\)/.test(nap), 'liking does not re-render the page');
-  assert.match(shell, /draft\.kind === 7 && store\.get\('skip7'/, 'only likes may skip the confirm dialog');
+  assert.match(shell, /never = \{ 7: \['skip7', 'likes'\], 6: \['skip6', 'reposts'\], 16: \['skip6', 'reposts'\] \}\[draft\.kind\]/, 'only likes and reposts may skip the confirm dialog, each with its own setting');
   assert.match(read('web/index.html'), /id="c-skipbox"/);
+  assert.match(shell, /send\('feed\.asks', asks\(\)\)/); assert.match(nap, /'feed\.asks'/, 'the switches on Your signal follow the tick box');
 });
 t('watch: preview frames are lazy and capped, the player keeps everything on screen', () => {
   const nap = readNap(), css = read('web/napplet.css');
@@ -156,7 +157,7 @@ t('zaps: owner confirms (or one-taps within their limits), shell checks every va
   const z = shell.slice(shell.indexOf('function zap(d)'), shell.indexOf('var INVOICE'));
   const za = z.slice(z.indexOf('function zapAsk('));
   assert.ok(za && /return ask\(\{/.test(za), 'a normal zap goes through the confirm dialog');
-  assert.ok(!/skip7|skip:/.test(z), 'the zap confirm has no skip flag');
+  assert.ok(!/never:|skip:/.test(z), 'the zap confirm has no skip flag');
   assert.match(z, /if \(d\.one\) \{\s*if \(!wallet \|\| !wallet\.ready\(\)\) return Promise\.reject/, 'one-tap only with a connected wallet');
   assert.match(z, /return zapAsk\(d, Math\.floor\(Number\(d\.sats\)\)\)/, 'otherwise the dialog');
   assert.match(z, /sats >= 1 && sats <= 1000000/); assert.match(z, /HEX\.test\(d\.pubkey/);
@@ -368,11 +369,16 @@ t('your picture opens a menu with your profile, settings and sign out; pictures 
   assert.match(core, /who\(pk, null, '@'\)/, 'a mention opens the profile');
   assert.match(read('web/sec-person.js'), /p\.site/, 'the profile shows the website');
 });
-t('every kind of card can be shared: repost, quote or copy a link (ADR-0010)', () => {
+t('every kind of card can be shared: repost, quote or copy a link from its own bar (ADR-0011)', () => {
   const core = read('web/napplet.js'), share = read('web/sec-share.js'), sh2 = read('web/shell.js');
-  for (const x of ['Repost', 'Quote post', 'Copy link', 'Copy Nostr address']) assert.ok(share.includes(`'${x}'`), x);
-  for (const f of ['web/sec-read.js', 'web/sec-watch.js', 'web/napplet.js']) assert.match(read(f), /(shareAct|cActs|act)\(/, `${f} has a share button`);
-  assert.match(core, /share: 1/, 'the menu loads on first use');
+  const bar = core.slice(core.indexOf('function shareActs'), core.indexOf('function zapsOf'));
+  for (const x of ['Repost', 'Quote post', 'Copy link', 'Copy Nostr address']) assert.ok(bar.includes(`'${x}'`), x);
+  for (const [, f] of bar.matchAll(/', '(repost|compose|link|addr)'/g)) assert.match(share, new RegExp(`${f}: ${f}`), `the bar can call ${f}`);
+  assert.ok(!/K\.menu|aria-haspopup/.test(share + bar), 'no menu in the way');
+  assert.match(core, /icon\('reply'\), h\('span', \{ class: 'w' \}, ' Reply'\)/, 'Reply has a speech bubble');
+  assert.match(share, /if \(busy\[it\.id\]\) return/, 'a double tap reposts once');
+  for (const f of ['web/sec-read.js', 'web/sec-watch.js', 'web/napplet.js']) assert.match(read(f), /(shareActs|cActs)\(/, `${f} has a share button`);
+  assert.match(core, /share: 1/, 'the share code loads on first use');
   assert.match(sh2, /'feed\.share'/, 'the shell asks the node for the link');
   assert.match(sh2, /KINDS = [^\n]*16/, 'the shell signs reposts of articles, videos and pictures');
   const rx = sh2.match(/case 'feed\.copy':[^]{0,260}/)[0];
