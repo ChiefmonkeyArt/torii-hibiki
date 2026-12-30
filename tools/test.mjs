@@ -135,13 +135,17 @@ t('size budgets (gzip, ADR-0006): shell <= 8 KB, signer <= 6 KB, QR (on use) <= 
   for (const [n, b] of parts) assert.ok(b <= 8 * 1024, `part ${n} ${b}`);
   assert.ok(all <= 42 * 1024, `napplet in all ${all}`); assert.ok(fonts <= 64 * 1024, `fonts ${fonts}`);
 });
-t('replies and likes: no reply gating, in-place like, opt-out only for likes and reposts', () => {
+t('replies and likes: no reply gating, in-place like, one press publishes (ADR-0012)', () => {
   const nap = readNap(), shell = read('web/shell.js');
   assert.ok(!/outside your circle/.test(nap) && !/showOthers/.test(nap), 'every reply is shown, no Show gate');
   assert.match(nap, /function patch\(it\)/); assert.ok(!/S\.liked\[it\.id\] = 1; render\(\)/.test(nap), 'liking does not re-render the page');
-  assert.match(shell, /never = \{ 7: \['skip7', 'likes'\], 6: \['skip6', 'reposts'\], 16: \['skip6', 'reposts'\] \}\[draft\.kind\]/, 'only likes and reposts may skip the confirm dialog, each with its own setting');
-  assert.match(read('web/index.html'), /id="c-skipbox"/);
-  assert.match(shell, /send\('feed\.asks', asks\(\)\)/); assert.match(nap, /'feed\.asks'/, 'the switches on Your signal follow the tick box');
+  const cp = shell.slice(shell.indexOf('function confirmPublish('), shell.indexOf('var HEX ='));
+  assert.match(shell, /var QUICK = \{ 1: 1, 6: 1, 7: 1, 16: 1 \}/, 'only posts, replies, reposts and likes go without a question');
+  assert.match(shell, /navigator\.userActivation; return !!\(a && a\.isActive\)/, 'the browser, not the napplet, says there was a press');
+  assert.match(cp, /skip: QUICK\[draft\.kind\] && pressed\(\) && !store\.get\('ask', false\)/, 'needs a real press, and the owner can turn questions on');
+  assert.ok(!/skip6|skip7|askLikes|askReposts|c-skip/.test(shell + nap + read('web/index.html')), 'the two old switches and the tick box are gone');
+  assert.match(nap, /tell\('feed\.pref', \{ ask: o\[0\] \}\)/);
+  assert.match(read('web/signer.js'), /27235, 1, 6, 7, 16, 9734,/, 'signer apps are asked for every kind up front');
 });
 t('watch: preview frames are lazy and capped, the player keeps everything on screen', () => {
   const nap = readNap(), css = read('web/napplet.css');
@@ -152,30 +156,29 @@ t('watch: preview frames are lazy and capped, the player keeps everything on scr
   assert.match(css, /\.modal>\.glass\.vm\{[^}]*height:calc\(100vh - 48px\)[^}]*overflow:hidden/, 'player fits the viewport on desktop');
   assert.match(css, /\.pb>\*\{flex-shrink:0\}/);
 });
-t('zaps: owner confirms (or one-taps within their limits), shell checks every value the napplet sends', () => {
+t('zaps: at once within the owner limits, asked above them, shell checks every value the napplet sends', () => {
   const shell = read('web/shell.js'), nap = readNap();
   const z = shell.slice(shell.indexOf('function zap(d)'), shell.indexOf('var INVOICE'));
   const za = z.slice(z.indexOf('function zapAsk('));
   assert.ok(za && /return ask\(\{/.test(za), 'a normal zap goes through the confirm dialog');
-  assert.ok(!/never:|skip:/.test(z), 'the zap confirm has no skip flag');
-  assert.match(z, /if \(d\.one\) \{\s*if \(!wallet \|\| !wallet\.ready\(\)\) return Promise\.reject/, 'one-tap only with a connected wallet');
-  assert.match(z, /return zapAsk\(d, Math\.floor\(Number\(d\.sats\)\)\)/, 'otherwise the dialog');
+  assert.match(z, /quick && !nwc && \(!window\.webln \|\| room\)/, 'no question only after a press, and with no wallet or within the limits');
+  assert.match(z, /if \(d\.one && !nwc\) return Promise\.reject/, 'one-tap only with a connected wallet');
+  assert.match(z, /room = quick && wallet && wallet\.room\(sats\);\s*if \(nwc && room\) return wallet\.quick/, 'paid at once only after a real press and within the limits');
+  assert.ok(z.indexOf('wallet.unlock()') < z.indexOf('wallet.room('), 'the saved limits are open before they are checked');
   assert.match(z, /sats >= 1 && sats <= 1000000/); assert.match(z, /HEX\.test\(d\.pubkey/);
   assert.match(shell, /case 'feed\.lightning': if \(INVOICE\.test\(d\.pr/, 'only invoices open a wallet');
   assert.match(shell, /case 'feed\.copy':\s*if \(INVOICE\.test\(d\.text[^)]*\) \|\| \/\^\(n\(pub\|event\|addr\)1/, 'clipboard takes invoices, Nostr addresses and https links only');
   assert.match(shell, /case 'feed\.author': if \(HEX\.test/); assert.match(shell, /case 'feed\.zapcheck': if \(HEX\.test/);
   assert.ok(!/webln|window\.nostr/.test(nap), 'the napplet never reaches a wallet or signer itself');
 });
-t('one-tap zaps: shell owns the secret, the amount, the limits and the Undo (ADR-0001 9.4)', () => {
+t('one-tap zaps: shell owns the secret, the amount, and the limits (ADR-0012)', () => {
   const shell = read('web/shell.js'), nap = readNap(), w = read('web/wallet.js'), html = read('web/index.html');
   assert.ok(!/walletconnect|secret|nip44|HibikiNWC/i.test(nap), 'the napplet never sees the wallet connection');
   assert.ok(html.indexOf('src="wallet.js"') > 0 && html.indexOf('src="wallet.js"') < html.indexOf('src="shell.js"'), 'wallet.js loads before shell.js');
-  const one = w.slice(w.indexOf('function oneTap('), w.indexOf('// ---- settings dialog'));
-  assert.match(one, /sats = l\.tap/, 'amount comes from the shell\'s own settings, not the message');
-  assert.ok(!/d\.sats/.test(one), 'the napplet amount is ignored');
-  assert.match(one, /sats > l\.cap \|\| l\.spent \+ sats > l\.daily\) return fallback/, 'over a limit goes back to the dialog');
-  assert.match(one, /setTimeout\(res, 3000\)/, '3 second Undo window');
-  assert.ok(one.indexOf("wait.then") < one.indexOf("request('pay_invoice'"), 'pays only after the Undo window');
+  const one = w.slice(w.indexOf('function room('), w.indexOf('// ---- settings dialog'));
+  assert.match(shell, /d\.one \? wallet\.state\(\)\.tap/, 'a tap uses the shell\'s own amount, not the message');
+  assert.match(one, /return sats <= l\.cap && l\.spent \+ sats <= l\.daily/, 'both limits');
+  assert.ok(one.indexOf('spend(sats)') < one.indexOf("request('pay_invoice'"), 'counted before paying');
   assert.match(one, /Date\.now\(\) - lastTap < 600/, 'tap rate limit');
   assert.match(w, /var DEF = \{ tap: 21, cap: 1000, daily: 10000 \}/, 'owner-chosen defaults');
   assert.match(w, /nip44\.encrypt\(x\.owner\(\), JSON\.stringify\(o\)\)/, 'record encrypted to the owner');
@@ -376,7 +379,7 @@ t('every kind of card can be shared: repost, quote or copy a link from its own b
   for (const [, f] of bar.matchAll(/', '(repost|compose|link|addr)'/g)) assert.match(share, new RegExp(`${f}: ${f}`), `the bar can call ${f}`);
   assert.ok(!/K\.menu|aria-haspopup/.test(share + bar), 'no menu in the way');
   assert.match(core, /icon\('reply'\), h\('span', \{ class: 'w' \}, ' Reply'\)/, 'Reply has a speech bubble');
-  assert.match(share, /if \(busy\[it\.id\]\) return/, 'a double tap reposts once');
+  assert.match(share, /if \(S\.reposted\[it\.id\]\) return/, 'a double tap reposts once');
   for (const f of ['web/sec-read.js', 'web/sec-watch.js', 'web/napplet.js']) assert.match(read(f), /(shareActs|cActs)\(/, `${f} has a share button`);
   assert.match(core, /share: 1/, 'the share code loads on first use');
   assert.match(sh2, /'feed\.share'/, 'the shell asks the node for the link');

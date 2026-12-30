@@ -21,7 +21,7 @@ export function verifyNip98(header, { url, method, owner, seen, now = Date.now()
   return { ok: true, pubkey: ev.pubkey };
 }
 
-/** Kinds the owner may publish through the node, after the confirm step. */
+/** Kinds the owner may publish through the node, once the owner presses the button (ADR-0012). */
 export const PUBLISH_KINDS = new Set([1, 6, 7, 16, 10000, 30004, 30078]);
 
 export function checkPublish(ev, owner) {

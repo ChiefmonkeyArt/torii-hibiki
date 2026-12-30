@@ -26,12 +26,13 @@ HibikiNap.def('zap', function (K) {
       custom.addEventListener('input', function () { var v = Math.floor(Number(custom.value)); if (v >= 1 && v <= 1e6) { amt = v; sync(); } });
       note.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
       add(box, [head('Zap ' + name, it.id ? 'For this post' : 'Straight to them'), h('div', { class: 'seg zam', role: 'group', 'aria-label': 'Amount in sats' }, chips), h('div', { class: 'zrow' }, custom, h('span', { class: 'm' }, 'sats')), note, go,
-        h('p', { class: 'm' }, S.wallet && S.wallet.connected ? 'Paid from your connected wallet after you confirm. A tap on the bolt zaps ' + S.wallet.tap + ' sats.' : 'Paid from your own Lightning wallet. You confirm the amount before anything is signed.'),
+        h('p', { class: 'm' }, S.wallet && S.wallet.connected ? 'Paid at once from your connected wallet, up to ' + fmt(S.wallet.cap) + ' sats. Above that you are asked first.' : 'Paid from your own Lightning wallet.'),
         S.wallet && S.wallet.connected ? null : btn('Connect a wallet for one-tap zaps', { class: 'more', style: 'text-align:left' }, function () { close(); tell('feed.wallet'); })]);
       sync();
     }
     function send(sats, comment) {
       S.zapAmt = sats;
+      if (S.wallet && S.wallet.connected) { close(); return K.oneTap(it, function () { if (it.f) patch(it); }, sats, comment); }
       clear(box); add(box, [head('Zap ' + name), h('p', { class: 'm' }, 'Asking ' + name + '\u2019s wallet for an invoice\u2026')]);
       rpc('feed.zap', { pubkey: pk, id: it.id || null, kind: it.kind || null, sats: sats, comment: comment, name: name }, 300000).then(function (r) {
         if (!wrap.isConnected) return;

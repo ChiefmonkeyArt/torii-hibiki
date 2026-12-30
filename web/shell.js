@@ -88,7 +88,7 @@
   }
   var confirmQ = Promise.resolve();
   // One dialog at a time; each request waits for the previous decision.
-  // o: { title, body, meta, yes, sub, never }: never = [setting, words] when the owner may choose not to be asked
+  // o: { title, body, meta, yes, sub, skip }
   function ask(o) {
     var run = function () {
       return new Promise(function (resolve, reject) {
@@ -98,8 +98,7 @@
         $('c-kind').textContent = o.meta || '';
         $('c-sub').textContent = o.sub || 'Your signer will ask you to sign this event. Nothing is sent until you approve.';
         $('c-yes').textContent = o.yes || 'Sign and publish';
-        $('c-skip').hidden = !o.never; $('c-skipbox').checked = false; if (o.never) $('c-what').textContent = o.never[1];
-        var done = function (ok) { if (ok && o.never && $('c-skipbox').checked) { store.set(o.never[0], true); send('feed.asks', asks()); } dlg.close(); $('c-yes').onclick = $('c-no').onclick = null; ok ? resolve() : reject(new Error('cancelled')); };
+        var done = function (ok) { dlg.close(); $('c-yes').onclick = $('c-no').onclick = null; ok ? resolve() : reject(new Error('cancelled')); };
         $('c-yes').onclick = function () { done(true); };
         $('c-no').onclick = function () { done(false); };
         dlg.oncancel = function () { done(false); };
@@ -111,18 +110,19 @@
     return p;
   }
   function sign(kind, tags, content) { return Promise.resolve(nostr()).then(function (n) { return n.signEvent({ kind: kind, created_at: Math.floor(Date.now() / 1000), tags: tags || [], content: content || '' }); }); }
+  // Pressing the button is the decision (ADR-0012), but the napplet is not trusted
+  // to report a press: the browser itself says whether there was one just now.
+  function pressed() { var a = navigator.userActivation; return !!(a && a.isActive); }
+  var QUICK = { 1: 1, 6: 1, 7: 1, 16: 1 };
   function confirmPublish(draft) {
-    // Likes and reposts can each skip the dialog once the owner opts out (re-enable on the Signal page).
-    var never = { 7: ['skip7', 'likes'], 6: ['skip6', 'reposts'], 16: ['skip6', 'reposts'] }[draft.kind];
-    return ask({ title: draft.title || 'Publish to Nostr?', body: draft.preview || draft.content || '', meta: 'kind ' + draft.kind + (draft.tags && draft.tags.length ? ' · ' + draft.tags.length + ' tags' : ''), never: never, skip: never && store.get(never[0], false) })
+    return ask({ title: draft.title || 'Publish to Nostr?', body: draft.preview || draft.content || '', meta: 'kind ' + draft.kind + (draft.tags && draft.tags.length ? ' · ' + draft.tags.length + ' tags' : ''), skip: QUICK[draft.kind] && pressed() && !store.get('ask', false) })
       .then(function () { return sign(draft.kind, draft.tags, draft.content); })
       .then(function (ev) { return call('publish', { method: 'POST', body: JSON.stringify(ev) }); });
   }
   // Zap (NIP-57): the node looks up the wallet and checks the invoice; the
-  // shell signs the zap request and pays. A normal zap always shows the
-  // confirm dialog. A one-tap zap (ADR-0001 9.4) skips it only within the
-  // owner's own limits, and only behind the shell's 3 s Undo toast; the
-  // amount is the shell's own tap amount, never the napplet's.
+  // shell signs the zap request and pays. A zap skips the dialog only after a
+  // real press and within the owner's own limits (ADR-0012), or when there is
+  // no wallet to pay from and all that comes back is an invoice.
   var HEX = /^[0-9a-f]{64}$/;
   var wallet = window.HibikiWallet ? window.HibikiWallet({ call: call, store: store, sign: sign, lib: loadLib, nostr: nostr, owner: function () { return me && me.owner; }, push: function (s) { send('feed.walletstate', s); } }) : null;
   function zapInfo(d, sats) {
@@ -140,32 +140,31 @@
   }
   function zap(d) {
     if (!HEX.test(d.pubkey || '') || (d.id && !HEX.test(d.id))) return Promise.reject(new Error('bad zap'));
-    if (d.one) {
-      if (!wallet || !wallet.ready()) return Promise.reject(new Error('nowallet'));
-      return wallet.oneTap(d, function (sats) { return zapInfo(d, sats).then(function (info) { return zapInvoice(d, info, sats, ''); }); },
-        function (sats) { return zapAsk(d, sats); });
-    }
-    return zapAsk(d, Math.floor(Number(d.sats)));
+    var nwc = wallet && wallet.ready(), quick = pressed(), comment = String(d.comment || '').slice(0, 280);
+    if (d.one && !nwc) return Promise.reject(new Error('nowallet'));
+    return (nwc ? wallet.unlock() : Promise.resolve()).then(function () { // unlocked first: the owner's own limits are inside
+      var sats = d.one ? wallet.state().tap : Math.floor(Number(d.sats)); // a tap is always the shell's own amount
+      if (!(sats >= 1 && sats <= 1000000)) throw new Error('bad zap');
+      var room = quick && wallet && wallet.room(sats);
+      if (nwc && room) return wallet.quick(d, sats, function () { return zapInfo(d, sats).then(function (info) { return zapInvoice(d, info, sats, comment); }); });
+      return zapAsk(d, sats, comment, nwc, quick && !nwc && (!window.webln || room));
+    });
   }
-  function zapAsk(d, sats) {
-    var comment = String(d.comment || '').slice(0, 280);
-    if (!(sats >= 1 && sats <= 1000000)) return Promise.reject(new Error('bad zap'));
-    var nwc = wallet && wallet.ready();
+  function zapAsk(d, sats, comment, nwc, skip) {
     return zapInfo(d, sats).then(function (info) {
-      return ask({ title: 'Zap ' + sats.toLocaleString() + ' sats?', body: (comment ? comment + '\n\n' : '') + 'To ' + String(d.name || 'this person').slice(0, 60) + ' at ' + info.address + '.', meta: sats.toLocaleString() + ' sats · real bitcoin', sub: nwc ? 'This pays from your connected wallet. Your signer signs the zap request first.' : 'This pays from your own Lightning wallet. Your signer signs the zap request first; nothing is paid until your wallet confirms.', yes: 'Zap ' + sats.toLocaleString() + ' sats' })
+      return ask({ skip: skip, title: 'Zap ' + sats.toLocaleString() + ' sats?', body: (comment ? comment + '\n\n' : '') + 'To ' + String(d.name || 'this person').slice(0, 60) + ' at ' + info.address + '.', meta: sats.toLocaleString() + ' sats · real bitcoin', sub: nwc ? 'This pays from your connected wallet. Your signer signs the zap request first.' : 'This pays from your own Lightning wallet. Your signer signs the zap request first; nothing is paid until your wallet confirms.', yes: 'Zap ' + sats.toLocaleString() + ' sats' })
         .then(function () { return zapInvoice(d, info, sats, comment); });
     }).then(function (inv) {
       var out = { pr: inv.pr, qr: inv.qr, sats: sats, req: inv.req, bound: inv.bound };
       var paid = function () { return { paid: true, sats: sats, req: inv.req }; };
       if (nwc) return wallet.pay(inv.pr).then(paid, function (e) { out.walletError = e.message; return out; });
       if (!window.webln) return out;
-      return Promise.resolve(window.webln.enable()).then(function () { return window.webln.sendPayment(inv.pr); }).then(paid, function () { return out; });
+      return Promise.resolve(window.webln.enable()).then(function () { return window.webln.sendPayment(inv.pr); }).then(function () { wallet.spend(sats); return paid(); }, function () { return out; });
     });
   }
   var INVOICE = /^lnbc[0-9a-z]{20,2000}$/;
 
-  function asks() { return { askLikes: !store.get('skip7', false), askReposts: !store.get('skip6', false) }; }
-  function init() { send('feed.init', { me: me, theme: theme(), tune: store.get('tune', null), news: store.get('news', null), onboarded: store.get('onboarded', false), asks: asks(), split: store.get('split', 0), wallet: wallet && wallet.state(), version: me && me.version }); }
+  function init() { send('feed.init', { me: me, theme: theme(), tune: store.get('tune', null), news: store.get('news', null), onboarded: store.get('onboarded', false), ask: store.get('ask', false), split: store.get('split', 0), wallet: wallet && wallet.state(), version: me && me.version }); }
   // News preferences from the napplet: only known fields, bounded lists, plain values.
   function newsPrefs(d) {
     var list = function (a, re, n) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string' && re.test(x); }).slice(-n) : []; };
@@ -201,8 +200,7 @@
       case 'feed.tune': store.set('tune', d.weights || null); break;
       case 'feed.news': store.set('news', newsPrefs(d)); break;
       case 'feed.pref':
-        if (typeof d.askLikes === 'boolean') store.set('skip7', !d.askLikes);
-        if (typeof d.askReposts === 'boolean') store.set('skip6', !d.askReposts);
+        if (typeof d.ask === 'boolean') store.set('ask', d.ask);
         if (d.split === 0 || (d.split >= 280 && d.split <= 1600)) store.set('split', Math.round(d.split));
         break;
       case 'feed.wallet': if (wallet) wallet.open(); break;

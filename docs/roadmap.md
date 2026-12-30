@@ -16,7 +16,7 @@ Each phase ships as its own tagged release through a merged PR. VPS updates are 
 
 - **Self-contained:** no external fonts or CDNs. System fonts or bundled FOSS fonts only.
 - **Small footprint:** the napplet bundle stays under 150 KB gzipped through P2 (v0.2.0: about 21 KB; v0.2.13: 26 KB first load, 40 KB in all, ADR-0006). The feed service is a single Node process with an explicit memory cap.
-- **Consent for every write:** like, repost, zap, report and publish each need a user action and signer approval (v0.2.7: one-tap zaps skip the dialog only within owner-set limits, behind a 3 s Undo; ADR-0001 section 9).
+- **Consent for every write:** like, repost, zap, report and publish each need a user action and signer approval. One press is that action, zaps are paid at once within owner-set limits, and Hibiki asks only beyond them (v0.2.21, ADR-0012).
 - **The owner approves their own VPS updates:** new versions are announced and never force-deployed.
 - **Metrics stay on the node:** hit rate, discovery rate (liked items from outside follows), spam leak rate, false-hide rate, p95 load time and bytes per session. Never shared.
 

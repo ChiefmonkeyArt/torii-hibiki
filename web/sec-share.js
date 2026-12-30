@@ -7,29 +7,30 @@ HibikiNap.def('share', function (K) {
   function get(it, f) { info(it).then(f, function (e) { toast('Could not share: ' + e.message); }); }
   function link(it) { if (it.story) copy(it.url, 'Link copied'); else get(it, function (x) { copy(x.url, 'Link copied'); }); }
   function addr(it) { get(it, function (x) { copy(x.nid, 'Nostr address copied'); }); }
-  var busy = {}; // a second tap must not repost twice
   function repost(it, draw) {
-    if (busy[it.id]) return;
-    busy[it.id] = 1; setTimeout(function () { delete busy[it.id]; }, 3000);
-    get(it, function (x) {
-      var ev = x.repost, words = String(it.title || it.content || '').replace(/https:\/\/\S+/g, '').trim().slice(0, 200);
-      rpc('feed.propose', { kind: ev.kind, content: ev.content, tags: ev.tags, title: 'Repost to your followers?', preview: prof(it.pubkey).name + (words ? ': ' + words : '') })
-        .then(function () { S.reposted[it.id] = 1; draw(); toast('Reposted'); }, quiet);
-    });
+    if (S.reposted[it.id]) return; // a second tap must not repost twice
+    S.reposted[it.id] = 1; draw();
+    var words = String(it.title || it.content || '').replace(/https:\/\/\S+/g, '').trim().slice(0, 200);
+    info(it).then(function (x) {
+      var ev = x.repost;
+      return rpc('feed.propose', { kind: ev.kind, content: ev.content, tags: ev.tags, title: 'Repost to your followers?', preview: prof(it.pubkey).name + (words ? ': ' + words : '') });
+    }).then(function () { toast('Reposted'); }, function (e) { delete S.reposted[it.id]; draw(); quiet(e); });
   }
   // A new post with the quoted post, or the story's link, under your words.
-  function compose(it) {
+  function compose(it, words) {
     var title = it.story ? 'Post about this story' : 'Quote post', sh = K.sheet(title);
     var ta = h('textarea', { class: 'zin qta', rows: '4', maxlength: '5000', placeholder: 'Add your thoughts\u2026', 'aria-label': 'Your post' });
     var meta = (it.c && it.c.meta) || {};
     var send = btn('Post', { class: 'btn p' }, function () {
       var t = ta.value.trim();
       if (!t) { ta.focus(); return; }
-      send.disabled = true; send.textContent = 'Posting\u2026';
+      sh.close(); // at once; your words come back if it fails
       Promise.resolve(it.story ? null : info(it)).then(function (x) {
         return rpc('feed.propose', { kind: 1, content: t + '\n\n' + (x ? 'nostr:' + x.nid : it.url), tags: x ? x.quote : [['r', it.url]], title: 'Publish this post?', preview: t });
-      }).then(function () { sh.close(); toast('Posted'); }, function (e) { quiet(e); send.disabled = false; send.textContent = 'Post'; });
+      }).then(function () { toast('Posted'); }, function (e) { quiet(e); compose(it, t); });
     });
+    if (words) ta.value = words;
+    sh.box._keep = !!words;
     ta.addEventListener('input', function () { sh.box._keep = !!ta.value.trim(); }); // a stray tap outside must not lose your words
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send.click(); } });
     sh.box.classList.add('qbox');
