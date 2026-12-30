@@ -274,15 +274,20 @@ export function makeIngest({ cfg, store, log = /** @type {(...a: any[]) => void}
   // Wallet Connect transport: live subscription opened before the request is
   // sent (answers are ephemeral and never stored by relays). Nothing is kept.
   const nwcTransport = {
+    // Ready once every relay is listening or has failed, or after 2.5 seconds.
+    // Each is asked directly: a subscription across relays never says EOSE.
     listen(relays, filter, onEvent, onReady) {
+      const waiting = new Set(relays);
       let ready = false;
-      const fire = () => { if (!ready) { ready = true; onReady(); } };
+      const fire = () => { if (!ready) { ready = true; clearTimeout(t); onReady(); } };
+      const settled = (url) => { waiting.delete(url); if (!waiting.size) fire(); };
       const t = setTimeout(fire, 2500);
-      const sub = pool.subscription(relays, [filter]).subscribe({
-        next: (/** @type {any} */ m) => { if (m === 'EOSE') fire(); else if (m && typeof m === 'object' && m.kind) onEvent(m); },
-        error: (e) => { log('nwc sub', e?.message); fire(); },
-      });
-      return () => { clearTimeout(t); sub.unsubscribe(); };
+      const subs = relays.map((url) => pool.relay(url).subscription([filter]).subscribe({
+        next: (m) => { if (m === 'EOSE') settled(url); else onEvent(m); },
+        error: (e) => { log('nwc sub', e?.message); settled(url); },
+        complete: () => settled(url),
+      }));
+      return () => { clearTimeout(t); for (const s of subs) s.unsubscribe(); };
     },
     send: (relays, ev) => pool.publish(relays, ev, { timeout: 8000 }).catch((e) => log('nwc send', e?.message)),
     query: async (relays, filters, ms) => { const evs = []; await read(relays, filters, ms, (e) => evs.push(e)); return evs; },
