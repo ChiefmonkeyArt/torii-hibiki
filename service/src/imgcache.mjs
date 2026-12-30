@@ -39,6 +39,16 @@ export function makeCache(dir, capBytes) {
         return buf;
       } catch { return null; }
     },
+    /** An open file, its size and its first bytes, for sending without reading it all; null if not cached. */
+    async open(key) {
+      const f = file(key);
+      try {
+        const fh = await fsp.open(f), head = Buffer.alloc(12);
+        await fh.read(head, 0, 12, 0);
+        const now = new Date(); fsp.utimes(f, now, now).catch(() => {});
+        return { head, size: (await fh.stat()).size, stream: () => fh.createReadStream({ start: 0, highWaterMark: 16384 }), close: () => fh.close() };
+      } catch { return null; }
+    },
     async put(key, buf) {
       const f = file(key), tmp = `${f}.${process.pid}.tmp`;
       await fsp.writeFile(tmp, buf, { mode: 0o600 });

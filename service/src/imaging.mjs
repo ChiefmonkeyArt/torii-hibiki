@@ -1,14 +1,17 @@
 // imaging.mjs — image re-encoding with a fallback chain, so the proxy works on
 // any x86-64 or arm64 VPS:
-//   1. sharp  — fastest; its prebuilt binaries need an x86-64-v2 (or arm64) CPU.
+//   1. sharp  — fastest, in a process of its own; its prebuilt binaries need an x86-64-v2 (or arm64) CPU.
 //   2. vips   — the distro's libvips CLI (`libvips-tools`), built for baseline
 //               CPUs. Bytes go through stdin/stdout, no temp files.
 //   3. copy   — no re-encoder available: serve the original after checking its
 //               magic bytes and stripping metadata (EXIF/GPS, XMP, comments)
 //               in JS. No resizing.
 // Every backend strips metadata and returns { body, type }.
-import { execFile } from 'node:child_process';
-import fs from 'node:fs';
+import { execFile, fork } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import fs, { promises as fsp } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 export const VIPS_PATHS = ['/usr/bin/vips', '/usr/local/bin/vips'];
 
@@ -110,21 +113,54 @@ function vipsBackend(bin) {
   };
 }
 
-async function sharpBackend() {
-  const sharp = (await import('sharp')).default;
-  sharp.cache(false);
-  sharp.concurrency(1);
-  // Prove the native binary actually runs on this CPU before relying on it.
-  await sharp({ create: { width: 2, height: 2, channels: 3, background: '#000' } }).webp().toBuffer();
-  return {
-    name: 'sharp',
-    async render(body, w) {
-      const out = await sharp(body, { limitInputPixels: 40e6, animated: false, failOn: 'error' })
-        .rotate().resize({ width: w, height: w * 2, fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 74, effort: 3 }).toBuffer();
-      return { body: out, type: 'image/webp' };
-    },
-  };
+/** A progressive JPEG is decoded whole, at up to 3 bytes a pixel; other pictures row by row. */
+const BIG = 16e6;
+export function bigProgressive(b) {
+  for (let i = 2; b[0] === 0xff && b[1] === 0xd8 && i + 9 < b.length && b[i] === 0xff; i += 2 + b.readUInt16BE(i + 2)) {
+    if (b[i + 1] === 0xda) return false;
+    if (b[i + 1] === 0xc2) return b.readUInt16BE(i + 5) * b.readUInt16BE(i + 7) > BIG;
+  }
+  return false;
+}
+
+/** sharp in a process of its own (imgworker.mjs), started for the first picture
+ *  and gone `idle` ms after the last, so its memory is only used while pictures
+ *  are converted. Pictures are handed over as temporary files: sending
+ *  them as messages holds several copies in memory. It is not given Hibiki's secret (ADR-0013). */
+export async function sharpBackend({ idle = 15000 } = {}) {
+  const jobs = new Map(), env = { PATH: process.env.PATH, MALLOC_ARENA_MAX: '1', MALLOC_MMAP_THRESHOLD_: '65536', MALLOC_TRIM_THRESHOLD_: '65536' };
+  let child = null, n = 0, timer = null;
+  function start() {
+    const c = fork(new URL('../src/imgworker.mjs', import.meta.url), { env, stdio: ['ignore', 'ignore', 'ignore', 'ipc'], execArgv: ['--optimize-for-size', '--max-old-space-size=32', '--max-semi-space-size=1'] });
+    const end = () => { if (child !== c) return; child = null; for (const j of jobs.values()) j({ error: 'picture process stopped' }); };
+    c.on('message', (m) => jobs.get(m.id)?.(m)); c.on('exit', end); c.on('error', end);
+    return c;
+  }
+  const stop = () => { const c = child; child = null; c?.kill('SIGKILL'); for (const j of jobs.values()) j({ error: 'picture took too long' }); };
+  function ask(file, w) {
+    clearTimeout(timer);
+    child ||= start(); child.ref(); child.channel?.ref();
+    return new Promise((resolve, reject) => {
+      const id = ++n, late = setTimeout(stop, 20000);
+      jobs.set(id, (m) => {
+        clearTimeout(late); jobs.delete(id);
+        if (!jobs.size) { child?.unref(); child?.channel?.unref(); timer = setTimeout(stop, idle); timer.unref(); }
+        if (!m.error) resolve(); else reject(Object.assign(new Error(m.error), { status: 415 }));
+      });
+      child.send({ id, file, w }, (e) => { if (e) jobs.get(id)?.({ error: e.message }); });
+    });
+  }
+  async function convert(body, w) {
+    const file = path.join(os.tmpdir(), 'hibiki-' + randomUUID());
+    try {
+      await fsp.writeFile(file, body, { flag: 'wx', mode: 0o600 });
+      await ask(file, w);
+      return { body: await fsp.readFile(file + '.webp'), type: 'image/webp' };
+    } finally { for (const f of [file, file + '.webp']) fsp.rm(f, { force: true }).catch(() => {}); }
+  }
+  // Prove the native library runs on this CPU before relying on it.
+  await convert(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>'), 2);
+  return { name: 'sharp', stop, running: () => !!child, render: async (body, w) => (bigProgressive(body) ? { body: stripJpeg(body), type: 'image/jpeg' } : convert(body, w)) };
 }
 
 /** Pick the best working backend. `prefer` = auto | sharp | vips | copy. */

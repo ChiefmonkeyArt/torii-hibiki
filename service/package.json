@@ -8,7 +8,8 @@
   },
   "main": "src/server.mjs",
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning src/server.mjs"
+    "start": "node --disable-warning=ExperimentalWarning src/server.mjs",
+    "build": "esbuild src/server.mjs --bundle --platform=node --format=esm --target=node22 --external:sharp --outfile=dist/server.mjs --log-level=warning --banner:js=\"import{createRequire}from'node:module';const require=createRequire(import.meta.url);\""
   },
   "dependencies": {
     "applesauce-core": "7.0.3",
@@ -18,7 +19,7 @@
     "rxjs": "7.8.2",
     "sharp": "0.35.5"
   },
-  "version": "0.2.22",
+  "version": "0.2.23",
   "devDependencies": {
     "esbuild": "0.25.12"
   }

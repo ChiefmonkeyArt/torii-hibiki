@@ -236,7 +236,7 @@ t('installer: Caddy checked first, nothing live before validation, rollback rest
   for (const f of ['SITE', 'ENV', 'UNIT']) assert.ok(rb.includes(`"$${f}_BACKUP" "$${f}_FILE"`), `${f} restored`);
   assert.ok(![...sh.matchAll(/kobo/gi)].length, 'no server-specific names');
   assert.match(sh, /runuser -u "\$\{CADDY_USER:-root\}"/, 'validates as the Caddy user, not root');
-  assert.match(sh, /NPM" ci --omit=dev --ignore-scripts/);
+  assert.match(sh, /NPM" ci --ignore-scripts[^]*run --silent build[^]*prune --omit=dev --ignore-scripts/, 'one file is built, then the bundler goes (ADR-0013)');
   assert.match(sh, /KEEP_RELEASES=2\n/, 'current release plus one spare (ADR-0003)');
   assert.match(sh, /\[\[ "\$RELEASES\/\$d" == "\$CUR" \]\] \|\| rm -rf/, 'never removes the live release');
 });

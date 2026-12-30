@@ -105,10 +105,10 @@ export function canonicalOf(url, meta) {
  */
 export function makeLinks({ fetchMeta, log = () => {}, max = 4000, concurrency = 2, retryMs = 6 * 3600e3 }) {
   const known = new Map(), queue = [], queued = new Set();
-  let running = 0, waiters = [];
+  let running = 0, rev = 0, waiters = [];
 
   function remember(url, rec) {
-    known.delete(url); known.set(url, rec);
+    known.delete(url); known.set(url, rec); rev++;
     if (known.size > max) known.delete(known.keys().next().value);
   }
   function get(url) {
@@ -116,17 +116,20 @@ export function makeLinks({ fetchMeta, log = () => {}, max = 4000, concurrency =
     if (r && r.failed && Date.now() - r.at > retryMs) { known.delete(url); return undefined; }
     return r;
   }
+  /** false when the queue is full and some links were left out. */
   function want(urls) {
+    let all = true;
     for (const u of urls) {
       if (known.has(u) && get(u)) continue;
       if (queued.has(u)) continue;
       const hk = hostKind(u);
       // Code, social, shop, audio and campaign hosts need no fetch; shorteners are followed and videos read for a title.
       if (hk && hk !== 'short' && hk !== 'video') { remember(u, { kind: hk, key: storyKey(u), url: u, site: siteOf(u) }); continue; }
-      if (queue.length >= 600) break;
+      if (queue.length >= 600) { all = false; break; }
       queued.add(u); queue.push(u);
     }
     pump();
+    return all;
   }
   function pump() {
     while (running < concurrency && queue.length) {
@@ -150,5 +153,5 @@ export function makeLinks({ fetchMeta, log = () => {}, max = 4000, concurrency =
   }
   /** Resolves when the queue is empty (tests and warm-up). */
   const idle = () => (running || queue.length ? new Promise((r) => waiters.push(r)) : Promise.resolve());
-  return { get, want, idle, size: () => known.size, pending: () => queue.length + running };
+  return { get, want, idle, rev: () => rev, size: () => known.size, pending: () => queue.length + running };
 }

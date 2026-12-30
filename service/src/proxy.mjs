@@ -1,5 +1,6 @@
 // proxy.mjs — the three privacy proxies. Readers' browsers only ever talk to
 // this node; upstream hosts see the node, never the reader.
+import { pipeline } from 'node:stream';
 import { fetchBuffer, open, FetchError } from './safefetch.mjs';
 import { sniff } from './imaging.mjs';
 import { unent, summarize } from './tldr.mjs';
@@ -22,9 +23,9 @@ export function makeProxies({ signer, cache, imager, log = () => {} }) {
   const im = Promise.resolve(imager);
   const inflight = new Map();
 
-  // A big picture takes 100 MB or more to decode, so they are converted one
-  // at a time while the next few download (ADR-0010).
-  const downloading = limit(4), converting = limit(1);
+  // A big picture takes a lot of memory, so one is converted while the next
+  // downloads (ADR-0010, ADR-0013).
+  const downloading = limit(2), converting = limit(1);
   const render = (url, w) => downloading(async () => {
     const { body, type } = await fetchBuffer(url, { cap: 8 * 1024 * 1024, accept: 'image/avif,image/webp,image/*' });
     if (!RASTER.test(type) && !sniff(body)) throw new FetchError('not a raster image', 415);
@@ -36,17 +37,18 @@ export function makeProxies({ signer, cache, imager, log = () => {} }) {
     const url = signer.verifyImg(sig, w, u);
     if (!url) return send(res, 403, 'bad signature');
     const key = `img|${(await im).name}|${w}|${u}`;
-    let out = await cache.get(key);
-    if (!out) {
+    const hit = await cache.open(key);
+    let out = null;
+    if (!hit) {
       let p = inflight.get(key);
       if (!p) { p = render(url, Number(w)).finally(() => inflight.delete(key)); inflight.set(key, p); }
       try { out = await p; } catch (e) { log('img', e.message); return send(res, e.status || 502, 'image unavailable'); }
       cache.put(key, out).catch(() => {});
     }
-    const type = sniff(out);
-    if (!type) return send(res, 502, 'image unavailable');
-    res.writeHead(200, { 'content-type': type, 'content-length': out.length, 'cache-control': IMMUTABLE, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
-    res.end(out);
+    const type = sniff(hit ? hit.head : out);
+    if (!type) { hit?.close(); return send(res, 502, 'image unavailable'); }
+    res.writeHead(200, { 'content-type': type, 'content-length': hit ? hit.size : out.length, 'cache-control': IMMUTABLE, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+    if (hit) pipeline(hit.stream(), res, () => {}); else res.end(out);
   }
 
   async function media(req, res, sig, u) {
