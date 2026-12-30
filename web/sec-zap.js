@@ -1,5 +1,4 @@
-/* sec-zap.js — Hibiki napplet part, loaded on first use by napplet.js
- * (ADR-0006). Same sandbox and rules as napplet.js. GPL-3.0-or-later. */
+/* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('zap', function (K) {
   'use strict';
   var NS = K.NS, S = K.S, add = K.add, avatar = K.avatar, btn = K.btn, clear = K.clear, fmt = K.fmt, go = K.go, h = K.h, icon = K.icon, patch = K.patch, prof = K.prof, rpc = K.rpc, tell = K.tell, toast = K.toast;
@@ -15,13 +14,7 @@ HibikiNap.def('zap', function (K) {
   }
   function zapSheet(it, ready) {
     var pk = it.pubkey, name = prof(pk).name, amt = S.zapAmt || 1000;
-    var box = h('div', { class: 'glass zbox' });
-    var wrap = h('div', { class: 'modal zs', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Zap ' + name }, box);
-    function close() { wrap.remove(); document.removeEventListener('keydown', esc, true); }
-    function esc(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
-    document.addEventListener('keydown', esc, true);
-    wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
-    document.body.appendChild(wrap);
+    var sh = K.sheet('Zap ' + name), box = sh.box, wrap = sh.wrap, close = sh.close;
     function head(title, sub) { return h('div', { class: 'zh' }, avatar(pk, 'sm'), h('div', { style: 'min-width:0' }, h('b', {}, title), sub ? h('div', { class: 'm' }, sub) : null), btn('\u2715', { class: 'more zx', 'aria-label': 'Close' }, close)); }
     function pick() {
       clear(box);
@@ -53,7 +46,7 @@ HibikiNap.def('zap', function (K) {
       var st = h('p', { class: 'm', role: 'status' }, r.walletError ? 'Your connected wallet did not pay (' + r.walletError + '). You can pay this invoice another way.' : r.bound === false ? 'Waiting for payment\u2026 This wallet may not confirm zaps, so close this once your wallet says paid.' : 'Waiting for payment\u2026');
       add(box, [head('Pay ' + r.sats.toLocaleString() + ' sats', 'Scan with any Lightning wallet'), r.qr ? qrSvg(r.qr) : null,
         h('div', { class: 'zrow c' }, btn('Open wallet', { class: 'btn p' }, function () { tell('feed.lightning', { pr: r.pr }); }),
-          btn('Copy invoice', { class: 'btn' }, function () { rpc('feed.copy', { text: r.pr }).then(function () { toast('Invoice copied'); }, function () { inv.focus(); toast('Select the invoice text to copy it'); }); })),
+          btn('Copy invoice', { class: 'btn' }, function () { inv.focus(); K.copy(r.pr, 'Invoice copied'); })),
         h('input', { class: 'zin inv', readonly: true, value: r.pr, 'aria-label': 'Invoice', onfocus: function (e) { e.target.select(); } }), st,
         r.bound === false ? btn('Close', { class: 'btn' }, close) : null]);
       var inv = box.querySelector('.inv'), t0 = Date.now();

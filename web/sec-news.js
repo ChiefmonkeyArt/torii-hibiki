@@ -1,5 +1,4 @@
-/* sec-news.js — Hibiki napplet part, loaded on first use by napplet.js
- * (ADR-0006). Same sandbox and rules as napplet.js. GPL-3.0-or-later. */
+/* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('news', function (K) {
   'use strict';
   var R = K.R, S = K.S, avatar = K.avatar, btn = K.btn, h = K.h, lay = K.lay, prof = K.prof, renderPanel = K.renderPanel, sec = K.sec, siteHue = K.siteHue, storyCard = K.storyCard, tell = K.tell, V = K.V;

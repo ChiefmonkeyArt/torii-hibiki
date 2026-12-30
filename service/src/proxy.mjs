@@ -8,18 +8,29 @@ const RASTER = /^image\/(jpeg|png|gif|webp|avif)/;
 const MEDIA = /^(video\/(mp4|webm|quicktime|x-m4v)|audio\/(mpeg|mp4|ogg|opus|wav|x-wav|flac|aac|webm|x-m4a))/;
 const IMMUTABLE = 'public, max-age=604800, immutable';
 
+/** Runs at most `n` jobs at once; the rest wait their turn. */
+export function limit(n) {
+  const line = []; let busy = 0;
+  return async (job) => {
+    if (busy >= n) await new Promise((r) => line.push(r)); else busy++;
+    try { return await job(); } finally { const next = line.shift(); if (next) next(); else busy--; }
+  };
+}
+
 export function makeProxies({ signer, cache, imager, log = () => {} }) {
   // imager: a promise of { name, render(body, width) } from imaging.mjs
   const im = Promise.resolve(imager);
   const inflight = new Map();
 
-  async function render(url, w) {
+  // A big picture takes 100 MB or more to decode, so they are converted one
+  // at a time while the next few download (ADR-0010).
+  const downloading = limit(4), converting = limit(1);
+  const render = (url, w) => downloading(async () => {
     const { body, type } = await fetchBuffer(url, { cap: 8 * 1024 * 1024, accept: 'image/avif,image/webp,image/*' });
     if (!RASTER.test(type) && !sniff(body)) throw new FetchError('not a raster image', 415);
     // Re-encode (or strip, on the copy backend): removes EXIF/GPS and other metadata.
-    const { body: out } = await (await im).render(body, w);
-    return out;
-  }
+    return (await converting(async () => (await im).render(body, w))).body;
+  });
 
   async function img(req, res, sig, w, u) {
     const url = signer.verifyImg(sig, w, u);

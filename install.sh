@@ -109,6 +109,8 @@ RELEASE_DIR="${RELEASES}/$(date -u +%Y%m%d-%H%M%S)"
 install -d -m 0755 "$RELEASES" "$RELEASE_DIR" "$RELEASE_DIR/web/fonts" "$RELEASE_DIR/service/src"
 install -m 0644 "$SRC/VERSION" "$RELEASE_DIR/VERSION"
 install -m 0644 "$SRC"/web/*.html "$SRC"/web/*.js "$SRC"/web/*.mjs "$SRC"/web/*.css "$RELEASE_DIR/web/"
+# Comment lines stay in the source; browsers do not need to download them (ADR-0010).
+sed -i '/^ *\/\/ /d' "$RELEASE_DIR"/web/{napplet,rank,shell,signer,wallet,sec-*}.js
 install -m 0644 "$SRC"/web/fonts/* "$RELEASE_DIR/web/fonts/"
 install -m 0644 "$SRC"/service/package.json "$SRC"/service/package-lock.json "$RELEASE_DIR/service/"
 install -m 0644 "$SRC"/service/src/*.mjs "$RELEASE_DIR/service/src/"
@@ -172,7 +174,7 @@ Restart=on-failure
 RestartSec=5
 MemoryMax=320M
 Environment="NODE_OPTIONS=--max-old-space-size=192 --max-semi-space-size=4"
-Environment=MALLOC_ARENA_MAX=2
+Environment=MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072
 TasksMax=64
 NoNewPrivileges=yes
 PrivateTmp=yes
@@ -255,6 +257,11 @@ SHELL_CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'sel
 NAPPLET_CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts"
 sed -i -e "s|SHELL_CSP_VALUE|${SHELL_CSP}|" -e "s|NAPPLET_CSP_VALUE|${NAPPLET_CSP}|" "$SITE_FILE"
 
+# Caddy only needs a reload when its site file changed. A reload waits for open
+# connections and can hang, so an ordinary update leaves Caddy alone.
+SITE_CHANGED=1
+if [[ -n "$SITE_BACKUP" ]] && cmp -s "$SITE_BACKUP" "$SITE_FILE"; then SITE_CHANGED=""; fi
+
 PREV_RELEASE="$(readlink -f "$CURRENT_LINK" 2>/dev/null || true)"
 rollback() {
   log "rolling back: $1"
@@ -267,7 +274,7 @@ rollback() {
     [[ -z "$UNIT_BACKUP" ]] || systemctl restart "$UNIT" || true
   else rm -f "$CURRENT_LINK"; fi
   rm -rf "$RELEASE_DIR"
-  systemctl reload caddy || true
+  [[ -z "$SITE_CHANGED" ]] || systemctl reload caddy || true
   rm -f "$SITE_BACKUP" "$UNIT_BACKUP" "$ENV_BACKUP"
   die "$1; everything was put back as it was"
 }
@@ -300,7 +307,7 @@ for _ in $(seq 1 20); do
   HEALTH=""; sleep 1
 done
 if [[ -z "$HEALTH" ]]; then journalctl -u "$UNIT" -n 30 --no-pager || true; rollback "${UNIT} did not report v${VERSION}"; fi
-systemctl reload caddy || rollback "Caddy did not reload"
+if [[ -n "$SITE_CHANGED" ]]; then systemctl reload caddy || rollback "Caddy did not reload"; else log "Caddy settings unchanged, no reload needed"; fi
 rm -f "$SITE_BACKUP" "$UNIT_BACKUP" "$ENV_BACKUP"
 
 CUR="$(readlink -f "$CURRENT_LINK")"

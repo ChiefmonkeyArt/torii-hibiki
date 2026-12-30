@@ -110,6 +110,11 @@ export function createApp(cfg, deps = {}) {
       const n = feed.note(m[1]);
       return n ? json(res, 200, n) : json(res, 404, { error: 'not found' });
     }
+    if ((m = /^share\/([0-9a-f]{64})$/.exec(route))) {
+      await ingest.fetchEvent(m[1]);
+      const x = feed.share(m[1]);
+      return x ? json(res, 200, x) : json(res, 404, { error: 'post not found' });
+    }
     if (route === 'link') {
       const url = q.get('url') || '';
       if (!signer.verifyLink(q.get('sig') || '', url)) return json(res, 403, { error: 'bad signature' });

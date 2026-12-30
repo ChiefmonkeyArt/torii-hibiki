@@ -84,7 +84,7 @@
   // A person's name, linking to their profile page.
   function who(pk, style, at) { return btn((at || '') + prof(pk).name, { class: at ? 'who mn' : 'who', style: style || null, title: 'Open profile' }, function (e) { e.stopPropagation(); person(pk); }); }
   var NS = 'http://www.w3.org/2000/svg';
-  var ICONS = { reply: 'M4 5h16v11H9l-5 4z', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', bolt: 'M13.5 2 4.5 13.5H11L10 22l9.5-12H13z' };
+  var ICONS = { reply: 'M4 5h16v11H9l-5 4z', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', share: 'M12 15V4M8 7.5l4-4 4 4M5 12.5V20h14v-7.5', bolt: 'M13.5 2 4.5 13.5H11L10 22l9.5-12H13z' };
   function icon(n) { var v = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('class', 'ic ic-' + n); v.setAttribute('aria-hidden', 'true'); pa.setAttribute('d', ICONS[n]); v.appendChild(pa); return v; }
   function siteHue(s) { var n = 0; for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) >>> 0; return hue(('000000' + (n % 16777216).toString(16)).slice(-6)); }
   function hue(pk) { var n = parseInt((pk || '0').slice(0, 6), 16) || 0; return 'linear-gradient(135deg,hsl(' + (n % 360) + ' 70% 55%),hsl(' + ((n >> 8) % 360) + ' 70% 45%))'; }
@@ -232,7 +232,7 @@
         btn(h('i'), { class: 'glint', 'aria-label': 'Why am I seeing this?', title: 'Why this?' }, function (e) { e.stopPropagation(); why(it, e.currentTarget); })),
       content,
       actsRow(it, function () { select(it, 'replies'); }, viaLine(it)),
-      opts.peek !== false && it.peek && it.peek.length ? h('div', { class: 'peek' }, it.peek.map(replyRow), btn(it.replies > it.peek.length ? 'View all ' + fmt(it.replies) + ' replies' : 'Open conversation', { class: 'more', style: 'text-align:left' }, function (e) { e.stopPropagation(); select(it, 'replies'); })) : null);
+      opts.peek !== false && it.peek && it.peek.length ? h('div', { class: 'peek' }, it.peek.map(function (r) { return replyRow(r); }), btn(it.replies > it.peek.length ? 'View all ' + fmt(it.replies) + ' replies' : 'Open conversation', { class: 'more', style: 'text-align:left' }, function (e) { e.stopPropagation(); select(it, 'replies'); })) : null);
     art.addEventListener('click', function () { select(it); });
     art.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === art) select(it); });
     return art;
@@ -240,10 +240,19 @@
   function actsRow(it, onReply, extra) {
     return h('div', { class: 'acts' },
       act('Reply' + (it.replies ? ' ' + fmt(it.replies) : ''), { 'aria-label': 'Reply' }, onReply),
-      act(mine(it, 'r') ? 'Reposted' : 'Repost', { 'aria-pressed': mine(it, 'r') ? 'true' : 'false' }, function () { if (!mine(it, 'r')) repost(it); }),
       act('\u2665 ' + fmt((it.f.ge || 0) + (S.liked[it.id] && !(it.me && it.me.l) ? 1 : 0)), { 'aria-pressed': mine(it, 'l') ? 'true' : 'false', 'aria-label': mine(it, 'l') ? 'Liked' : 'Like' }, function () { if (!mine(it, 'l')) like(it); }),
-      zapAct(it),
+      zapAct(it), shareAct(it),
       extra || null);
+  }
+  // Share: repost, quote or copy a link. The menu and the quote sheet load on first use (ADR-0010).
+  function shareAct(it, short, redraw) {
+    var rp = mine(it, 'r');
+    return btn([icon('share'), short ? '' : rp ? ' Reposted' : ' Share'], { class: 'shb' + (rp ? ' on' : ''), 'aria-label': rp ? 'Reposted. Share again' : 'Share', title: 'Share', 'aria-haspopup': 'true' }, function (e) {
+      e.stopPropagation();
+      var b = e.currentTarget, was = popEl && popEl._for === b;
+      closePop();
+      if (!was) need('share').then(function (m) { m.open(it, b, redraw || function () { patch(it); }); }, failed);
+    });
   }
   function zapsOf(it) { return ((it.f && it.f.z) || 0) + (S.zapped[it.id] || 0); }
   function zapAct(it, short, redraw) {
@@ -269,9 +278,9 @@
       undo(); if (r.pr) zapSheet(it, r); // over a limit and no wallet payment: pay by QR
     }, function (e) { undo(); if (e.message === 'nowallet') zapSheet(it); });
   }
-  function replyRow(r) {
+  function replyRow(r, share) {
     var pop = (r.likes || 0) + (r.reposts || 0);
-    return h('div', { class: 'rp' }, avatar(r.pubkey, 'sm'), h('div', {}, who(r.pubkey), ' ', r.circle ? h('span', { class: 'tag f' }, 'circle') : null, ' ', h('span', { class: 'm' }, ago(r.created_at) + (pop ? ' \u00B7 \u2665 ' + fmt(pop) : '') + (r.replies ? ' \u00B7 ' + fmt(r.replies) + ' repl' + (r.replies === 1 ? 'y' : 'ies') : '')), h('div', { class: 'txt' }, richText(r.content.slice(0, 280), true))));
+    return h('div', { class: 'rp' }, avatar(r.pubkey, 'sm'), h('div', {}, who(r.pubkey), ' ', r.circle ? h('span', { class: 'tag f' }, 'circle') : null, ' ', h('span', { class: 'm' }, ago(r.created_at) + (pop ? ' \u00B7 \u2665 ' + fmt(pop) : '') + (r.replies ? ' \u00B7 ' + fmt(r.replies) + ' repl' + (r.replies === 1 ? 'y' : 'ies') : '')), h('div', { class: 'txt' }, richText(r.content.slice(0, 280), true)), share ? h('span', { class: 'cacts' }, shareAct(r, true, function () {})) : null));
   }
   function quoteCard(q) {
     return h('div', { class: 'quote' }, h('div', { class: 'nh' }, avatar(q.pubkey, 'xs'), h('span', { style: 'font-size:13px' }, who(q.pubkey)), h('span', { class: 'm' }, '\u00B7 ' + ago(q.created_at))), h('div', { class: 'txt' }, richText(q.content.slice(0, 400), true)), (q.media || []).filter(function (m) { return m.type === 'image'; }).slice(0, 1).map(function (m) { return h('div', { class: 'ig n1g' }, h('img', { src: m.src, alt: m.alt || '', loading: 'lazy' })); }));
@@ -281,11 +290,12 @@
   var popEl = null;
   function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
   document.addEventListener('click', function (e) { if (popEl && !popEl.contains(e.target)) closePop(); });
-  document.addEventListener('keydown', function (e) { if (popEl && e.key === 'Escape') closePop(); });
   document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape' || document.querySelector('.zs')) return;
+    if (e.key !== 'Escape') return;
+    if (popEl) return closePop();
+    if (document.querySelector('.zs')) return;
     if (/^(TEXTAREA|INPUT)$/.test(e.target.tagName) && e.target.value) return; // don't lose a half-written reply
-    closePop(); closeModal();
+    closeModal();
   });
   function why(it, anchor) {
     closePop();
@@ -316,13 +326,9 @@
     function draw() {
       clear(box);
       var liked = mine(x, 'l'), n = x.f.ge + (S.liked[x.id] && !(x.me && x.me.l) ? 1 : 0);
-      add(box, [act([icon('heart'), n ? fmt(n) : ''], { 'aria-pressed': liked ? 'true' : 'false', 'aria-label': liked ? 'Liked' : 'Like' }, function () { if (!liked) like(x, draw); }), zapAct(x, true, draw)]);
+      add(box, [act([icon('heart'), n ? fmt(n) : ''], { 'aria-pressed': liked ? 'true' : 'false', 'aria-label': liked ? 'Liked' : 'Like' }, function () { if (!liked) like(x, draw); }), zapAct(x, true, draw), shareAct(x, true, draw)]);
     }
     draw(); return box;
-  }
-  function repost(it) {
-    rpc('feed.propose', { kind: 6, content: '', tags: [['e', it.id], ['p', it.pubkey]], title: 'Repost to your followers?', preview: prof(it.pubkey).name + ': ' + it.content.slice(0, 200) })
-      .then(function () { S.reposted[it.id] = 1; patch(it); toast('Reposted'); }, quiet);
   }
   function sendReply(root, parentEv, text) {
     var tags = [['e', root.id, '', 'root', root.pubkey]];
@@ -345,6 +351,7 @@
   }
   function panelActs(it) { var r = actsRow(it, function () { var t = V.panel.querySelector('.cmp:not(.inl) textarea'); if (t) t.focus(); }); r.classList.add('pacts'); return r; }
   function mine(it, k) { return !!((k === 'l' ? S.liked : S.reposted)[it.id] || (it.me && it.me[k])); }
+  function copy(text, said) { rpc('feed.copy', { text: text }).then(function () { toast(said); }, function () { toast('Could not copy'); }); }
   function quiet(e) { if (e && e.message !== 'cancelled') toast('Not sent: ' + e.message); }
 
   // ---------- selection + right panel ----------
@@ -414,6 +421,7 @@
   function storyPanel(pb, st) {
     var c = st.c || {}, d = c.domain;
     pb.appendChild(linkSummary({ url: st.url, sig: st.sig }, true));
+    pb.appendChild(h('div', { class: 'acts' }, shareAct(st)));
     if ((c.outlets || []).length) {
       pb.appendChild(h('div', { class: 'h6', style: 'margin-top:6px' }, 'Also covered by'));
       c.outlets.forEach(function (o) { pb.appendChild(btn([h('b', {}, o.site + ' '), h('span', { class: 'm' }, o.title)], { class: 'outl' }, function () { tell('feed.open', { url: o.url }); })); });
@@ -425,7 +433,7 @@
         btn('Hide ' + d, { class: 'btn sm', title: 'Never show stories from this site' }, function () { toggleSite('hidden', d); S.sel = null; render(); })));
     }
     pb.appendChild(h('div', { class: 'h6', style: 'margin-top:6px' }, 'Shared in your circle'));
-    st.notes.forEach(function (n) { pb.appendChild(replyRow(n)); });
+    st.notes.forEach(function (n) { pb.appendChild(replyRow(n, true)); });
   }
   // Replies: every reply under the post, threaded. "Reply" under a comment
   // opens a composer right there; the box at the bottom replies to the post.
@@ -534,7 +542,7 @@
 
   // ---------- parts loaded on first use (ADR-0006) ----------
   // Only these same-origin files, by fixed name; script-src 'self' allows nothing else.
-  var PARTS = { today: 1, circle: 1, news: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, zap: 1 };
+  var PARTS = { today: 1, circle: 1, news: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, zap: 1, share: 1 };
   var M = {}, got = {};
   function need(n) {
     if (!PARTS[n]) return Promise.reject(new Error('unknown part'));
@@ -556,16 +564,33 @@
   function meMenu(e) {
     e.stopPropagation();
     if (popEl) return closePop();
-    var me = S.me && S.me.owner, item = function (t, f) { return btn(t, { class: 'mi' }, function () { closePop(); f(); }); };
-    popEl = h('div', { class: 'glass pop mm', role: 'group', 'aria-label': 'Your menu' },
-      h('div', { class: 'nh' }, avatar(me, 'sm'), h('b', {}, prof(me).name)),
-      item('Your profile', function () { person(me); }),
-      item('Your signal and settings', function () { go('signal'); }),
-      item('Sign out', function () { tell('feed.logout'); }));
+    var me = S.me && S.me.owner;
+    menu(e.currentTarget, 'Your menu', h('div', { class: 'nh' }, avatar(me, 'sm'), h('b', {}, prof(me).name)), [
+      ['Your profile', function () { person(me); }],
+      ['Your signal and settings', function () { go('signal'); }],
+      ['Sign out', function () { tell('feed.logout'); }]]);
+  }
+  // A small list of actions beside the button that opened it; it closes when the page scrolls.
+  function menu(by, label, head, items) {
+    closePop();
+    popEl = h('div', { class: 'glass pop mm', role: 'group', 'aria-label': label }, head, items.map(function (i) { return btn(i[0], { class: 'mi', disabled: !i[1] }, function () { closePop(); i[1](); }); }));
+    popEl._for = by;
     document.body.appendChild(popEl);
-    var r = e.currentTarget.getBoundingClientRect();
-    popEl.style.top = r.bottom + 14 + 'px'; popEl.style.right = Math.max(10, document.documentElement.clientWidth - r.right) + 'px';
-    popEl.querySelector('.mi').focus();
+    var r = by.getBoundingClientRect(), y = r.bottom + 8, H = popEl.offsetHeight, W = document.documentElement.clientWidth;
+    popEl.style.top = (y + H > innerHeight - 8 ? Math.max(8, r.top - H - 8) : y) + 'px';
+    popEl.style.left = Math.max(10, Math.min(W - 240, r.right > W / 2 ? r.right - 230 : r.left)) + 'px';
+    popEl.querySelector('.mi:enabled').focus({ preventScroll: true });
+  }
+  window.addEventListener('scroll', closePop, true);
+  // A small window over whatever is open: zap amounts and quote posts.
+  function sheet(label) {
+    var box = h('div', { class: 'glass zbox' }), wrap = h('div', { class: 'modal zs', role: 'dialog', 'aria-modal': 'true', 'aria-label': label }, box);
+    function close() { wrap.remove(); document.removeEventListener('keydown', esc, true); }
+    function esc(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+    document.addEventListener('keydown', esc, true);
+    wrap.addEventListener('click', function (e) { if (e.target === wrap && !box._keep) close(); });
+    document.body.appendChild(wrap);
+    return { box: box, wrap: wrap, close: close };
   }
 
   var NAV = [['today', 'Today'], ['circle', 'Circle'], ['news', 'News'], ['watch', 'Watch'], ['listen', 'Listen'], ['read', 'Read']];
@@ -689,7 +714,7 @@
           S.newsSince && c.created_at > S.newsSince ? h('span', { class: 'tag f' }, 'New') : null, h('span', { class: 'm', style: 'margin-left:auto' }, ago(c.created_at))),
         h(lead ? 'h3' : 'b', { class: 'shl' }, m.title || c.url.replace(/^https:\/\//, '').slice(0, 90)),
         m.tldr ? h('p', { class: 'stl' + (lead ? ' l2' : '') }, m.tldr) : null,
-        h('div', { class: 'row' }, sharedLine(c), !lead && m.image ? h('img', { class: 'sthumb', src: m.image, alt: '', loading: 'lazy' }) : null),
+        h('div', { class: 'row' }, sharedLine(c), h('span', { class: 'cacts end' }, shareAct(st, true)), !lead && m.image ? h('img', { class: 'sthumb', src: m.image, alt: '', loading: 'lazy' }) : null),
         bestNote(c, pick)]);
     });
     card.addEventListener('click', function (e) { if (!e.target.closest('a,button')) pick(); });
@@ -718,7 +743,7 @@
     return h('div', { class: 'mini' },
       act([icon('reply'), it.replies ? fmt(it.replies) : ''], { 'aria-label': 'Replies' }, function () { open('replies'); }),
       act([icon('heart'), likes ? fmt(likes) : ''], { 'aria-pressed': liked ? 'true' : 'false', 'aria-label': liked ? 'Liked' : 'Like' }, function () { if (!liked) like(it); }),
-      zapAct(it, true));
+      zapAct(it, true), shareAct(it, true));
   }
   // Big player: the video fills the stage, and the author, post, actions and
   // replies sit beside it (below it on phones), all inside the viewport.
@@ -730,10 +755,12 @@
     pagePanel = V.panel; V.panel = p; inModal = true; S.sel = it; S.focus = focus || null; renderPanel();
   }
   function liveCard(l) {
-    return h('div', { class: 'glass card' }, h('span', { class: 'cover' }, l.image ? h('img', { src: l.image, alt: '' }) : null, h('span', { class: 'kb live', style: 'position:absolute;top:10px;left:10px' }, 'LIVE' + (l.viewers ? ' \u00B7 ' + fmt(l.viewers) : ''))), h('span', { class: 'nh' }, avatar(l.pubkey, 'xs'), h('b', { style: 'font-size:13px' }, prof(l.pubkey).name)), h('span', { class: 'sum' }, l.title));
+    return h('div', { class: 'glass card' }, h('span', { class: 'cover' }, l.image ? h('img', { src: l.image, alt: '' }) : null, h('span', { class: 'kb live', style: 'position:absolute;top:10px;left:10px' }, 'LIVE' + (l.viewers ? ' \u00B7 ' + fmt(l.viewers) : ''))), h('span', { class: 'nh' }, avatar(l.pubkey, 'xs'), h('b', { style: 'font-size:13px' }, prof(l.pubkey).name), h('span', { class: 'cacts end' }, shareAct({ id: l.id, pubkey: l.pubkey, kind: 30311, content: l.title }, true, function () {}))), h('span', { class: 'sum' }, l.title));
   }
   function articleCard(it) {
-    return btn([h('span', { class: 'cover' }, it.image ? h('img', { src: it.image, alt: '', loading: 'lazy' }) : null), h('h3', {}, it.title || 'Untitled'), h('p', { class: 'sum' }, it.content), h('span', { class: 'nh' }, avatar(it.pubkey, 'xs'), h('span', { class: 'm' }, prof(it.pubkey).name + ' \u00B7 ' + ago(it.created_at)), viaLine(it))], { class: 'glass card' }, function () { openReader(it); });
+    var open = function () { openReader(it); }, card = h('div', { class: 'glass card pick', tabindex: '0', role: 'button' }, h('span', { class: 'cover' }, it.image ? h('img', { src: it.image, alt: '', loading: 'lazy' }) : null), h('h3', {}, it.title || 'Untitled'), h('p', { class: 'sum' }, it.content), h('span', { class: 'nh' }, avatar(it.pubkey, 'xs'), h('span', { class: 'm' }, prof(it.pubkey).name + ' \u00B7 ' + ago(it.created_at)), viaLine(it), h('span', { class: 'cacts end' }, shareAct(it, true, function () {}))));
+    card.addEventListener('click', open); card.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === card) open(); });
+    return card;
   }
 
   var started = false;
@@ -745,6 +772,6 @@
     if (!started) { started = true; render(); if (!d.onboarded) need('signal').then(function (m) { m.onboarding(); }, failed); }
   }
   // The kit the section files use.
-  var K = { V: V, need: need, newsSave: newsSave, storyPrefs: storyPrefs, toggleSite: toggleSite, zapSheet: zapSheet, openReader: openReader, NS: NS, R: R, S: S, act: act, add: add, ago: ago, articleCard: articleCard, avatar: avatar, btn: btn, clear: clear, fmt: fmt, go: go, h: h, icon: icon, lay: lay, like: like, linkCard: linkCard, liveCard: liveCard, load: load, modal: modal, noteCard: noteCard, openModal: openModal, patch: patch, prof: prof, ranked: ranked, render: render, renderPanel: renderPanel, richText: richText, root: root, rpc: rpc, sec: sec, sharedLine: sharedLine, signalPill: signalPill, siteHue: siteHue, story: story, storyCard: storyCard, tell: tell, toast: toast, viaLine: viaLine, videoCard: videoCard, who: who };
+  var K = { V: V, need: need, newsSave: newsSave, storyPrefs: storyPrefs, toggleSite: toggleSite, zapSheet: zapSheet, openReader: openReader, NS: NS, R: R, S: S, act: act, add: add, cActs: cActs, copy: copy, menu: menu, mine: mine, quiet: quiet, quoteCard: quoteCard, closePanel: closePanel, select: select, shareAct: shareAct, sheet: sheet, ago: ago, articleCard: articleCard, avatar: avatar, btn: btn, clear: clear, fmt: fmt, go: go, h: h, icon: icon, lay: lay, like: like, linkCard: linkCard, liveCard: liveCard, load: load, modal: modal, noteCard: noteCard, openModal: openModal, patch: patch, prof: prof, ranked: ranked, render: render, renderPanel: renderPanel, richText: richText, root: root, rpc: rpc, sec: sec, sharedLine: sharedLine, signalPill: signalPill, siteHue: siteHue, story: story, storyCard: storyCard, tell: tell, toast: toast, viaLine: viaLine, videoCard: videoCard, who: who };
   tell('feed.ready');
 })();

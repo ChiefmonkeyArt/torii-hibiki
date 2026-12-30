@@ -1,5 +1,4 @@
-/* sec-today.js — Hibiki napplet part, loaded on first use by napplet.js
- * (ADR-0006). Same sandbox and rules as napplet.js. GPL-3.0-or-later. */
+/* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('today', function (K) {
   'use strict';
   var S = K.S, ago = K.ago, articleCard = K.articleCard, avatar = K.avatar, btn = K.btn, fmt = K.fmt, h = K.h, liveCard = K.liveCard, noteCard = K.noteCard, openModal = K.openModal, prof = K.prof, ranked = K.ranked, sec = K.sec, signalPill = K.signalPill, storyCard = K.storyCard, storyPrefs = K.storyPrefs, videoCard = K.videoCard, V = K.V;

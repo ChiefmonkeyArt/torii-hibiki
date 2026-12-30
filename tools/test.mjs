@@ -11,7 +11,10 @@ import { SHELL_CSP, NAPPLET_CSP, HEADERS } from './headers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const gz = (f) => zlib.gzipSync(fs.readFileSync(path.join(ROOT, f)), { level: 9 }).length;
+// What a browser downloads: install.sh drops the comment lines from these files (ADR-0010).
+const SHIPPED = /^web\/(napplet|rank|shell|signer|wallet|sec-\w+)\.js$/;
+const shipped = (f) => SHIPPED.test(f) ? read(f).replace(/^ *\/\/ .*\n/gm, '') : fs.readFileSync(path.join(ROOT, f));
+const gz = (f) => zlib.gzipSync(shipped(f), { level: 9 }).length;
 let passed = 0;
 function t(name, fn) {
   try { fn(); passed++; console.log(`ok   ${name}`); }
@@ -158,7 +161,7 @@ t('zaps: owner confirms (or one-taps within their limits), shell checks every va
   assert.match(z, /return zapAsk\(d, Math\.floor\(Number\(d\.sats\)\)\)/, 'otherwise the dialog');
   assert.match(z, /sats >= 1 && sats <= 1000000/); assert.match(z, /HEX\.test\(d\.pubkey/);
   assert.match(shell, /case 'feed\.lightning': if \(INVOICE\.test\(d\.pr/, 'only invoices open a wallet');
-  assert.match(shell, /case 'feed\.copy':\s*if \(INVOICE\.test\(d\.text[^)]*\) \|\| \/\^npub1/, 'clipboard takes invoices or npubs only');
+  assert.match(shell, /case 'feed\.copy':\s*if \(INVOICE\.test\(d\.text[^)]*\) \|\| \/\^\(n\(pub\|event\|addr\)1/, 'clipboard takes invoices, Nostr addresses and https links only');
   assert.match(shell, /case 'feed\.author': if \(HEX\.test/); assert.match(shell, /case 'feed\.zapcheck': if \(HEX\.test/);
   assert.ok(!/webln|window\.nostr/.test(nap), 'the napplet never reaches a wallet or signer itself');
 });
@@ -318,7 +321,7 @@ t('napplet parts: fixed names, same-origin only, every name they use is defined 
     const hdr = src.split('\n').find((l) => /^  var .* = K\./.test(l)) || '';
     const fromK = [...hdr.matchAll(/(\w+) = K\.(\w+)/g)];
     for (const [, a, b] of fromK) { assert.equal(a, b); assert.ok(new RegExp(`\\b${b}: ${b}\\b`).test(kit), `${f}: K.${b} is in the kit`); }
-    const known = new Set([...fromK.map((m) => m[1]), ...[...src.matchAll(/\bfunction (\w+)|\bvar (\w+)|, (\w+) = /g)].map((m) => m[1] || m[2] || m[3])]);
+    const known = new Set([...fromK.map((m) => m[1]), ...[...src.matchAll(/\bfunction (\w+)|\bvar (\w+)|, (\w+) = /g)].map((m) => m[1] || m[2] || m[3])].concat([...src.matchAll(/\bfunction \w*\s*\(([^)]*)\)/g)].flatMap((m) => m[1].split(/\s*,\s*/))));
     const code = src.replace(/'(?:[^'\\\n]|\\.)*'/g, "''").replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/([=(,:!&|?]\s*)\/(?:[^/\\\n[]|\\.|\[(?:[^\]\\]|\\.)*\])+\/[gimsuy]*/g, '$1RE');
     for (const m of code.matchAll(/(?<![\w.$])([A-Za-z_]\w*)\s*\(/g))
@@ -364,6 +367,34 @@ t('your picture opens a menu with your profile, settings and sign out; pictures 
   assert.match(core, /closest\('\.av\.pk'\)[^\n]*person\(a\.dataset\.pk\)/, 'a picture opens the profile');
   assert.match(core, /who\(pk, null, '@'\)/, 'a mention opens the profile');
   assert.match(read('web/sec-person.js'), /p\.site/, 'the profile shows the website');
+});
+t('every kind of card can be shared: repost, quote or copy a link (ADR-0010)', () => {
+  const core = read('web/napplet.js'), share = read('web/sec-share.js'), sh2 = read('web/shell.js');
+  for (const x of ['Repost', 'Quote post', 'Copy link', 'Copy Nostr address']) assert.ok(share.includes(`'${x}'`), x);
+  for (const f of ['web/sec-read.js', 'web/sec-watch.js', 'web/napplet.js']) assert.match(read(f), /(shareAct|cActs|act)\(/, `${f} has a share button`);
+  assert.match(core, /share: 1/, 'the menu loads on first use');
+  assert.match(sh2, /'feed\.share'/, 'the shell asks the node for the link');
+  assert.match(sh2, /KINDS = [^\n]*16/, 'the shell signs reposts of articles, videos and pictures');
+  const rx = sh2.match(/case 'feed\.copy':[^]{0,260}/)[0];
+  assert.match(rx, /https:/, 'https links only');
+  assert.doesNotMatch(readNap(), /navigator\.clipboard|njump/, 'the sandboxed page neither writes the clipboard nor builds links');
+});
+t('a full profile fills the right-hand column (v0.2.19)', () => {
+  const p = read('web/sec-person.js');
+  for (const x of ['m.follows', 'm.knownPks', 'banner']) assert.ok(p.includes(x), x);
+  assert.match(p, /Full profile/, 'phones get a button for it');
+});
+t('Caddy is reloaded only when its site file changed; served scripts lose their comment lines (ADR-0010)', () => {
+  assert.match(sh, /cmp -s "\$SITE_BACKUP" "\$SITE_FILE"/);
+  assert.ok(sh.indexOf('SITE_CHANGED=1') < sh.indexOf('rollback() {'), 'known before anything can be rolled back');
+  const reloads = sh.split('\n').filter((l) => /^[^#]*systemctl reload caddy/.test(l));
+  assert.equal(reloads.length, 2); for (const l of reloads) assert.match(l, /\$SITE_CHANGED/);
+  const strip = sh.match(/^sed -i '([^']+)' "\$RELEASE_DIR"\/web\/\{([^}]+)\}\.js$/m);
+  assert.deepEqual([strip[1], strip[2]], ['/^ *\\/\\/ /d', 'napplet,rank,shell,signer,wallet,sec-*'], 'the size test measures the same files');
+  for (const f of WEB_JS.filter((x) => SHIPPED.test(x))) {
+    const js = shipped(f); assert.doesNotMatch(js, /^ *\/\/ /m);
+    cp.execFileSync(process.execPath, ['--check', '-'], { input: js });
+  }
 });
 
 console.log(`\n${passed} passed`);

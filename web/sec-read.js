@@ -1,5 +1,4 @@
-/* sec-read.js — Hibiki napplet part, loaded on first use by napplet.js
- * (ADR-0006). Same sandbox and rules as napplet.js. GPL-3.0-or-later. */
+/* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('read', function (K) {
   'use strict';
   var S = K.S, add = K.add, ago = K.ago, articleCard = K.articleCard, avatar = K.avatar, btn = K.btn, clear = K.clear, h = K.h, modal = K.modal, prof = K.prof, ranked = K.ranked, richText = K.richText, root = K.root, rpc = K.rpc, sec = K.sec, tell = K.tell, viaLine = K.viaLine, who = K.who, V = K.V;
@@ -55,6 +54,7 @@ HibikiNap.def('read', function (K) {
       add(art, [x.image ? h('div', { class: 'viewer', style: 'max-height:340px;min-height:180px' }, h('img', { src: x.image, alt: '' })) : null,
         h('h1', {}, x.title || 'Untitled'),
         h('div', { class: 'nh', style: 'margin-bottom:22px' }, avatar(x.pubkey, 'sm'), h('span', {}, who(x.pubkey), h('span', { class: 'm' }, ' \u00B7 ' + ago(x.created_at) + ' \u00B7 ' + Math.max(1, Math.round(words / 230)) + ' min read')), viaLine(x)),
+        h('div', { class: 'acts', style: 'margin:-12px 0 18px' }, K.cActs({ id: x.id, pubkey: x.pubkey, kind: x.kind, content: x.title, likes: x.f.ge, zaps: x.f.z, me: x.me })),
         (x.highlights || []).length ? h('div', { class: 'side', style: 'margin-bottom:20px' }, h('div', { class: 'h6' }, 'Highlighted by your circle'), x.highlights.slice(0, 3).map(function (hl) { return h('div', { class: 'hl' }, '\u201C' + hl.text + '\u201D ', h('span', { class: 'm' }, '\u2014 ' + prof(hl.pubkey).name)); })) : null,
         markdown(x.content, x.imgs || {})]);
     }, function () { clear(art); art.appendChild(h('p', { class: 'm' }, 'Could not open this article.')); });

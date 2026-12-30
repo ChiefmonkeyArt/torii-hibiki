@@ -46,6 +46,11 @@ test('names and posts arrive even when a relay is silent, and repeat syncs stay 
   assert.equal(parseProfile(store.getReplaceable(0, stranger.pk)).name, 'Stranger', 'someone who only replied is named too');
   assert.ok(log.every((r) => r.filters.every((f) => !f.authors || f.authors.length <= 250)), 'asked in small parts');
 
+  // Follow lists are kept on disk only: 840 of them fill 100 MB (ADR-0010).
+  assert.ok(store.database.getReplaceable(3, friend.pk), 'the follow list was stored');
+  assert.ok(!store.memory.getReplaceable(3, friend.pk), 'and is not held in memory');
+  assert.equal(ing.hint(friend.pk), B, 'shared links point at a relay that answers');
+
   log.length = 0;
   await ing.tick();
   const all = log.flatMap((r) => r.filters);

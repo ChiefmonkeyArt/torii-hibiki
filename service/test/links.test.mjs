@@ -7,7 +7,7 @@ import { HibikiEventDatabase } from '../src/eventdb.mjs';
 import { hostKind, storyKey, sameSite, siteOf, classify, canonicalOf, makeLinks } from '../src/links.mjs';
 import { makeFeed, commentLen, slugTitle, Rank, headWords, sameEvent } from '../src/feed.mjs';
 import { makeSigner } from '../src/signer.mjs';
-import { parseOg, ytId, makeProxies, cleanTitle } from '../src/proxy.mjs';
+import { parseOg, ytId, limit, makeProxies, cleanTitle } from '../src/proxy.mjs';
 
 test('host kinds: videos, code, social, shops and shorteners are known without a fetch', () => {
   assert.equal(hostKind('https://www.youtube.com/watch?v=x'), 'video');
@@ -257,4 +257,12 @@ test('one event across outlets folds into one story; topics come from the notes'
   assert.equal(s.outlets.length, 1); assert.equal(s.shared, 2, 'sharers of both outlets count');
   assert.deepEqual([...s.topics].sort(), ['lightning', 'security']);
   assert.equal(s.notes.length, 2); assert.ok(s.domain.endsWith('.example'));
+});
+
+test('pictures wait their turn, and a failed one does not block the rest (ADR-0010)', async () => {
+  const run = limit(2); let now = 0, most = 0;
+  const job = (i) => run(async () => { most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 2)); now--; if (i === 1) throw new Error('bad picture'); return i; });
+  const out = await Promise.allSettled([0, 1, 2, 3, 4, 5].map(job));
+  assert.equal(most, 2);
+  assert.deepEqual(out.map((o) => o.value), [0, undefined, 2, 3, 4, 5]);
 });

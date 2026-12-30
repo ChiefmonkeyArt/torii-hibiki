@@ -12,10 +12,12 @@ import { fileURLToPath } from 'node:url';
 test('the service starts and every page file is there in the installed layout', { timeout: 30000 }, async (t) => {
   const repo = fileURLToPath(new URL('../../', import.meta.url)), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hibiki-i-')), rel = path.join(dir, 'rel');
   const sh = fs.readFileSync(path.join(repo, 'install.sh'), 'utf8');
-  const copy = sh.split('\n').filter((l) => /^install -.*"\$RELEASE_DIR/.test(l));
+  const copy = sh.split('\n').filter((l) => /^(install|sed) -.*"\$RELEASE_DIR/.test(l));
   assert.ok(copy.length >= 6, 'found the copy commands');
   execFileSync('bash', ['-euc', copy.join('\n')], { env: { ...process.env, SRC: repo.replace(/\/$/, ''), RELEASES: dir, RELEASE_DIR: rel } });
   for (const f of fs.readdirSync(path.join(repo, 'web'))) assert.ok(fs.existsSync(path.join(rel, 'web', f)), `web/${f} is not installed`);
+  const comments = (d) => (fs.readFileSync(path.join(d, 'web/napplet.js'), 'utf8').match(/^ *\/\/ /gm) || []).length;
+  assert.ok(comments(repo) > 10 && comments(rel) === 0, 'comment lines are not served');
   fs.symlinkSync(path.join(repo, 'service/node_modules'), path.join(rel, 'service/node_modules'));
   const port = 20000 + Math.floor(Math.random() * 20000);
   const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.mjs'], {

@@ -1,5 +1,4 @@
-/* sec-listen.js — Hibiki napplet part, loaded on first use by napplet.js
- * (ADR-0006). Same sandbox and rules as napplet.js. GPL-3.0-or-later. */
+/* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('listen', function (K) {
   'use strict';
   var h = K.h, noteCard = K.noteCard, ranked = K.ranked, sec = K.sec, V = K.V;
