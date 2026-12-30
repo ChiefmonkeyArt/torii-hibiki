@@ -7,13 +7,13 @@
 First install on a new server (Kobo had its first install, v0.2.15, on 2026-12-30; ADR-0007):
 
 ```bash
-git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.21 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
+git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.22 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
 ```
 
 Updates (address, owner and secret are kept):
 
 ```bash
-cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.21 && sudo ./install.sh
+cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.22 && sudo ./install.sh
 ```
 
 It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. With no Node 22.13+ on the server it keeps its own pinned copy in `/apps/hibiki/node-v*` (`NODE_VERSION` and two checksums in `install.sh`; bump them together). There is no agent deploy access: ADR-0002 is retired.
@@ -22,7 +22,7 @@ It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. 
 
 **What the service does:** reads the owner's follows and where they post (NIP-65), stores 14 days of their public posts and reactions in SQLite, works out public features (circle, friend-of-friend, reactions, zaps, spam), and proxies images, video and link previews so third-party hosts never see the reader. It relays only events the owner signed in their own signer after confirming. It holds no keys.
 
-**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.21"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
+**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.22"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
 
 **Development:** `HIBIKI_DEV=1` (with owner, secret, data dir and origin in env) lets loopback requests skip sign-in; never set it on a VPS (the installer never writes it). Run `node service/src/server.mjs` and `node tools/dev-server.mjs` (serves `web/` with the production headers on :8790 and proxies the API). Tests: `npm test` (needs Node 22.13+ and `npm ci` in `service/`).
 
@@ -83,5 +83,7 @@ The installer now keeps two releases. Live result on chiefmonkey.art (v0.2.8): 1
 **v0.2.20 (ADR-0011):** no share menu. `shareActs()` in `napplet.js` returns the Repost, Quote, Copy link and Copy Nostr address buttons (Post about it and Copy link for stories); `sec-share.js` holds what they do. Words sit in `.w` spans, hidden by a container query on `.acts` under 500 px and always in `.mini` and `.cacts`. The shell's `never` table says which kinds may skip its question: `skip7` for likes, `skip6` for reposts (kinds 6 and 16); the switches are on Your signal.
 
 **v0.2.21 (ADR-0012):** one press publishes. `confirmPublish()` in `shell.js` skips the dialog for kinds 1, 6, 7 and 16 when `pressed()` (`navigator.userActivation.isActive`) is true and the `ask` setting is off; `skip6`, `skip7` and `feed.asks` are gone. `zap()` unlocks the wallet first (the owner's limits are inside), then `wallet.quick()` pays at once if `wallet.room()` says it fits, else `zapAsk()`. The napplet shows everything at once and puts it back on failure: `like()`, `repost()`, `compose()` (reopens with the words) and `posted()`, which returns the function that settles or takes back a reply. The shell tells the owner about wallet failures itself and rejects with `cancelled`, so the napplet stays quiet.
+
+**v0.2.22:** the bar calls every share action as `(it, draw)`, so `compose()` takes its returned words third. In v0.2.21 they were second and the box opened with the text of the `draw` function.
 
 **Kobo:** another session holds the only server access and runs installs after the owner's yes to a named version. Checkout `/root/torii-hibiki`, data about 40 MB. Hibiki is a standalone app that anyone can install or not; it is not part of the Plebeian, Quest and Continuum trio.

@@ -381,6 +381,7 @@ t('every kind of card can be shared: repost, quote or copy a link from its own b
   assert.match(core, /icon\('reply'\), h\('span', \{ class: 'w' \}, ' Reply'\)/, 'Reply has a speech bubble');
   assert.match(share, /if \(S\.reposted\[it\.id\]\) return/, 'a double tap reposts once');
   for (const f of ['web/sec-read.js', 'web/sec-watch.js', 'web/napplet.js']) assert.match(read(f), /(shareActs|cActs)\(/, `${f} has a share button`);
+  assert.match(bar, /m\[what\]\(it, redraw \|\| function/); assert.match(share, /function compose\(it, draw, words\)/); assert.match(share, /compose\(it, null, t\)/, 'the quote box starts empty: the bar\'s second value is never its text');
   assert.match(core, /share: 1/, 'the share code loads on first use');
   assert.match(sh2, /'feed\.share'/, 'the shell asks the node for the link');
   assert.match(sh2, /KINDS = [^\n]*16/, 'the shell signs reposts of articles, videos and pictures');
