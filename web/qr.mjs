@@ -1,7 +1,7 @@
-// qr.mjs — minimal QR Code encoder (ISO/IEC 18004), for showing Lightning
-// invoices. Byte and alphanumeric modes, ECC level M (L if needed), versions
-// 1–25. Follows the structure of Project Nayuki's reference encoder (MIT).
-// Returns rows of '0'/'1'; the napplet draws them as one SVG path.
+// qr.mjs — minimal QR Code encoder (ISO/IEC 18004), for Lightning invoices
+// (feed service) and sign-in links (browser, loaded on first use). Byte and
+// alphanumeric modes, ECC level M (L if needed), versions 1–25. Follows the
+// structure of Project Nayuki's reference encoder (MIT). Returns rows of 0/1.
 
 const ECC_CW = { // codewords per block, index = version
   L: [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26],
@@ -47,7 +47,7 @@ function rsRemainder(data, div) {
 
 function segmentBits(text) {
   const alnum = [...text].every((c) => ALNUM.includes(c));
-  const bytes = alnum ? null : [...Buffer.from(text, 'utf8')];
+  const bytes = alnum ? null : [...new TextEncoder().encode(text)];
   const n = alnum ? text.length : bytes.length;
   const bits = [];
   const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };

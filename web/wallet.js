@@ -12,8 +12,8 @@
   var HEX = /^[0-9a-f]{64}$/, KEY = 'hibiki.nwc';
   var DEF = { tap: 21, cap: 1000, daily: 10000 };
 
-  window.HibikiWallet = function (x) { // x: { call, store, ask, sign, owner, push }
-    var W = null, has = false, where = '', lib = null, lastTap = 0;
+  window.HibikiWallet = function (x) { // x: { call, store, sign, lib, nostr, owner, push }
+    var W = null, has = false, where = '', lastTap = 0;
 
     function parse(s) {
       var m = /^nostr\+walletconnect:(?:\/\/)?([0-9a-fA-F]{64})\?(.+)$/.exec(String(s || '').trim());
@@ -37,15 +37,6 @@
     }
     function push() { x.push(state()); }
 
-    function loadLib() {
-      if (window.HibikiNWC) return Promise.resolve(window.HibikiNWC);
-      return lib || (lib = new Promise(function (res, rej) {
-        var s = document.createElement('script'); s.src = 'nwc.js';
-        s.onload = function () { window.HibikiNWC ? res(window.HibikiNWC) : rej(new Error('wallet code did not load')); };
-        s.onerror = function () { lib = null; rej(new Error('wallet code did not load')); };
-        document.head.appendChild(s);
-      }));
-    }
     function use(o, w) {
       var c = parse(o.uri); if (!c) return null;
       W = Object.assign(c, limits(o), { uri: o.uri, scheme: o.scheme || '' }); where = w; has = true;
@@ -67,8 +58,8 @@
       if (local && use(local, 'browser')) return Promise.resolve(W);
       return x.call('wallet').then(function (r) {
         if (!r.event) { has = false; push(); throw new Error('nowallet'); }
-        if (!window.nostr || !window.nostr.nip44) throw new Error('your signer cannot open the saved wallet (needs NIP-44)');
-        return window.nostr.nip44.decrypt(x.owner(), r.event.content);
+        if (!x.nostr() || !x.nostr().nip44) throw new Error('your signer cannot open the saved wallet (needs NIP-44)');
+        return x.nostr().nip44.decrypt(x.owner(), r.event.content);
       }).then(function (txt) {
         var o; try { o = JSON.parse(txt); } catch (e) { o = null; }
         if (!o || !use(Object.assign(o, { where: 'npub' }), 'npub')) throw new Error('the saved wallet record is not readable');
@@ -78,7 +69,7 @@
 
     // One NIP-47 request: signed and encrypted here, relayed by the node.
     function request(method, params) {
-      return loadLib().then(function (L) {
+      return x.lib().then(function (L) {
         var scheme = W.scheme === 'nip44_v2' ? 'nip44_v2' : 'nip04', now = Math.floor(Date.now() / 1000);
         var tags = [['p', W.pk], ['expiration', String(now + 60)]];
         if (scheme === 'nip44_v2') tags.push(['encryption', 'nip44_v2']);
@@ -111,8 +102,8 @@
     }
     // Saved encrypted to the owner's key; signers without NIP-44 keep it in this browser only.
     function save(o) {
-      if (!window.nostr || !window.nostr.nip44) { x.store.set('nwc.local', o); use(o, 'browser'); push(); return Promise.resolve('browser'); }
-      return Promise.resolve(window.nostr.nip44.encrypt(x.owner(), JSON.stringify(o)))
+      if (!x.nostr() || !x.nostr().nip44) { x.store.set('nwc.local', o); use(o, 'browser'); push(); return Promise.resolve('browser'); }
+      return Promise.resolve(x.nostr().nip44.encrypt(x.owner(), JSON.stringify(o)))
         .then(function (ct) { return x.sign(30078, [['d', 'hibiki/wallet'], ['alt', 'Hibiki wallet connection (encrypted to its owner)']], ct); })
         .then(function (ev) { return x.call('publish', { method: 'POST', body: JSON.stringify(ev) }); })
         .then(function () { x.store.set('nwc.local', null); use(o, 'npub'); push(); return 'npub'; });
@@ -122,7 +113,7 @@
       W = null; has = false; where = ''; x.store.set('nwc.local', null);
       try { sessionStorage.removeItem(KEY); } catch (e) { /* ok */ }
       push();
-      if (!wasNpub || !window.nostr) return Promise.resolve();
+      if (!wasNpub || !x.nostr()) return Promise.resolve();
       return Promise.resolve(x.sign(30078, [['d', 'hibiki/wallet']], '')).then(function (ev) { return x.call('publish', { method: 'POST', body: JSON.stringify(ev) }); });
     }
 

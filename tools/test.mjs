@@ -28,7 +28,7 @@ const FLIP = sh.lastIndexOf('mv -Tf "${CURRENT_LINK}.new" "$CURRENT_LINK"\nsyste
 const PART_FILES = fs.readdirSync(path.join(ROOT, 'web')).filter((f) => /^sec-[a-z]+\.js$/.test(f)).sort().map((f) => 'web/' + f);
 const NAP_FILES = ['web/napplet.js', ...PART_FILES];
 const readNap = () => NAP_FILES.map(read).join('\n');
-const WEB_JS = ['web/shell.js', 'web/wallet.js', ...NAP_FILES, 'web/rank.js'];
+const WEB_JS = ['web/shell.js', 'web/wallet.js', 'web/signer.js', 'web/qr.mjs', ...NAP_FILES, 'web/rank.js'];
 const WEB_ALL = [...WEB_JS, 'web/index.html', 'web/napplet.html', 'web/shell.css', 'web/napplet.css', 'web/hibiki.css'];
 const metaCsp = (s) => s.match(/Content-Security-Policy" content="([^"]+)"/)?.[1] || '';
 // <meta> CSP cannot carry frame-ancestors or sandbox; the header adds them.
@@ -115,10 +115,12 @@ t('fonts are bundled with their OFL licence', () => {
   for (const f of ['noto-sans-regular.woff2', 'noto-sans-bold.woff2', 'noto-serif-jp-mark.woff2', 'OFL.txt']) assert.ok(fs.existsSync(path.join(ROOT, 'web/fonts', f)), f);
   assert.match(read('web/fonts/OFL.txt'), /SIL OPEN FONT LICENSE/i);
 });
-t('size budgets (gzip, ADR-0006): shell <= 8 KB, wallet <= 6 KB + lazy crypto <= 28 KB, napplet first load <= 32 KB, each part <= 8 KB, napplet in all <= 42 KB, fonts <= 64 KB', () => {
+t('size budgets (gzip, ADR-0006): shell <= 8 KB, signer <= 6 KB, QR (on use) <= 4 KB, wallet <= 6 KB + lazy crypto <= 28 KB, napplet first load <= 32 KB, each part <= 8 KB, napplet in all <= 42 KB, fonts <= 64 KB', () => {
   const wal = gz('web/wallet.js'), crypto = gz('web/nwc.js');
   console.log(`     wallet ${wal} B, wallet crypto (loaded on first use) ${crypto} B`);
   assert.ok(wal <= 6 * 1024, `wallet ${wal}`); assert.ok(crypto <= 28 * 1024, `nwc ${crypto}`);
+  const sig = gz('web/signer.js'), qr = gz('web/qr.mjs'); console.log(`     signer ${sig} B, QR (loaded on use) ${qr} B`);
+  assert.ok(sig <= 6 * 1024, `signer ${sig}`); assert.ok(qr <= 4 * 1024, `qr ${qr}`);
   const shell = ['web/index.html', 'web/shell.js', 'web/shell.css'].reduce((a, f) => a + gz(f), 0);
   const first = ['web/napplet.html', 'web/napplet.js', 'web/rank.js', 'web/napplet.css', 'web/hibiki.css'].reduce((a, f) => a + gz(f), 0);
   const parts = PART_FILES.map((f) => [f.slice(8, -3), gz(f)]);
@@ -187,6 +189,17 @@ t('wallet crypto bundle matches its source and pinned versions', () => {
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'tools/build-nwc.mjs'), '--check'], { encoding: 'utf8' });
   if (/Cannot find (package|module) 'esbuild'/.test(r.stderr)) { console.log('     (esbuild not installed; rebuild check skipped)'); return; }
   assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+t('sign-in: any NIP-46 signer, no signer relay, the browser talks only to Hibiki (ADR-0008)', () => {
+  const s = read('web/signer.js'), shell = read('web/shell.js'), cfg = read('service/src/config.mjs');
+  assert.ok(!/WebSocket|fetch\(|XMLHttp/.test(s + shell.replace(/return fetch\(API/, '')), 'no direct connections');
+  assert.ok(!/powr\.build|clave|amber|nsec\.app|primal/i.test(s + shell + cfg), 'no signer or signer relay is named');
+  assert.match(cfg, /signerRelays: list\(.*'wss:\/\/nos\.lol wss:\/\/nostr\.mom wss:\/\/relay\.ditto\.pub'/);
+  assert.ok(!/Buffer|process\.|require\(/.test(read('web/qr.mjs')), 'the QR encoder also runs in browsers');
+  assert.match(s, /m\.result === pair\.secret/, 'the one-time secret is checked');
+  assert.match(sh, /HIBIKI_SIGNER_RELAYS=/, 'the owner\'s relay choice survives updates');
+  assert.ok(html.indexOf('src="signer.js"') > 0 && html.indexOf('src="signer.js"') < html.indexOf('src="shell.js"'));
+  assert.ok(!/HibikiSigner|nostrconnect|bunker/i.test(readNap()), 'the napplet never sees the signer');
 });
 t('columns: draggable, remembered divider, hidden on phones', () => {
   const nap = readNap(), css = read('web/napplet.css'), shell = read('web/shell.js');

@@ -47,7 +47,7 @@ export class FetchError extends Error {
   constructor(msg, status = 502) { super(msg); this.status = status; }
 }
 
-function safeLookup(host, opts, cb) {
+export function safeLookup(host, opts, cb) {
   dns.lookup(host, { all: true, verbatim: true }, (err, addrs) => {
     if (err) return cb(err);
     const ok = addrs.filter((a) => isPublicIp(a.address));
