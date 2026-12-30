@@ -164,7 +164,7 @@
   }
   var INVOICE = /^lnbc[0-9a-z]{20,2000}$/;
 
-  function init() { send('feed.init', { me: me, theme: theme(), tune: store.get('tune', null), news: store.get('news', null), onboarded: store.get('onboarded', false), ask: store.get('ask', false), split: store.get('split', 0), wallet: wallet && wallet.state(), version: me && me.version }); }
+  function init() { send('feed.init', { me: me, theme: theme(), tune: store.get('tune', null), news: store.get('news', null), onboarded: store.get('onboarded', false), ask: store.get('ask', false), split: store.get('split', 0), recent: store.get('recent', []), wallet: wallet && wallet.state(), version: me && me.version }); }
   // News preferences from the napplet: only known fields, bounded lists, plain values.
   function newsPrefs(d) {
     var list = function (a, re, n) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string' && re.test(x); }).slice(-n) : []; };
@@ -194,6 +194,8 @@
       case 'feed.copy':
         if (INVOICE.test(d.text || '') || /^(n(pub|event|addr)1[02-9ac-hj-np-z]{58,1500}|https:\/\/[^\s]{4,2000})$/.test(d.text || '')) reply(m.id, navigator.clipboard.writeText(d.text).then(function () { return { ok: true }; }));
         break;
+      case 'feed.emoji': reply(m.id, d.a ? call('emoji', { method: 'POST', body: JSON.stringify({ a: String(d.a), on: d.on === true }) }) : call('emoji' + (d.q == null ? '' : '?q=' + encodeURIComponent(d.q)))); break;
+      case 'feed.reload': location.reload(); break;
       case 'feed.signal': reply(m.id, call('signal')); break;
       case 'feed.status': reply(m.id, call('health')); break;
       case 'feed.sync': reply(m.id, call('sync', { method: 'POST' })); break;
@@ -202,6 +204,7 @@
       case 'feed.pref':
         if (typeof d.ask === 'boolean') store.set('ask', d.ask);
         if (d.split === 0 || (d.split >= 280 && d.split <= 1600)) store.set('split', Math.round(d.split));
+        if (Array.isArray(d.recent)) store.set('recent', d.recent.filter(function (x) { return typeof x === 'string' && x.length < 90; }).slice(0, 24));
         break;
       case 'feed.wallet': if (wallet) wallet.open(); break;
       case 'feed.onboarded': store.set('onboarded', true); break;
@@ -227,6 +230,18 @@
       if (ready) init();
     }).catch(function (e) { gate.hidden = false; note('Your node did not answer (' + e.message + '). Try again in a moment.'); });
   }
+  // An open tab keeps the code it started with. When the node has been updated
+  // the feed is told once: it reloads by itself in a hidden, idle tab, and
+  // otherwise shows a bar (ADR-0014).
+  function fresh() {
+    if (!me || !me.signedIn || $('confirm').open) return;
+    call('health').then(function (j) {
+      if (!j.version || 'v' + j.version === $('ver').textContent || sessionStorage.getItem('hibiki.up') === j.version) return;
+      sessionStorage.setItem('hibiki.up', j.version); send('feed.updated');
+    }).catch(function () {});
+  }
+  setInterval(fresh, 300000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) fresh(); });
   // NIP-07 extensions inject late; give them a moment before deciding.
   setTimeout(boot, window.nostr ? 0 : 400);
 })();

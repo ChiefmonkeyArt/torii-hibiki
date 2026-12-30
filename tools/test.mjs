@@ -3,6 +3,7 @@
 // docs. The service has its own node:test suite in service/test (npm test runs both).
 import cp from 'node:child_process';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -92,7 +93,7 @@ t('napplet never touches the network or storage directly', () => {
 });
 t('napplet only renders same-origin node paths as media sources', () => {
   const js = readNap();
-  assert.ok(js.includes("var PROXY = /^\\/hibiki\\/(img|media)\\/[\\w-]{22}\\//;"), 'PROXY guard');
+  assert.ok(js.includes("var PROXY = /^\\/hibiki\\/((img|media)\\/[\\w-]{22}\\/|stickers\\/)/;"), 'PROXY guard');
   assert.match(js, /k === 'src' \|\| k === 'poster'\) \{ if \(PROXY\.test\(v\)\)/, 'h() drops any other src');
   assert.ok(!/\bhref\b/.test(js), 'no anchors: links open through the shell');
   for (const m of js.matchAll(/\.src = (\w+)/g)) assert.equal(m[1], 'srcs', 'direct src writes only from the PROXY-filtered list');
@@ -118,7 +119,7 @@ t('fonts are bundled with their OFL licence', () => {
   for (const f of ['noto-sans-regular.woff2', 'noto-sans-bold.woff2', 'noto-serif-jp-mark.woff2', 'OFL.txt']) assert.ok(fs.existsSync(path.join(ROOT, 'web/fonts', f)), f);
   assert.match(read('web/fonts/OFL.txt'), /SIL OPEN FONT LICENSE/i);
 });
-t('size budgets (gzip, ADR-0006): shell <= 8 KB, signer <= 6 KB, QR (on use) <= 4 KB, wallet <= 6 KB + lazy crypto <= 28 KB, napplet first load <= 32 KB, each part <= 8 KB, napplet in all <= 42 KB, fonts <= 64 KB', () => {
+t('size budgets (gzip, ADR-0006): shell <= 8 KB, signer <= 6 KB, QR (on use) <= 4 KB, wallet <= 6 KB + lazy crypto <= 28 KB, napplet first load <= 32 KB, each part <= 8 KB, napplet in all <= 50 KB, fonts <= 64 KB', () => {
   const wal = gz('web/wallet.js'), crypto = gz('web/nwc.js');
   console.log(`     wallet ${wal} B, wallet crypto (loaded on first use) ${crypto} B`);
   assert.ok(wal <= 6 * 1024, `wallet ${wal}`); assert.ok(crypto <= 28 * 1024, `nwc ${crypto}`);
@@ -133,7 +134,29 @@ t('size budgets (gzip, ADR-0006): shell <= 8 KB, signer <= 6 KB, QR (on use) <= 
   console.log(`     parts: ${parts.map((p) => p.join(' ')).join(', ')}`);
   assert.ok(shell <= 8 * 1024, `shell ${shell}`); assert.ok(first <= 32 * 1024, `napplet first load ${first}`);
   for (const [n, b] of parts) assert.ok(b <= 8 * 1024, `part ${n} ${b}`);
-  assert.ok(all <= 42 * 1024, `napplet in all ${all}`); assert.ok(fonts <= 64 * 1024, `fonts ${fonts}`);
+  assert.ok(all <= 50 * 1024, `napplet in all ${all}`); assert.ok(fonts <= 64 * 1024, `fonts ${fonts}`);
+});
+t('emoji and stickers: every picture is on this node, named by its hash, and the lists are well formed (ADR-0014)', () => {
+  const d = JSON.parse(read('service/src/emoji.json')), rows = [...d.symbols.flatMap((g) => g[1]), ...d.stickers];
+  const files = fs.readdirSync(path.join(ROOT, 'web/stickers'));
+  assert.deepEqual([...new Set(rows.map((r) => r[2] + '.webp'))].sort(), files.sort(), 'the list and the folder match');
+  let total = 0;
+  for (const f of files) { const b = fs.readFileSync(path.join(ROOT, 'web/stickers', f)); total += b.length; assert.equal(crypto.createHash('sha256').update(b).digest('hex') + '.webp', f); }
+  assert.ok(total <= 2.5 * 1024 * 1024, `stickers ${total}`);
+  for (const r of rows) { assert.match(r[0], /^[a-z0-9_]{2,60}$/); assert.match(r[3], /^\d{2,3}x\d{2,3}$/); }
+  assert.ok(d.servers.length >= 3 && !d.servers.some((s) => /primal/.test(s)), 'several servers, never Primal');
+  assert.ok(d.std.every(([n, l]) => n && l.every((e) => e.length === 2)) && d.std.reduce((a, g) => a + g[1].length, 0) > 1000);
+  assert.match(sh, /service\/src\/emoji\.json/); assert.match(sh, /web\/stickers\/\*\.webp/, 'the installer copies the pictures');
+});
+t('custom emoji in text become pictures only when the post names them (NIP-30)', () => {
+  const nap = readNap();
+  assert.match(nap, /typeof emo\[m\[4\]\] === 'string'/, 'unknown :codes: stay as written');
+  assert.match(nap, /o\.tags\.push\(\['emoji', c, x\.used\[c\]\[0\]\]\)/, 'a post carries a tag for each code it uses');
+});
+t('an open tab learns of an update once, and never loses a draft (ADR-0014)', () => {
+  const shell = read('web/shell.js'), nap = readNap();
+  assert.match(shell, /sessionStorage\.getItem\('hibiki\.up'\) === j\.version\) return;/, 'no reload loop');
+  assert.match(nap, /if \(document\.hidden && !busy\) return tell\('feed\.reload'\)/, 'by itself only when hidden and idle');
 });
 t('replies and likes: no reply gating, in-place like, one press publishes (ADR-0012)', () => {
   const nap = readNap(), shell = read('web/shell.js');
@@ -318,7 +341,7 @@ t('napplet parts: fixed names, same-origin only, every name they use is defined 
   assert.match(core, /el\.setAttribute\('src', 'sec-' \+ n \+ '\.js'\)/, 'relative, same-origin file names only');
   assert.match(sh, /web\/sec-\*\.js/, 'the installer checks the part files');
   const kit = core.match(/var K = \{([^}]+)\}/)[1];
-  const GLOBALS = new Set('Array Object Math Date Number String JSON Promise Error Boolean RegExp Set Map URL window document parent setTimeout clearTimeout setInterval clearInterval requestAnimationFrame encodeURIComponent decodeURIComponent parseInt parseFloat isNaN Intl navigator getComputedStyle IntersectionObserver HibikiNap function if for while switch return typeof catch new'.split(' '));
+  const GLOBALS = new Set('Array Object Math Date Number String JSON Promise Error Boolean RegExp Set Map URL window document parent setTimeout clearTimeout setInterval clearInterval requestAnimationFrame encodeURIComponent decodeURIComponent parseInt parseFloat isNaN Intl navigator getComputedStyle IntersectionObserver matchMedia Event HibikiNap function if for while switch return typeof catch new'.split(' '));
   for (const f of PART_FILES) {
     const src = read(f), name = f.slice(8, -3);
     assert.match(src, new RegExp(`^HibikiNap\\.def\\('${name}', function \\(K\\) \\{`, 'm'), `${f} registers as ${name}`);
@@ -381,7 +404,7 @@ t('every kind of card can be shared: repost, quote or copy a link from its own b
   assert.match(core, /icon\('reply'\), h\('span', \{ class: 'w' \}, ' Reply'\)/, 'Reply has a speech bubble');
   assert.match(share, /if \(S\.reposted\[it\.id\]\) return/, 'a double tap reposts once');
   for (const f of ['web/sec-read.js', 'web/sec-watch.js', 'web/napplet.js']) assert.match(read(f), /(shareActs|cActs)\(/, `${f} has a share button`);
-  assert.match(bar, /m\[what\]\(it, redraw \|\| function/); assert.match(share, /function compose\(it, draw, words\)/); assert.match(share, /compose\(it, null, t\)/, 'the quote box starts empty: the bar\'s second value is never its text');
+  assert.match(bar, /m\[what\]\(it, redraw \|\| function/); assert.match(share, /function compose\(it, draw, was\)/); assert.match(share, /compose\(it, null, o\)/, 'the quote box starts empty: the bar\'s second value is never its text');
   assert.match(core, /share: 1/, 'the share code loads on first use');
   assert.match(sh2, /'feed\.share'/, 'the shell asks the node for the link');
   assert.match(sh2, /KINDS = [^\n]*16/, 'the shell signs reposts of articles, videos and pictures');

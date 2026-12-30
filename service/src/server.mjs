@@ -20,6 +20,7 @@ import { FetchError } from './safefetch.mjs';
 import { makeNwc } from './nwc.mjs';
 import { makeSignerHop, visitor } from './signerhop.mjs';
 import { makeZaps } from './zap.mjs';
+import { makeEmoji } from './emoji.mjs';
 import { encodeQR } from '../../web/qr.mjs';
 
 export const VERSION = fs.readFileSync(new URL('../../VERSION', import.meta.url), 'utf8').trim();
@@ -39,6 +40,7 @@ export function createApp(cfg, deps = {}) {
   const ingest = deps.ingest || makeIngest({ cfg, store, log });
   const links = deps.links || makeLinks({ fetchMeta: proxies.link, log });
   const feed = makeFeed({ cfg, store, ingest, signer, links });
+  const emoji = makeEmoji({ cfg, ingest, store: db, signer, profile: feed.profile, log });
   const zaps = makeZaps({ cfg, ingest, store: db, get: deps.zapGet });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
   const hop = makeSignerHop({ connect: deps.signerConnect });
@@ -145,6 +147,13 @@ export function createApp(cfg, deps = {}) {
       if (q.get('live') !== '1') return json(res, 200, feed.author(m[1]));
       await ingest.fetchAuthor(m[1]);
       return json(res, 200, await named(() => feed.author(m[1])));
+    }
+    // Emoji and stickers (ADR-0014): everything for the picker, a search for packs, add or remove one.
+    if (route === 'emoji') {
+      try {
+        if (post) { const b = await body(req, 2048); return json(res, 200, await emoji.set(b?.a, b?.on === true)); }
+        return json(res, 200, q.has('q') ? await emoji.find(q.get('q')) : await emoji.all());
+      } catch (e) { if (!e.status) throw e; return json(res, e.status, { error: e.message }); }
     }
     // Zaps (NIP-57): look up, then fetch and check an invoice for an owner-signed request.
     if ((m = /^zap\/info\/([0-9a-f]{64})$/.exec(route))) {

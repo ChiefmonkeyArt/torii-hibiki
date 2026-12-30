@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var R = window.HibikiRank;
-  var PROXY = /^\/hibiki\/(img|media)\/[\w-]{22}\//;
+  var PROXY = /^\/hibiki\/((img|media)\/[\w-]{22}\/|stickers\/)/;
   var S = { zapped: {}, zapFx: {}, wallet: null, split: 0, prev: null, person: null, me: null, weights: null, section: 'today', data: {}, profiles: {}, quoted: {}, sel: null, tab: null, filter: 'all', q: '', shown: 30, liked: {}, reposted: {} };
 
   // Values the section files read and set (ADR-0006).
@@ -56,6 +56,7 @@
       var p = pending[m.id]; if (!p) return; delete pending[m.id];
       if (m.type === 'feed.result') p[0](m.data); else p[1](Object.assign(new Error(m.data && m.data.message), m.data));
     } else if (m.type === 'feed.init') init(m.data);
+    else if (m.type === 'feed.updated') updated();
     else if (m.type === 'feed.theme') document.documentElement.dataset.theme = m.data.theme;
     else if (m.type === 'feed.walletstate') { var was = !!(S.wallet && S.wallet.connected); S.wallet = m.data; if (was !== !!m.data.connected && S.section === 'signal') render(); }
   });
@@ -84,26 +85,34 @@
   // A person's name, linking to their profile page.
   function who(pk, style, at) { return btn((at || '') + prof(pk).name, { class: at ? 'who mn' : 'who', style: style || null, title: 'Open profile' }, function (e) { e.stopPropagation(); person(pk); }); }
   var NS = 'http://www.w3.org/2000/svg';
-  var ICONS = { reply: 'M4 5h16v11H9l-5 4z', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', repost: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3', quote: 'M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM13 20h7', link: 'M10 14a4.5 4.5 0 0 0 6.5 0l3-3A4.6 4.6 0 0 0 13 4.5l-1 1M14 10a4.5 4.5 0 0 0-6.5 0l-3 3a4.6 4.6 0 0 0 6.5 6.5l1-1', at: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zv1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1', bolt: 'M13.5 2 4.5 13.5H11L10 22l9.5-12H13z' };
+  var ICONS = { reply: 'M4 5h16v11H9l-5 4z', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', repost: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3', quote: 'M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM13 20h7', link: 'M10 14a4.5 4.5 0 0 0 6.5 0l3-3A4.6 4.6 0 0 0 13 4.5l-1 1M14 10a4.5 4.5 0 0 0-6.5 0l-3 3a4.6 4.6 0 0 0 6.5 6.5l1-1', at: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zv1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1', smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 14.5a5 5 0 0 0 8 0M9 9.5v.1M15 9.5v.1', bolt: 'M13.5 2 4.5 13.5H11L10 22l9.5-12H13z' };
   function icon(n) { var v = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('class', 'ic ic-' + n); v.setAttribute('aria-hidden', 'true'); pa.setAttribute('d', ICONS[n]); v.appendChild(pa); return v; }
   function siteHue(s) { var n = 0; for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) >>> 0; return hue(('000000' + (n % 16777216).toString(16)).slice(-6)); }
   function hue(pk) { var n = parseInt((pk || '0').slice(0, 6), 16) || 0; return 'linear-gradient(135deg,hsl(' + (n % 360) + ' 70% 55%),hsl(' + ((n >> 8) % 360) + ' 70% 45%))'; }
   function stack(pks) { return h('span', { class: 'stk' }, pks.slice(0, 3).map(function (p) { var x = prof(p); return x.pic ? h('img', { src: x.pic, alt: '' }) : h('img', { alt: '', style: 'background:' + hue(p) }); })); }
+  // The node was updated while this tab was open: load the new version, but never over someone's work.
+  function updated() {
+    var busy = [].some.call(document.querySelectorAll('textarea'), function (t) { return t.value; }) || document.querySelector('video,audio,.modal') || Object.keys(pending).length;
+    if (document.hidden && !busy) return tell('feed.reload');
+    document.body.appendChild(h('div', { class: 'glass toast upd', role: 'status' }, 'Hibiki was updated', btn('Reload', { class: 'btn p sm' }, function () { tell('feed.reload'); })));
+  }
   function toast(t) { var el = h('div', { class: 'glass toast', role: 'status' }, t); document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2600); }
 
   // ---------- rich text (no HTML parsing; tokens become nodes) ----------
-  var TOK = /(https:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]])|nostr:(npub1[02-9ac-hj-np-z]{58}|nprofile1[02-9ac-hj-np-z]+|note1[02-9ac-hj-np-z]{58}|nevent1[02-9ac-hj-np-z]+|naddr1[02-9ac-hj-np-z]+)|(#[\p{L}\p{N}_]{1,40})/gu;
+  var TOK = /(https:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]])|nostr:(npub1[02-9ac-hj-np-z]{58}|nprofile1[02-9ac-hj-np-z]+|note1[02-9ac-hj-np-z]{58}|nevent1[02-9ac-hj-np-z]+|naddr1[02-9ac-hj-np-z]+)|(#[\p{L}\p{N}_]{1,40})|:([^\s:]{1,60}):/gu;
   var MEDIA_URL = /\.(jpe?g|png|gif|webp|avif|mp4|webm|mov|m4v|mp3|m4a|ogg|opus|wav|flac|aac)(\?\S*)?$/i;
   var npubIndex = null;
   function byNpub(n) {
     if (!npubIndex || npubIndex.size !== Object.keys(S.profiles).length) { npubIndex = new Map(); for (var k in S.profiles) npubIndex.set(S.profiles[k].npub, k); }
     return npubIndex.get(n);
   }
-  function richText(s, hideMedia) {
+  // emo: { code: picture } for custom emoji (NIP-30), written :code: in the text.
+  function richText(s, hideMedia, emo) {
     var out = [], last = 0, m;
     s = s || '';
     TOK.lastIndex = 0;
     while ((m = TOK.exec(s))) {
+      if (m[4] && !(emo && typeof emo[m[4]] === 'string')) { TOK.lastIndex = m.index + 1; continue; }
       if (m.index > last) out.push(s.slice(last, m.index));
       if (m[1]) {
         if (!(hideMedia && MEDIA_URL.test(m[1]))) {
@@ -113,6 +122,7 @@
       } else if (m[2]) {
         if (/^n(pub|profile)/.test(m[2])) { var pk = byNpub(m[2]); out.push(pk ? who(pk, null, '@') : h('span', { class: 'mn' }, '@' + m[2].slice(0, 12) + '…')); }
       } else if (m[3]) out.push(h('span', { class: 'ht' }, m[3]));
+      else out.push(emoImg(m[4], emo[m[4]]));
       last = TOK.lastIndex;
     }
     if (last < s.length) out.push(s.slice(last));
@@ -124,6 +134,11 @@
     var t = merged[merged.length - 1]; if (typeof t === 'string') merged[merged.length - 1] = t.replace(/\s+$/, '');
     return merged;
   }
+
+  function emoImg(code, src) { var i = h('img', { class: 'emo', src: src, alt: ':' + code + ':', title: ':' + code + ':' }); i.addEventListener('error', function () { i.replaceWith(':' + code + ':'); }); return i; }
+  // Stickers and other small pictures keep their size.
+  function small(m) { var d = /^(\d+)x(\d+)$/.exec(m.dim || ''); return !!d && d[1] <= 320 && d[2] <= 320; }
+  function onePic(m) { return h('div', { class: 'ig n1g' + (small(m) ? ' stk1' : '') }, h('img', { src: m.src, alt: m.alt || '', loading: 'lazy' })); }
 
   // ---------- media ----------
   function playVideo(m, box) {
@@ -170,7 +185,7 @@
     var out = [];
     if (imgs.length) {
       var n = Math.min(imgs.length, 4);
-      out.push(h('div', { class: 'ig n' + n + 'g' }, imgs.slice(0, n).map(function (m, i) {
+      out.push(h('div', { class: 'ig n' + n + 'g' + (n === 1 && small(imgs[0]) ? ' stk1' : '') }, imgs.slice(0, n).map(function (m, i) {
         return btn([h('img', { src: m.src, alt: m.alt || 'Image', loading: 'lazy', decoding: 'async' }), i === 3 && imgs.length > 4 ? h('span', { class: 'plus' }, '+' + (imgs.length - 4)) : null], { 'aria-label': m.alt || 'Open image' }, function (e) { e.stopPropagation(); onImage(i); });
       })));
     }
@@ -214,7 +229,7 @@
     var p = prof(it.pubkey);
     var body = [];
     var long = (it.content || '').length > 700;
-    var txt = h('div', { class: 'txt' + (long ? ' clip' : '') }, richText(it.content, true));
+    var txt = h('div', { class: 'txt' + (long ? ' clip' : '') }, richText(it.content, true, it.emoji));
     body.push(txt);
     if (long) body.push(btn('Show more', { class: 'more' }, function (e) { e.stopPropagation(); txt.classList.remove('clip'); e.target.remove(); }));
     body.push.apply(body, mediaBlock(it, function (i) { select(it, 'media', i); }));
@@ -282,10 +297,10 @@
   }
   function replyRow(r, share) {
     var pop = (r.likes || 0) + (r.reposts || 0);
-    return h('div', { class: 'rp' }, avatar(r.pubkey, 'sm'), h('div', {}, who(r.pubkey), ' ', r.circle ? h('span', { class: 'tag f' }, 'circle') : null, ' ', h('span', { class: 'm' }, ago(r.created_at) + (pop ? ' \u00B7 \u2665 ' + fmt(pop) : '') + (r.replies ? ' \u00B7 ' + fmt(r.replies) + ' repl' + (r.replies === 1 ? 'y' : 'ies') : '')), h('div', { class: 'txt' }, richText(r.content.slice(0, 280), true)), share ? h('span', { class: 'cacts' }, shareActs(r, function () {})) : null));
+    return h('div', { class: 'rp' }, avatar(r.pubkey, 'sm'), h('div', {}, who(r.pubkey), ' ', r.circle ? h('span', { class: 'tag f' }, 'circle') : null, ' ', h('span', { class: 'm' }, ago(r.created_at) + (pop ? ' \u00B7 \u2665 ' + fmt(pop) : '') + (r.replies ? ' \u00B7 ' + fmt(r.replies) + ' repl' + (r.replies === 1 ? 'y' : 'ies') : '')), h('div', { class: 'txt' }, richText(r.content.slice(0, 280), true, r.emoji)), !plain(r.content) && (r.media || [])[0] && r.media[0].type === 'image' ? onePic(r.media[0]) : null, share ? h('span', { class: 'cacts' }, shareActs(r, function () {})) : null));
   }
   function quoteCard(q) {
-    return h('div', { class: 'quote' }, h('div', { class: 'nh' }, avatar(q.pubkey, 'xs'), h('span', { style: 'font-size:13px' }, who(q.pubkey)), h('span', { class: 'm' }, '\u00B7 ' + ago(q.created_at))), h('div', { class: 'txt' }, richText(q.content.slice(0, 400), true)), (q.media || []).filter(function (m) { return m.type === 'image'; }).slice(0, 1).map(function (m) { return h('div', { class: 'ig n1g' }, h('img', { src: m.src, alt: m.alt || '', loading: 'lazy' })); }));
+    return h('div', { class: 'quote' }, h('div', { class: 'nh' }, avatar(q.pubkey, 'xs'), h('span', { style: 'font-size:13px' }, who(q.pubkey)), h('span', { class: 'm' }, '\u00B7 ' + ago(q.created_at))), h('div', { class: 'txt' }, richText(q.content.slice(0, 400), true, q.emoji)), (q.media || []).filter(function (m) { return m.type === 'image'; }).slice(0, 1).map(onePic));
   }
 
   // ---------- "why this" popover ----------
@@ -331,12 +346,12 @@
     }
     draw(); return box;
   }
-  function sendReply(root, parentEv, text) {
+  function sendReply(root, parentEv, o) {
     var tags = [['e', root.id, '', 'root', root.pubkey]];
     if (parentEv && parentEv.id !== root.id) tags.push(['e', parentEv.id, '', 'reply', parentEv.pubkey]);
     var ps = {}; ps[root.pubkey] = 1; if (parentEv) ps[parentEv.pubkey] = 1;
     Object.keys(ps).forEach(function (p) { tags.push(['p', p]); });
-    return rpc('feed.propose', { kind: 1, content: text, tags: tags, title: 'Reply to ' + prof((parentEv || root).pubkey).name + '?', preview: text });
+    return rpc('feed.propose', { kind: 1, content: o.text, tags: tags.concat(o.tags), title: 'Reply to ' + prof((parentEv || root).pubkey).name + '?', preview: o.text });
   }
   // Redraw just this post's cards (feed and modal); the rest of the page and its
   // scroll position stay put.
@@ -383,7 +398,7 @@
     V.panel.appendChild(pb);
     if (it.story) return storyPanel(pb, it);
     var imgs = it.media.filter(function (m) { return m.type === 'image'; });
-    if (plain(it.content)) pb.appendChild(h('div', { class: 'txt ptxt' }, richText(it.content, true)));
+    if (plain(it.content)) pb.appendChild(h('div', { class: 'txt ptxt' }, richText(it.content, true, it.emoji)));
     if (V.panel._acts) pb.appendChild(panelActs(it));
     if (imgs.length) mediaPanel(pb, it, imgs);
     else if (it.links.length) pb.appendChild(linkSummary(it.links[0]));
@@ -440,21 +455,39 @@
   // opens a composer right there; the box at the bottom replies to the post.
   // Your own replies show at once, before the relays echo them back.
   var myReplies = {};
+  // The emoji button for a text box, and what it adds to a post. The picker loads on first use (ADR-0014).
+  function emoji(ta) {
+    var x = { ta: ta, box: h('div', { class: 'ekb' }), st: null, used: {}, set: function () {} }, on = 0;
+    x.btn = btn(icon('smile'), { class: 'eb', 'aria-label': 'Emoji and stickers', title: 'Emoji and stickers', 'aria-expanded': 'false' }, function () {
+      if (on) return; on = 1; // the picker takes the button over once it is there
+      need('emoji').then(function (m) { m.attach(x); }, function (e) { on = 0; failed(e); });
+    });
+    // The finished post: text, tags, and what Hibiki needs to show it before the relays do.
+    x.out = function () {
+      var t = ta.value.trim(), s = x.st, o = { text: t + (s ? (t ? '\n' : '') + s.url : ''), tags: [], emoji: {}, media: [], words: t, st: s, used: x.used };
+      for (var c in x.used) if (t.indexOf(':' + c + ':') >= 0) { o.tags.push(['emoji', c, x.used[c][0]]); o.emoji[c] = x.used[c][1]; }
+      if (s) { o.tags.push(['imeta', 'url ' + s.url, 'm image/webp', 'x ' + s.sha, 'dim ' + s.dim, 'alt Sticker: ' + s.name]); o.media.push({ type: 'image', src: s.src, dim: s.dim, alt: 'Sticker: ' + s.name }); }
+      return o;
+    };
+    // Put a failed post back, or clear the box (no argument).
+    x.back = function (o) { ta.value = o ? o.words : ''; x.st = o ? o.st : null; x.used = o ? o.used : {}; x.at = null; if (o && o.st && !on) x.btn.click(); x.set(!o); };
+    return x;
+  }
   function composer(root, parent, after, inline) {
     var ta = h('textarea', { rows: inline ? '2' : '1', placeholder: 'Reply to ' + prof((parent || root).pubkey).name + '\u2026', 'aria-label': 'Reply to ' + prof((parent || root).pubkey).name });
-    var box;
+    var box, em = emoji(ta);
     var send = btn('Reply', { class: 'btn p sm' }, function () {
-      var t = ta.value.trim(); if (!t) { ta.focus(); return; }
-      ta.value = '';
-      var end = after(t, box);
-      sendReply(root, parent, t).then(end, function (e) { quiet(e); end(null); if (!inline && !ta.value) ta.value = t; });
+      var o = em.out(); if (!o.text) { ta.focus(); return; }
+      em.back();
+      var end = after(o, box);
+      sendReply(root, parent, o).then(end, function (e) { quiet(e); end(null); if (!inline && !ta.value) em.back(o); });
     });
     ta.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send.click(); }
       if (e.key === 'Escape' && inline && !ta.value) box.remove();
     });
-    box = h('div', { class: inline ? 'cmp inl' : 'cmp' }, avatar(S.me && S.me.owner, 'sm'), ta, h('div', { class: 'cmpb' }, send, inline ? btn('Cancel', { class: 'more' }, function () { box.remove(); }) : null));
-    box._ta = ta;
+    box = h('div', { class: inline ? 'cmp inl' : 'cmp' }, avatar(S.me && S.me.owner, 'sm'), ta, em.btn, h('div', { class: 'cmpb' }, send, inline ? btn('Cancel', { class: 'more' }, function () { box.remove(); }) : null), em.box);
+    box._ta = ta; box._em = em;
     return box;
   }
   function repliesPanel(pb, it) {
@@ -464,8 +497,8 @@
     if (S.focus === 'replies') setTimeout(function () { pb.scrollTop = head.offsetTop - pb.offsetTop - 8; }, 0); // panel only, never the page
     var last = { replies: [] }, inline = null;
     function posted(parent) {
-      return function (text, box) {
-        var id = 'local' + Date.now(), all = myReplies[it.id] = myReplies[it.id] || [], r = { id: id, pubkey: S.me && S.me.owner, created_at: Math.floor(Date.now() / 1000), parent: parent ? parent.id : it.id, circle: true, likes: 0, reposts: 0, replies: 0, content: text, media: [], mine: 1 };
+      return function (o, box) {
+        var id = 'local' + Date.now(), all = myReplies[it.id] = myReplies[it.id] || [], r = { id: id, pubkey: S.me && S.me.owner, created_at: Math.floor(Date.now() / 1000), parent: parent ? parent.id : it.id, circle: true, likes: 0, reposts: 0, replies: 0, content: o.text, media: o.media, emoji: o.emoji, mine: 1 };
         all.push(r); it.replies = (it.replies || 0) + 1; patch(it);
         var inl = box.classList.contains('inl');
         draw();
@@ -475,7 +508,7 @@
         return function (res) {
           if (res) { el = at(id); r.id = res.id || id; if (el) el.dataset.rid = r.id; toast('Reply published'); return; }
           all.splice(all.indexOf(r), 1); it.replies--; patch(it); draw();
-          if (inl && (el = at(parent.id))) { el.querySelector('.rbtn').click(); inline._ta.value = text; }
+          if (inl && (el = at(parent.id))) { el.querySelector('.rbtn').click(); inline._em.back(o); }
         };
       };
     }
@@ -498,8 +531,8 @@
           inline._ta.focus();
         });
         el = h('div', { class: depth ? 'ind' : '', 'data-rid': r.id }, h('div', { class: 'thr' + (r.mine ? ' mine' : '') }, avatar(r.pubkey, 'sm'), h('div', { style: 'min-width:0' }, who(r.pubkey), ' ', r.circle ? h('span', { class: 'tag f' }, r.mine ? 'you' : 'circle') : null, ' ', h('span', { class: 'm' }, ago(r.created_at)),
-          h('div', { class: 'txt', style: 'font-size:13.5px;margin:2px 0 0' }, richText(r.content, true)),
-          (r.media || []).filter(function (m) { return m.type === 'image'; }).map(function (m) { return h('div', { class: 'ig n1g' }, h('img', { src: m.src, alt: m.alt || '', loading: 'lazy' })); }),
+          h('div', { class: 'txt', style: 'font-size:13.5px;margin:2px 0 0' }, richText(r.content, true, r.emoji)),
+          (r.media || []).filter(function (m) { return m.type === 'image'; }).map(onePic),
           h('div', { class: 'm cra' }, replyBtn, r.mine || String(r.id).indexOf('local') === 0 ? null : cActs(r), r.dup > 1 ? ' \u00B7 posted ' + r.dup + ' times' : ''))));
         if (depth < 4) (kids[r.id] || []).forEach(function (k) { el.appendChild(row(k, depth + 1)); });
         return el;
@@ -548,7 +581,7 @@
 
   // ---------- parts loaded on first use (ADR-0006) ----------
   // Only these same-origin files, by fixed name; script-src 'self' allows nothing else.
-  var PARTS = { today: 1, circle: 1, news: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, zap: 1, share: 1 };
+  var PARTS = { today: 1, circle: 1, news: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, zap: 1, share: 1, emoji: 1 };
   var M = {}, got = {};
   function need(n) {
     if (!PARTS[n]) return Promise.reject(new Error('unknown part'));
@@ -737,7 +770,7 @@
     var words = (it.title || it.content || '').replace(/https:\/\/\S+/g, '').trim();
     var card = h('div', { class: 'glass card vc', 'data-id': it.id, tabindex: '0', role: 'button', 'aria-label': 'Play video from ' + prof(it.pubkey).name },
       cover, h('span', { class: 'nh' }, avatar(it.pubkey, 'xs'), who(it.pubkey, 'font-size:13px'), h('span', { class: 'm' }, ago(it.created_at))),
-      words ? h('span', { class: 'sum' }, richText(words.slice(0, 220), true)) : null, miniActs(it, open));
+      words ? h('span', { class: 'sum' }, richText(words.slice(0, 220), true, it.emoji)) : null, miniActs(it, open));
     card._open = open;
     card.addEventListener('click', function () { open(); });
     card.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === card) open(); });
@@ -771,13 +804,14 @@
 
   var started = false;
   function init(d) {
-    if (d.news) Object.assign(S.news, d.news); S.me = d.me; if (d.me && d.me.profile) S.profiles[d.me.owner] = d.me.profile; S.weights = R.weights(d.tune || R.DEFAULTS); S.version = d.version || (d.me && d.me.version); S.ask = d.ask; if (d.wallet) S.wallet = d.wallet; setSplit(d.split || 0);
+    if (d.news) Object.assign(S.news, d.news); S.me = d.me; if (d.me && d.me.profile) S.profiles[d.me.owner] = d.me.profile; S.weights = R.weights(d.tune || R.DEFAULTS); S.version = d.version || (d.me && d.me.version); S.ask = d.ask; if (d.wallet) S.wallet = d.wallet; setSplit(d.split || 0); S.recent = d.recent || [];
     document.documentElement.dataset.theme = d.theme || 'light';
     if (!d.me || !d.me.signedIn) return;
     if (S.me.profile) S.profiles[S.me.owner] = S.me.profile;
-    if (!started) { started = true; render(); if (!d.onboarded) need('signal').then(function (m) { m.onboarding(); }, failed); }
+    if (!started) { started = true; render(); if (!d.onboarded) need('signal').then(function (m) { m.onboarding(); }, failed);
+      setTimeout(function () { need('share').catch(function () {}); }, 3000); } // so the first Repost or Quote does not wait for its file
   }
   // The kit the section files use.
-  var K = { V: V, oneTap: oneTap, need: need, newsSave: newsSave, storyPrefs: storyPrefs, toggleSite: toggleSite, zapSheet: zapSheet, openReader: openReader, NS: NS, R: R, S: S, act: act, add: add, cActs: cActs, copy: copy, menu: menu, mine: mine, quiet: quiet, quoteCard: quoteCard, closePanel: closePanel, select: select, shareActs: shareActs, sheet: sheet, ago: ago, articleCard: articleCard, avatar: avatar, btn: btn, clear: clear, fmt: fmt, go: go, h: h, icon: icon, lay: lay, like: like, linkCard: linkCard, liveCard: liveCard, load: load, modal: modal, noteCard: noteCard, openModal: openModal, patch: patch, prof: prof, ranked: ranked, render: render, renderPanel: renderPanel, richText: richText, root: root, rpc: rpc, sec: sec, sharedLine: sharedLine, signalPill: signalPill, siteHue: siteHue, story: story, storyCard: storyCard, tell: tell, toast: toast, viaLine: viaLine, videoCard: videoCard, who: who };
+  var K = { V: V, oneTap: oneTap, need: need, newsSave: newsSave, storyPrefs: storyPrefs, toggleSite: toggleSite, zapSheet: zapSheet, openReader: openReader, NS: NS, R: R, S: S, act: act, add: add, cActs: cActs, copy: copy, emoji: emoji, menu: menu, mine: mine, quiet: quiet, quoteCard: quoteCard, closePanel: closePanel, select: select, shareActs: shareActs, sheet: sheet, ago: ago, articleCard: articleCard, avatar: avatar, btn: btn, clear: clear, fmt: fmt, go: go, h: h, icon: icon, lay: lay, like: like, linkCard: linkCard, liveCard: liveCard, load: load, modal: modal, noteCard: noteCard, openModal: openModal, patch: patch, prof: prof, ranked: ranked, render: render, renderPanel: renderPanel, richText: richText, root: root, rpc: rpc, sec: sec, sharedLine: sharedLine, signalPill: signalPill, siteHue: siteHue, story: story, storyCard: storyCard, tell: tell, toast: toast, viaLine: viaLine, videoCard: videoCard, who: who };
   tell('feed.ready');
 })();
