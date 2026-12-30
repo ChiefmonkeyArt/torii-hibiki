@@ -92,6 +92,7 @@ export function parseProfile(ev) {
     name: s(j.display_name, 64) || s(j.name, 64),
     about: s(j.about, 400),
     picture: s(j.picture, 1000).startsWith('https://') ? s(j.picture, 1000) : '',
+    website: /^https:\/\/[^\s]+$/.test(s(j.website, 300)) ? j.website : '',
     nip05: s(j.nip05, 120),
     lud16: s(j.lud16, 120),
     lud06: s(j.lud06, 1000),

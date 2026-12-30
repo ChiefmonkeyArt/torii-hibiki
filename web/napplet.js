@@ -69,17 +69,20 @@
   }
   function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n || 0); }
   function prof(pk) { return S.profiles[pk] || { name: (pk || '').slice(0, 8) + '…', pic: null }; }
+  // A person's picture. It opens their profile, except the tiny ones inside cards.
   function avatar(pk, cls, big) {
-    var p = prof(pk), srcs = [big, p.pic].filter(function (s) { return s && PROXY.test(s); }), dot = function () { return h('span', { class: 'av ' + (cls || ''), style: 'background:' + hue(pk) }); };
+    var opens = pk && (!cls || cls === 'sm'), at = { class: 'av ' + (cls || '') + (opens ? ' pk' : ''), 'data-pk': opens ? pk : null };
+    var p = prof(pk), srcs = [big, p.pic].filter(function (s) { return s && PROXY.test(s); }), dot = function () { return h('span', Object.assign({ style: 'background:' + hue(pk) }, at)); };
     if (!srcs.length) return dot();
-    var im = h('img', { class: 'av ' + (cls || ''), src: srcs.shift(), alt: '', loading: 'lazy', decoding: 'async' });
+    var im = h('img', Object.assign({ src: srcs.shift(), alt: '', loading: 'lazy', decoding: 'async' }, at));
     im.addEventListener('error', function () { // dead avatar host: try the small picture, then a colour dot, never a gap
       if (srcs.length) { im.classList.remove('broken'); im.src = srcs.shift(); } else if (im.parentNode) im.replaceWith(dot());
     });
     return im;
   }
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('.av.pk'); if (a) { e.stopPropagation(); e.preventDefault(); person(a.dataset.pk); } }, true);
   // A person's name, linking to their profile page.
-  function who(pk, style) { return btn(prof(pk).name, { class: 'who', style: style || null, title: 'Open profile' }, function (e) { e.stopPropagation(); person(pk); }); }
+  function who(pk, style, at) { return btn((at || '') + prof(pk).name, { class: at ? 'who mn' : 'who', style: style || null, title: 'Open profile' }, function (e) { e.stopPropagation(); person(pk); }); }
   var NS = 'http://www.w3.org/2000/svg';
   var ICONS = { reply: 'M4 5h16v11H9l-5 4z', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', bolt: 'M13.5 2 4.5 13.5H11L10 22l9.5-12H13z' };
   function icon(n) { var v = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('class', 'ic ic-' + n); v.setAttribute('aria-hidden', 'true'); pa.setAttribute('d', ICONS[n]); v.appendChild(pa); return v; }
@@ -108,7 +111,7 @@
           out.push(btn(u.replace(/^https:\/\/(www\.)?/, '').slice(0, 48) + (u.length > 56 ? '…' : ''), { class: 'lk', title: u }, (function (x) { return function (e) { e.stopPropagation(); tell('feed.open', { url: x }); }; })(u)));
         }
       } else if (m[2]) {
-        if (/^n(pub|profile)/.test(m[2])) { var pk = byNpub(m[2]); out.push(h('span', { class: 'mn' }, '@' + (pk ? prof(pk).name : m[2].slice(0, 12) + '…'))); }
+        if (/^n(pub|profile)/.test(m[2])) { var pk = byNpub(m[2]); out.push(pk ? who(pk, null, '@') : h('span', { class: 'mn' }, '@' + m[2].slice(0, 12) + '…')); }
       } else if (m[3]) out.push(h('span', { class: 'ht' }, m[3]));
       last = TOK.lastIndex;
     }
@@ -278,6 +281,7 @@
   var popEl = null;
   function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
   document.addEventListener('click', function (e) { if (popEl && !popEl.contains(e.target)) closePop(); });
+  document.addEventListener('keydown', function (e) { if (popEl && e.key === 'Escape') closePop(); });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || document.querySelector('.zs')) return;
     if (/^(TEXTAREA|INPUT)$/.test(e.target.tagName) && e.target.value) return; // don't lose a half-written reply
@@ -548,13 +552,29 @@
   function zapSheet(it, ready) { need('zap').then(function (m) { m.zapSheet(it, ready); }, failed); }
   function openReader(it) { need('read').then(function (m) { m.openReader(it); }, failed); }
 
+  // Your picture, top right: who you are, your profile, settings and sign out.
+  function meMenu(e) {
+    e.stopPropagation();
+    if (popEl) return closePop();
+    var me = S.me && S.me.owner, item = function (t, f) { return btn(t, { class: 'mi' }, function () { closePop(); f(); }); };
+    popEl = h('div', { class: 'glass pop mm', role: 'group', 'aria-label': 'Your menu' },
+      h('div', { class: 'nh' }, avatar(me, 'sm'), h('b', {}, prof(me).name)),
+      item('Your profile', function () { person(me); }),
+      item('Your signal and settings', function () { go('signal'); }),
+      item('Sign out', function () { tell('feed.logout'); }));
+    document.body.appendChild(popEl);
+    var r = e.currentTarget.getBoundingClientRect();
+    popEl.style.top = r.bottom + 14 + 'px'; popEl.style.right = Math.max(10, document.documentElement.clientWidth - r.right) + 'px';
+    popEl.querySelector('.mi').focus();
+  }
+
   var NAV = [['today', 'Today'], ['circle', 'Circle'], ['news', 'News'], ['watch', 'Watch'], ['listen', 'Listen'], ['read', 'Read']];
   var root = document.getElementById('root');
   function shellUI() {
     clear(root);
     var search = h('input', { class: 'srch', type: 'search', placeholder: 'Search what\u2019s loaded\u2026', 'aria-label': 'Search', value: S.q });
     search.addEventListener('input', function () { S.q = search.value.trim().toLowerCase(); if (S.section === 'circle' || S.q) { if (S.section !== 'circle') S.section = 'circle'; render(); var n = document.querySelector('.srch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } });
-    var meBtn = btn(S.me && S.me.profile && S.me.profile.pic ? h('img', { class: 'av sm', src: S.me.profile.pic, alt: '' }) : h('span', { class: 'av sm', style: 'background:' + hue(S.me && S.me.owner) }), { class: 'me', 'aria-label': 'Your signal and settings' }, function () { go('signal'); });
+    var meBtn = btn(S.me && S.me.profile && S.me.profile.pic ? h('img', { class: 'av sm', src: S.me.profile.pic, alt: '' }) : h('span', { class: 'av sm', style: 'background:' + hue(S.me && S.me.owner) }), { class: 'me', 'aria-label': 'Your menu', 'aria-haspopup': 'true' }, meMenu);
     root.appendChild(h('header', { class: 'glass top' },
       btn([h('span', { class: 'k' }, '\u97FF'), h('span', {}, 'Hibiki')], { class: 'logo', 'aria-label': 'Hibiki, Today' }, function () { go('today'); }),
       h('nav', { class: 'nv', 'aria-label': 'Sections' }, NAV.map(function (n) { return btn(n[1], { 'aria-current': S.section === n[0] ? 'page' : null }, function () { go(n[0]); }); })),
@@ -718,7 +738,7 @@
 
   var started = false;
   function init(d) {
-    if (d.news) Object.assign(S.news, d.news); S.me = d.me; S.weights = R.weights(d.tune || R.DEFAULTS); S.version = d.version || (d.me && d.me.version); S.askLikes = d.askLikes !== false; if (d.wallet) S.wallet = d.wallet; setSplit(d.split || 0);
+    if (d.news) Object.assign(S.news, d.news); S.me = d.me; if (d.me && d.me.profile) S.profiles[d.me.owner] = d.me.profile; S.weights = R.weights(d.tune || R.DEFAULTS); S.version = d.version || (d.me && d.me.version); S.askLikes = d.askLikes !== false; if (d.wallet) S.wallet = d.wallet; setSplit(d.split || 0);
     document.documentElement.dataset.theme = d.theme || 'light';
     if (!d.me || !d.me.signedIn) return;
     if (S.me.profile) S.profiles[S.me.owner] = S.me.profile;

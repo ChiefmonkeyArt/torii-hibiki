@@ -4,7 +4,7 @@
 
 ### Active tasks
 
-- **HIBIKI-SIGNER-INSTALL (v0.2.17):** install on Kobo once the owner says yes, then the owner signs in at `https://hibiki.kobo.plebeian.app/hibiki/` from the laptop and the phone, and checks likes, zaps and News on the phone.
+- **HIBIKI-NAMES-INSTALL (v0.2.18):** install on Kobo once the owner says yes to this version. Then check names and full profiles, sign out from the picture at the top right, and sign in again from the laptop (QR) and the phone; then likes, zaps and News on the phone. Check that memory stays under the 320 MB limit after a day.
 - **HIBIKI-ZAP-ACCEPT (v0.2.5):** the owner zaps a real post with a small amount, once with a WebLN wallet (Alby) and once by scanning the QR, and checks the bolt total updates. v0.2.6 accepts wallets that ignore the NIP-57 description hash (Primal) with the amount still checked; such zaps may not show as paid automatically. Note any wallet that fails, with the message shown.
 - **HIBIKI-ONETAP-ACCEPT (v0.2.7):** connect an NWC wallet (Primal Wallet, Alby Hub or Alby Go, Zeus or Coinos; Wallet of Satoshi has no NWC) on Your signal, with the signer set to auto-sign kind 9734. Check: a tap zaps 21 sats after the 3 s toast, Undo cancels with nothing paid, a second device sees the wallet after sign-in, comment like and zap work, a zap past the daily total asks first, and the divider width survives a reload.
 - **HIBIKI-STORE-ACCEPT (v0.2.11, migration done):** the v0.2.11 deploy moved the tag table (446.6 MB to 208.4 MB, 282,457 rows dropped); the v0.2.12 deploy compacted again after the engagement prune (208.5 MB to 134.1 MB, 75,654 events, 203,384 tag rows, 6,551.9 MB free). The v0.2.13 deploy found nothing to compact (140.1 MB, 75,479 events, 202,887 tag rows). After a restart the service log shows `store: N deletions replayed` once any are stored. Feed, replies, highlights and zap totals still fill. Later options in ADR-0004: index only the tag names Hibiki queries, integer event ids in `event_tags`.
@@ -21,12 +21,15 @@
 
 ### Backlog
 
+- Layout and branding (mockups first), podcasts, private messages and group chat, in Hibiki's own project.
 - Hibiki as an optional app in the Plebeian installer, for nodes such as chiefmonkey.art (needs its own ADR).
 - P2 private taste (sealed signals) · P3 optional embeddings · P4 publish assertions · P5 peer cooperation + FIPS · P6 mounts/interop (see `docs/roadmap.md`).
 - Align the owner→node binding with the node-relay binding if it is finalised first.
 
 ### Done
 
+- v0.2.18: ADR-0009 accepted; missing names looked up, silent relays skipped, profile menu with sign-out.
+- HIBIKI-SIGNER-INSTALL: v0.2.17 installed on Kobo 2026-12-30.
 - v0.2.17: the installer copies `web/*.mjs`; the installed layout is tested.
 - v0.2.16: ADR-0008 accepted; sign in with any NIP-46 signer on phone or desktop, messages carried by the node.
 - HIBIKI-KOBO-INSTALL: v0.2.15 installed on Kobo 2026-12-30.

@@ -79,6 +79,7 @@ audio{background:none}
 .cmp{display:flex;gap:10px;align-items:flex-end;padding:12px 14px;border-top:1px solid var(--bd2)}
 .cmp textarea{flex:1;resize:none;min-height:40px;max-height:140px;padding:9px 12px;border-radius:12px;border:1px solid var(--bd2);background:var(--chip);color:var(--tx);font:inherit}
 .pop{position:fixed;z-index:50;padding:14px 16px;border-radius:16px;width:290px}
+.mm{width:230px;background:#fbfdfe;padding:10px;display:flex;flex-direction:column}[data-theme=dark] .mm{background:#141922}.mm .nh{padding:6px 10px 10px}.mi{border:0;background:none;color:inherit;font:inherit;text-align:left;padding:12px 10px;border-radius:10px}.mi:hover,.mi:focus-visible{background:var(--bd2)}.av.pk{cursor:pointer}.who.mn{color:var(--a);font-weight:500}
 .pop h4{margin:0 0 8px;font-size:13px}
 .bar{display:grid;grid-template-columns:1fr 90px;gap:10px;align-items:center;font-size:12.5px;margin:6px 0}
 .trk{height:6px;border-radius:3px;background:var(--trk);overflow:hidden}.trk i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--a),color-mix(in srgb,var(--a) 60%,#818cf8))}

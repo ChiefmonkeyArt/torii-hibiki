@@ -94,13 +94,16 @@ export function createApp(cfg, deps = {}) {
       } catch (e) { if (!e.status && !(e instanceof SyntaxError)) throw e; return json(res, e.status || 400, { error: e.status ? e.message : 'bad request' }); }
     }
     if (!authed(req)) return json(res, 401, { error: 'sign in as the owner of this node' });
+    // Built once more if names it was missing have just been found.
+    const named = async (make) => { const out = make(); return await ingest.names?.() ? make() : out; };
 
-    if (route === 'feed') return json(res, 200, feed.section(q.get('section') || 'today'));
+    if (route === 'feed') { const out = feed.section(q.get('section') || 'today'); ingest.names?.().catch(() => {}); return json(res, 200, out); }
     if (route === 'signal') return json(res, 200, feed.signal());
     let m;
     if ((m = /^thread\/([0-9a-f]{64})$/.exec(route))) {
-      if (q.get('live') === '1') await ingest.fetchThread(m[1]);
-      return json(res, 200, feed.thread(m[1]));
+      if (q.get('live') !== '1') return json(res, 200, feed.thread(m[1]));
+      await ingest.fetchThread(m[1]);
+      return json(res, 200, await named(() => feed.thread(m[1])));
     }
     if ((m = /^note\/([0-9a-f]{64})$/.exec(route))) {
       await ingest.fetchEvent(m[1]);
@@ -120,8 +123,9 @@ export function createApp(cfg, deps = {}) {
       return json(res, 200, { ok: true, id: ev.id, relays: await ingest.publish(ev) });
     }
     if ((m = /^author\/([0-9a-f]{64})$/.exec(route))) {
-      if (q.get('live') === '1') await ingest.fetchAuthor(m[1]);
-      return json(res, 200, feed.author(m[1]));
+      if (q.get('live') !== '1') return json(res, 200, feed.author(m[1]));
+      await ingest.fetchAuthor(m[1]);
+      return json(res, 200, await named(() => feed.author(m[1])));
     }
     // Zaps (NIP-57): look up, then fetch and check an invoice for an owner-signed request.
     if ((m = /^zap\/info\/([0-9a-f]{64})$/.exec(route))) {

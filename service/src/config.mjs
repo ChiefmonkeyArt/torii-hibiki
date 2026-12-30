@@ -37,9 +37,11 @@ export function loadConfig(env = process.env) {
     // Optional relay of the node's own, read first and always published to.
     // Empty (the default, ADR-0007): the owner's relays, then the index relays.
     primaryRelay: list(env.HIBIKI_PRIMARY_RELAY, '')[0] || '',
-    indexRelays: list(env.HIBIKI_INDEX_RELAYS, 'wss://purplepag.es wss://relay.damus.io wss://nos.lol'),
+    // The first takes only profiles and lists; so do the profile relays.
+    indexRelays: list(env.HIBIKI_INDEX_RELAYS, 'wss://purplepag.es wss://relay.nos.social wss://relay.ditto.pub wss://relay.nostr.net wss://nos.lol'),
+    profileRelays: list(env.HIBIKI_PROFILE_RELAYS, 'wss://profiles.nostr1.com'),
     // Relays named in sign-in links (ADR-0008): independent, none owned by a signer.
-    signerRelays: list(env.HIBIKI_SIGNER_RELAYS || undefined, 'wss://nos.lol wss://nostr.mom wss://relay.ditto.pub').slice(0, 4),
+    signerRelays: list(env.HIBIKI_SIGNER_RELAYS || undefined, 'wss://relay.ditto.pub wss://offchain.pub wss://relay.nostr.net').slice(0, 4),
     origin: (env.HIBIKI_ORIGIN || '').replace(/\/+$/, ''), // e.g. https://hibiki.example.com
     basePath: '/hibiki',
     imgBackend: ['auto', 'sharp', 'vips', 'copy'].includes(env.HIBIKI_IMG_BACKEND) ? env.HIBIKI_IMG_BACKEND : 'auto',

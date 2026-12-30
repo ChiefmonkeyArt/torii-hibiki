@@ -24,7 +24,7 @@ Hibiki also has a rule from ADR-0001 that the browser never connects to relays, 
    - **Browser extension**, unchanged, when there is one.
 
    No signer is named or preferred.
-2. **Several independent relays.** The link lists nos.lol, nostr.mom and relay.ditto.pub. Any one of them is enough. No Primal, and no signer's own relay. The server's owner can change the list (`HIBIKI_SIGNER_RELAYS`, separated by commas). A bunker link uses the relays inside it, public `wss://` addresses only.
+2. **Several independent relays.** The link lists relay.ditto.pub, offchain.pub and relay.nostr.net (changed in v0.2.18: nos.lol and nostr.mom do not answer Kobo). Any one of them is enough. No Primal, and no signer's own relay. The server's owner can change the list (`HIBIKI_SIGNER_RELAYS`, separated by commas). A bunker link uses the relays inside it, public `wss://` addresses only.
 3. **The browser still only talks to Hibiki.** It passes sealed messages to Hibiki's server, and the server exchanges them with the relays. Relays see the server's address, not the device's. The page's security policy stays `connect-src 'self'`. Wallet payments already work this way.
 4. **It works while Safari is asleep.** iPhones pause Safari when the signer app opens, so a direct relay connection would miss the reply. The server keeps listening and holds the sealed reply for up to five minutes, in memory only.
 5. **The server can't read or sign anything.** The browser makes a connection key and keeps it on that device. Messages are encrypted between the browser and the signer (NIP-44). The browser checks the link's one-time secret before trusting a signer.

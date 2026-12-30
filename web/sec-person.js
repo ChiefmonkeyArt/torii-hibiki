@@ -22,6 +22,7 @@ HibikiNap.def('person', function (K) {
           h('div', { style: 'min-width:0' }, h('h2', {}, p.name), h('div', { class: 'm' }, [p.nip05 ? p.nip05.replace(/^_@/, '') : '', p.lud16].filter(Boolean).join(' \u00B7 ')),
             h('div', { class: 'tags' }, rel.owner ? tagEl('You', 'f') : rel.follow ? tagEl('In your circle', 'f') : rel.hop2 ? tagEl('Followed by ' + rel.hop2 + ' in your circle') : tagEl('Outside your circle'), rel.muted ? tagEl('Muted', 'warn') : null))),
         p.about ? h('div', { class: 'txt' }, richText(p.about, true)) : null,
+        p.site ? btn(p.site.replace(/^https:\/\/(www\.)?|\/$/g, '').slice(0, 60), { class: 'lk', title: p.site }, function () { K.tell('feed.open', { url: p.site }); }) : null,
         h('div', { class: 'acts' }, p.zap && !rel.owner ? act([icon('bolt'), ' Zap'], { class: 'zb' }, function () { zapSheet({ pubkey: pk }); }) : null,
           act('Copy npub', {}, function () { rpc('feed.copy', { text: p.npub }).then(function () { toast('npub copied'); }, function () { toast('Could not copy'); }); }))]);
       if (d.items.length === shown && !final) return;

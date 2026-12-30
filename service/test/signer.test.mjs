@@ -132,7 +132,7 @@ test('link sign-in with any signer: standard link, checked secret, login, sign, 
   const { net, base, owner, page, signer, bodies, kept, sess, auths } = await setup(t), s = page();
   const p = await s._link(), u = new URL(p.uri);
   assert.equal(u.protocol, 'nostrconnect:'); assert.equal(p.uri.slice(15, 79), p.pk);
-  assert.deepEqual(u.searchParams.getAll('relay'), ['wss://nos.lol', 'wss://nostr.mom', 'wss://relay.ditto.pub'], 'independent relays only');
+  assert.deepEqual(u.searchParams.getAll('relay'), ['wss://relay.ditto.pub', 'wss://offchain.pub', 'wss://relay.nostr.net'], 'independent relays only');
   assert.match(u.searchParams.get('perms'), /sign_event:27235,sign_event:1,/); assert.ok(u.searchParams.get('secret').length >= 32);
   assert.ok(encodeQR(p.uri).rows.length <= 101, 'the QR code stays scannable');
   assert.equal(net.conns, 1, 'making a link opens nothing on the node');
