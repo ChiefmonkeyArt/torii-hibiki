@@ -6,12 +6,14 @@ import crypto from 'node:crypto';
 import { nip19 } from 'nostr-tools';
 import { isRootNote, replyRefs, extract, hashtags, parseProfile, zapSats, tag } from './nostr.mjs';
 import { hostKind, storyKey, siteOf } from './links.mjs';
+import { writeRelays } from './ingest.mjs';
 
 const ctx = {};
 vm.runInNewContext(fs.readFileSync(new URL('../../web/rank.js', import.meta.url), 'utf8'), ctx);
 export const Rank = ctx.HibikiRank;
 
 const H = 3600;
+const VIEWER = 'https://njump.me/'; // open-source page that shows any Nostr post in a browser
 const SECTIONS = ['today', 'circle', 'news', 'watch', 'listen', 'read'];
 const MENTION = /nostr:(npub1[02-9ac-hj-np-z]{58}|nprofile1[02-9ac-hj-np-z]+|note1[02-9ac-hj-np-z]{58}|nevent1[02-9ac-hj-np-z]+|naddr1[02-9ac-hj-np-z]+)/g;
 
@@ -73,13 +75,14 @@ export function sameEvent(a, b) {
 
 export function makeFeed({ cfg, store, ingest, signer, links = null }) {
   const g = ingest.graph;
+  const db = store.database || store;
   const now = () => Math.floor(Date.now() / 1000);
 
   function profile(pk) {
     const ev = store.getReplaceable(0, pk);
     if (!ev) ingest.want?.(pk);
     const p = ev ? parseProfile(ev) : { name: '', about: '', picture: '', nip05: '' };
-    return { name: p.name || nip19.npubEncode(pk).slice(0, 12) + '…', about: p.about, nip05: p.nip05, lud16: p.lud16 || '', zap: !!(p.lud16 || p.lud06), pic: p.picture ? signer.img(p.picture, 96) : null, npub: nip19.npubEncode(pk) };
+    return { name: p.name || nip19.npubEncode(pk).slice(0, 12) + '…', about: p.about.slice(0, 400), nip05: p.nip05, lud16: p.lud16 || '', zap: !!(p.lud16 || p.lud06), pic: p.picture ? signer.img(p.picture, 96) : null, npub: nip19.npubEncode(pk) };
   }
 
   /** Engagement on a set of ids, split into circle and wider audience. */
@@ -88,7 +91,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
     if (!ids.length) return m;
     const set = new Set(ids);
     for (let i = 0; i < ids.length; i += 200) {
-      for (const e of store.getByFilters({ kinds: [7, 6, 9735, 1], '#e': ids.slice(i, i + 200) })) {
+      for (const e of store.getByFilters({ kinds: [7, 6, 16, 9735, 1], '#e': ids.slice(i, i + 200) })) {
         let target = null;
         if (e.kind === 1) { const r = replyRefs(e); target = set.has(r.reply) ? r.reply : set.has(r.root) ? r.root : null; }
         else { const es = e.tags.filter((t) => t[0] === 'e'); target = es.length ? es[es.length - 1][1] : null; }
@@ -96,16 +99,17 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
         if (!x) continue;
         let who = e.pubkey, sats = 0;
         if (e.kind === 9735) { sats = zapSats(e); try { who = JSON.parse(tag(e, 'description') || '{}').pubkey || who; } catch {} }
+        const rp = e.kind === 6 || e.kind === 16;
         if (e.kind === 1) { x.replies++; continue; }
         if (e.kind === 7 && e.content === '-') continue;
-        x.ge += e.kind === 6 ? 2 : 1;
+        x.ge += rp ? 2 : 1;
         x.z += sats;
-        if (e.kind === 6) x.rp++;
+        if (rp) x.rp++;
         // The owner's own likes and reposts mark the post as theirs but do not
         // boost it: liking something must not reshuffle your own feed.
-        if (who === cfg.owner) { if (e.kind === 7) x.me.l = 1; else if (e.kind === 6) x.me.r = 1; continue; }
+        if (who === cfg.owner) { if (e.kind === 7) x.me.l = 1; else if (rp) x.me.r = 1; continue; }
         if (g.follows.has(who)) {
-          if (!x.ce.has(who)) x.via.push({ pk: who, how: e.kind === 6 ? 'reposted' : e.kind === 9735 ? 'zapped' : 'liked' });
+          if (!x.ce.has(who)) x.via.push({ pk: who, how: rp ? 'reposted' : e.kind === 9735 ? 'zapped' : 'liked' });
           x.ce.add(who);
         }
       }
@@ -430,11 +434,38 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
       .filter((e) => e.kind !== 1 || isRootNote(e)).sort((a, b) => b.created_at - a.created_at).slice(0, 40);
     const eng = engagement(posts.map((e) => e.id));
     const items = posts.map((e) => item(e, eng, new Map()));
-    const prof = { ...profile(pk), about: p.about || '', site: p.website || '', big: p.picture ? signer.img(p.picture, 320) : null };
+    const prof = { ...profile(pk), url: VIEWER + nip19.npubEncode(pk), about: p.about || '', site: p.website || '', big: p.picture ? signer.img(p.picture, 320) : null, banner: p.banner ? signer.img(p.banner, 1080) : null };
+    const known = knownBy(pk), list = db.getReplaceable(3, pk); // follow lists stay out of memory
+    const more = { follows: list ? list.tags.filter((t) => t[0] === 'p').length : null, known: known.length, knownPks: known.slice(0, 12), relays: writeRelays(store.getReplaceable(10002, pk)) };
     return {
-      pubkey: pk, profile: prof, items,
+      pubkey: pk, profile: prof, items, more,
       rel: { owner: pk === cfg.owner, follow: g.follows.has(pk), hop2: g.hop2.get(pk) || 0, muted: g.mutes.has(pk) },
-      profiles: withProfiles(items, [pk]), quoted: quoted(items),
+      profiles: withProfiles(items, [pk, ...more.knownPks]), quoted: quoted(items),
+    };
+  }
+
+  /** People you follow who follow `pk`, read from the stored follow lists. */
+  function knownBy(pk) {
+    const sql = (db.db || {}).prepare ? db.db.prepare('SELECT pubkey FROM events WHERE kind = 3 AND instr(tags, ?) > 0') : null;
+    return (sql ? sql.all(pk) : []).map((r) => r.pubkey).filter((p) => p !== pk && g.follows.has(p));
+  }
+
+  /**
+   * What sharing a post needs (ADR-0010): its public link and Nostr address,
+   * the tags a quote carries, and the repost event to sign (NIP-18: kind 6 for
+   * notes, 16 for anything else).
+   */
+  function share(id) {
+    const ev = store.getEvent(id);
+    if (!ev) return null;
+    const { kind, pubkey } = ev, relay = ingest.hint?.(pubkey) || '', relays = relay ? [relay] : [];
+    const d = tag(ev, 'd') || '', addr = kind >= 30000 && kind < 40000 ? `${kind}:${pubkey}:${d}` : null;
+    const nid = addr ? nip19.naddrEncode({ kind, pubkey, identifier: d, relays }) : nip19.neventEncode({ id, author: pubkey, kind, relays });
+    const secret = ev.tags.some((t) => t[0] === '-'), full = JSON.stringify({ id, pubkey, created_at: ev.created_at, kind, tags: ev.tags, content: ev.content, sig: ev.sig });
+    return {
+      nid, url: VIEWER + nid,
+      quote: [['q', addr || id, relay, ...(addr ? [] : [pubkey])], ['p', pubkey]],
+      repost: { kind: kind === 1 ? 6 : 16, content: secret || full.length > 40000 ? '' : full, tags: [['e', id, relay], ['p', pubkey], ...(kind === 1 ? [] : [['k', String(kind)]]), ...(addr ? [['a', addr, relay]] : [])] },
     };
   }
 
@@ -471,5 +502,5 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }) {
     };
   }
 
-  return { section, thread, note, author, signal, profile, warmLinks, SECTIONS };
+  return { section, thread, note, author, share, signal, profile, warmLinks, SECTIONS };
 }

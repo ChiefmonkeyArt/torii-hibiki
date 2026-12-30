@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
-import { generateSecretKey, getPublicKey, finalizeEvent } from 'nostr-tools/pure';
+import { generateSecretKey, getPublicKey, finalizeEvent, verifyEvent } from 'nostr-tools/pure';
+import { nip19 } from 'nostr-tools';
 import { EventStore } from 'applesauce-core';
 import { HibikiEventDatabase } from '../src/eventdb.mjs';
 import { createApp, VERSION } from '../src/server.mjs';
@@ -226,4 +227,34 @@ test('wallet record and wallet connect relay hop', async (t) => {
   assert.equal(r.status, 422);
   r = await fetch(`${base}/api/nwc/request`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({}) });
   assert.ok(r.status >= 400, 'needs the CSRF header');
+});
+
+test('sharing: links, quote tags and reposts; the full profile (ADR-0010)', async (t) => {
+  const { app, store, base, dir, published } = await boot();
+  t.after(() => { app.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const fan = generateSecretKey(), mk = (kind, tags, content, sk = friendSk) => finalizeEvent({ kind, created_at: now() - 60, tags, content }, sk);
+  const note = mk(1, [], 'Low tide'), art = mk(30023, [['d', 'tide'], ['title', 'Tides']], 'Long words'), locked = mk(1, [['-']], 'Members only');
+  const gRepost = mk(16, [['e', art.id], ['p', friend], ['k', '30023']], '', fan);
+  for (const e of [note, art, locked, gRepost, mk(0, [], JSON.stringify({ name: 'Tamsin', about: 'x'.repeat(900), banner: 'https://img.example/b.jpg' })), mk(3, [['p', owner], ['p', getPublicKey(fan)]], ''), mk(3, [['p', friend]], '', ownerSk)]) store.add(e);
+  assert.equal((await fetch(`${base}/api/share/${note.id}`)).status, 401, 'needs the owner session');
+  const H = { cookie: await login(base), 'x-hibiki': '1' };
+  const get = async (p) => (await fetch(`${base}/api/${p}`, { headers: H })).json();
+
+  let s = await get(`share/${note.id}`);
+  assert.equal(s.url, 'https://njump.me/' + s.nid); assert.deepEqual([nip19.decode(s.nid).data.id, nip19.decode(s.nid).data.author], [note.id, friend]);
+  assert.deepEqual(s.quote, [['q', note.id, '', friend], ['p', friend]]);
+  assert.equal(s.repost.kind, 6); assert.ok(verifyEvent(JSON.parse(s.repost.content)), 'the signed post travels inside the repost');
+
+  s = await get(`share/${art.id}`);
+  assert.deepEqual(nip19.decode(s.nid).data, { kind: 30023, pubkey: friend, identifier: 'tide', relays: [] }, 'articles use their lasting address');
+  assert.equal(s.repost.kind, 16); assert.ok(s.repost.tags.some((x) => x[0] === 'k' && x[1] === '30023')); assert.ok(s.repost.tags.some((x) => x[0] === 'a'));
+  assert.equal((await get(`share/${locked.id}`)).repost.content, '', 'a protected post is not copied into the repost');
+  assert.equal((await fetch(`${base}/api/share/${'ab'.repeat(32)}`, { headers: H })).status, 404);
+
+  const r = await fetch(`${base}/api/publish`, { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify(finalizeEvent({ kind: 16, created_at: now(), tags: s.repost.tags, content: s.repost.content }, ownerSk)) });
+  assert.equal(r.status, 200); assert.equal(published[0].kind, 16);
+
+  const a = await get(`author/${friend}`);
+  assert.equal(a.profile.url, 'https://njump.me/' + a.profile.npub); assert.equal(a.more.follows, 2); assert.equal(a.more.known, 0, 'only people you follow count'); assert.match(a.profile.banner, /\/img\//);
+  assert.equal(a.profile.about.length, 900, 'the full text on the profile'); assert.equal(a.profiles[friend].about.length, 400, 'a short one on cards');
 });

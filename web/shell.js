@@ -172,7 +172,7 @@
       hidden: list(d.hidden, site, 100), trusted: list(d.trusted, site, 100), read: list(d.read, /^[\w-]{8,64}$/, 300),
       seen: typeof d.seen === 'number' && d.seen > 0 && d.seen < 4e9 ? Math.floor(d.seen) : 0 };
   }
-  var KINDS = { 1: 1, 6: 1, 7: 1, 10000: 1, 30004: 1, 30078: 1 };
+  var KINDS = { 1: 1, 6: 1, 7: 1, 16: 1, 10000: 1, 30004: 1, 30078: 1 };
   function onMessage(e) {
     if (e.source !== frame.contentWindow || !e.data || typeof e.data.type !== 'string') return;
     var m = e.data, d = m.data || {};
@@ -184,13 +184,14 @@
       case 'feed.query': reply(m.id, call('feed?section=' + encodeURIComponent(d.section || 'today'))); break;
       case 'feed.thread': if (/^[0-9a-f]{64}$/.test(d.id)) reply(m.id, call('thread/' + d.id + (d.live ? '?live=1' : ''))); break;
       case 'feed.note': if (/^[0-9a-f]{64}$/.test(d.id)) reply(m.id, call('note/' + d.id)); break;
+      case 'feed.share': if (HEX.test(d.id || '')) reply(m.id, call('share/' + d.id)); break;
       case 'feed.link': reply(m.id, call('link?url=' + encodeURIComponent(d.url || '') + '&sig=' + encodeURIComponent(d.sig || ''))); break;
       case 'feed.author': if (HEX.test(d.pk || '')) reply(m.id, call('author/' + d.pk + (d.live ? '?live=1' : ''))); break;
       case 'feed.zap': if (nostr()) reply(m.id, zap(d)); else send('feed.error', { message: 'no signer' }, m.id); break;
       case 'feed.zapcheck': if (HEX.test(d.req || '')) reply(m.id, call('zap/receipt/' + d.req)); break;
       case 'feed.lightning': if (INVOICE.test(d.pr || '')) window.open('lightning:' + d.pr, '_blank', 'noopener,noreferrer'); break;
       case 'feed.copy':
-        if (INVOICE.test(d.text || '') || /^npub1[02-9ac-hj-np-z]{58}$/.test(d.text || '')) reply(m.id, navigator.clipboard.writeText(d.text).then(function () { return { ok: true }; }));
+        if (INVOICE.test(d.text || '') || /^(n(pub|event|addr)1[02-9ac-hj-np-z]{58,1500}|https:\/\/[^\s]{4,2000})$/.test(d.text || '')) reply(m.id, navigator.clipboard.writeText(d.text).then(function () { return { ok: true }; }));
         break;
       case 'feed.signal': reply(m.id, call('signal')); break;
       case 'feed.status': reply(m.id, call('health')); break;

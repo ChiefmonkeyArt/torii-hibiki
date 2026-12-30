@@ -90,8 +90,9 @@ export function parseProfile(ev) {
   const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return {
     name: s(j.display_name, 64) || s(j.name, 64),
-    about: s(j.about, 400),
+    about: s(j.about, 3000),
     picture: s(j.picture, 1000).startsWith('https://') ? s(j.picture, 1000) : '',
+    banner: s(j.banner, 1000).startsWith('https://') ? s(j.banner, 1000) : '',
     website: /^https:\/\/[^\s]+$/.test(s(j.website, 300)) ? j.website : '',
     nip05: s(j.nip05, 120),
     lud16: s(j.lud16, 120),

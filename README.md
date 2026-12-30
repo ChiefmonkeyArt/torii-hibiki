@@ -2,7 +2,7 @@
 
 **What resonates with you.** Hibiki is a personal Nostr discovery feed. It's a standalone Torii napplet that finds people and posts beyond your circle, tuned to your own taste and humour. Torii nodes cooperate to score spam, and their scores are signed and advisory.
 
-Status: **v0.2.18, first working feed.** Your circle's original posts, news, video, audio and long reads, gathered by your own node and ranked in your browser. Replies from everyone line up under each post (people you know first, then the most popular), videos show preview frames and play in a big player with the post, actions and replies beside them, and News shows only real articles your circle shares: one story per article, a lead card, then a tight list with the site, a one-line TL;DR picked from the article by your node (no AI, no sats), who in your circle shared it and their best comment. One event covered by several outlets is one story, and you can sort, filter by topic or follows only, hide or trust a site, and see what is new since your last visit, all kept in your browser. Shared videos go to Watch and code links to a small Dev strip. Connect a Nostr Wallet Connect wallet and a tap on the bolt zaps 21 sats, with a 3 second Undo and limits you set. Images and links come through your node, so outside hosts never see you reading.
+Status: **v0.2.19, first working feed.** Your circle's original posts, news, video, audio and long reads, gathered by your own node and ranked in your browser. Replies from everyone line up under each post (people you know first, then the most popular), videos show preview frames and play in a big player with the post, actions and replies beside them, and News shows only real articles your circle shares: one story per article, a lead card, then a tight list with the site, a one-line TL;DR picked from the article by your node (no AI, no sats), who in your circle shared it and their best comment. One event covered by several outlets is one story, and you can sort, filter by topic or follows only, hide or trust a site, and see what is new since your last visit, all kept in your browser. Shared videos go to Watch and code links to a small Dev strip. Connect a Nostr Wallet Connect wallet and a tap on the bolt zaps 21 sats, with a 3 second Undo and limits you set. Images and links come through your node, so outside hosts never see you reading.
 
 ## Documents
 
@@ -11,6 +11,7 @@ Status: **v0.2.18, first working feed.** Your circle's original posts, news, vid
 - [ADR-0007: Hibiki runs behind Caddy, without Torii Base](docs/adr/0007-hibiki-on-kobo.md) — Accepted
 - [ADR-0008: sign in with any Nostr signer](docs/adr/0008-sign-in-with-any-signer.md) — Accepted
 - [ADR-0009: find every name, and plan around silent relays](docs/adr/0009-names-and-silent-relays.md) — Accepted
+- [ADR-0010: keep big things out of memory, and let every post be shared](docs/adr/0010-light-memory-and-sharing.md) — Accepted
 - [Implementation roadmap](docs/roadmap.md) — P0 preview → P6 mount anywhere
 - Continuity: [strategy](hibiki-strategy.md), [todo](hibiki-todo.md), [progress](hibiki-progress.md), [handoff](hibiki-handoff.md)
 
@@ -33,13 +34,13 @@ Status: **v0.2.18, first working feed.** Your circle's original posts, news, vid
 You need: Caddy running from `/etc/caddy/Caddyfile` with an `import sites/*.caddy` line, a DNS record for Hibiki's own address, 500 MB of free memory and 2 GB of free disk. If the server has no Node 22.13+, the installer keeps a private copy for Hibiki and leaves the server's Node alone. First install, with your address and npub:
 
 ```bash
-git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.18 && sudo ./install.sh hibiki.example.com npub1...
+git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.19 && sudo ./install.sh hibiki.example.com npub1...
 ```
 
 Updates keep those settings:
 
 ```bash
-cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.18 && sudo ./install.sh
+cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.19 && sudo ./install.sh
 ```
 
 Hibiki is then at `https://<address>/hibiki/`. The installer writes `/apps/hibiki/`, `/etc/hibiki/hibiki.env`, `/var/lib/hibiki`, the sandboxed `hibiki-feed` service and `/etc/caddy/sites/hibiki.caddy`. It checks the whole Caddy setup before anything goes live and puts everything back if a step fails. v0.2.14 is the last version for Torii Base with nginx.

@@ -22,7 +22,7 @@ export function verifyNip98(header, { url, method, owner, seen, now = Date.now()
 }
 
 /** Kinds the owner may publish through the node, after the confirm step. */
-export const PUBLISH_KINDS = new Set([1, 6, 7, 10000, 30004, 30078]);
+export const PUBLISH_KINDS = new Set([1, 6, 7, 16, 10000, 30004, 30078]);
 
 export function checkPublish(ev, owner) {
   if (!ev || typeof ev !== 'object') return 'not an event';

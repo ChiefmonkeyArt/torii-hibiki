@@ -1,5 +1,4 @@
-/* sec-circle.js — Hibiki napplet part, loaded on first use by napplet.js
- * (ADR-0006). Same sandbox and rules as napplet.js. GPL-3.0-or-later. */
+/* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('circle', function (K) {
   'use strict';
   var S = K.S, btn = K.btn, h = K.h, lay = K.lay, noteCard = K.noteCard, prof = K.prof, ranked = K.ranked, render = K.render, renderPanel = K.renderPanel, signalPill = K.signalPill, story = K.story, V = K.V;
@@ -18,7 +17,5 @@ HibikiNap.def('circle', function (K) {
     V.pg.appendChild(lay(feed, V.panel));
     renderPanel();
   }
-
-  // A shared link becomes a "story": picking it shows the TL;DR panel.
   return { circlePage: circlePage };
 });
