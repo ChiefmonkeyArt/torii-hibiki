@@ -45,8 +45,8 @@ envval() { [[ -f "$2" ]] && sed -n "s/^$1=//p" "$2" | tail -n1 | tr -d "\"' \r" 
 [[ $EUID -eq 0 ]] || die "run with sudo"
 
 # ---- preflight -------------------------------------------------------------
-for f in VERSION web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js \
-         service/package.json service/package-lock.json service/src/server.mjs service/src/eventdb.mjs service/src/schema.mjs service/src/compact.mjs service/src/links.mjs; do
+for f in VERSION web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js web/signer.js web/qr.mjs \
+         service/package.json service/package-lock.json service/src/server.mjs service/src/eventdb.mjs service/src/schema.mjs service/src/compact.mjs service/src/links.mjs service/src/signerhop.mjs; do
   [[ -f "$SRC/$f" && ! -L "$SRC/$f" ]] || die "missing or symlinked $f"
 done
 for f in "$SRC"/web/sec-*.js; do [[ -f "$f" && ! -L "$f" ]] || die "missing or symlinked napplet part ${f#$SRC/}"; done
@@ -146,6 +146,7 @@ HIBIKI_PORT=${PORT}
 HIBIKI_DATA=${DATA_DIR}
 HIBIKI_ORIGIN=${ORIGIN}
 HIBIKI_PRIMARY_RELAY=${HIBIKI_PRIMARY_RELAY-$(envval HIBIKI_PRIMARY_RELAY "$ENV_FILE")}
+HIBIKI_SIGNER_RELAYS=${HIBIKI_SIGNER_RELAYS-$(envval HIBIKI_SIGNER_RELAYS "$ENV_FILE")}
 ENV
 ENV_BACKUP=""
 if [[ -f "$ENV_FILE" ]]; then ENV_BACKUP="$(mktemp)"; cp -p "$ENV_FILE" "$ENV_BACKUP"; fi

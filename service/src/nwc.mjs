@@ -7,8 +7,8 @@ import { verifyEvent } from 'nostr-tools/pure';
 import { FetchError } from './safefetch.mjs';
 
 const HEX64 = /^[0-9a-f]{64}$/;
-const clean = ({ id, pubkey, created_at, kind, tags, content, sig }) => ({ id, pubkey, created_at, kind, tags, content, sig });
-const valid = (ev) => { try { return verifyEvent(clean(ev)); } catch { return false; } };
+export const clean = ({ id, pubkey, created_at, kind, tags, content, sig }) => ({ id, pubkey, created_at, kind, tags, content, sig });
+export const valid = (ev) => { try { return verifyEvent(clean(ev)); } catch { return false; } };
 
 /** Public wss relays only: no IP literals, no local names, no credentials. */
 export function relayOk(u) {

@@ -1,4 +1,4 @@
-/* shell.js — Hibiki trusted shell. Owns sign-in (NIP-07 + NIP-98), all
+/* shell.js — Hibiki trusted shell. Owns sign-in (NIP-07 or NIP-46, + NIP-98), all
  * network calls, signing and the confirm-before-publish dialog. The feed UI
  * runs in a sandboxed napplet that cannot reach the network; it asks the
  * shell for data over postMessage (feed.* namespace). GPL-3.0-or-later. */
@@ -29,7 +29,7 @@
     if (opts.method === 'POST') h['x-hibiki'] = '1';
     if (opts.body) h['content-type'] = 'application/json';
     if (opts.auth) h.authorization = opts.auth;
-    return fetch(API + path, { method: opts.method || 'GET', headers: h, body: opts.body, credentials: 'same-origin', cache: 'no-store' })
+    return fetch(API + path, { method: opts.method || 'GET', headers: h, body: opts.body, keepalive: opts.keepalive, credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || ('HTTP ' + r.status)); e.status = r.status; throw e; } return j; }); });
   }
 
@@ -40,29 +40,43 @@
   }
   function note(t) { $('gate-note').textContent = t || ''; }
 
-  function showGate() {
+  // Crypto for remote signers and the wallet (web/nwc.js), loaded on first use.
+  var lib = null;
+  function loadLib() {
+    return lib || (lib = new Promise(function (res, rej) {
+      var s = document.createElement('script'), bad = function () { lib = null; rej(new Error('the signing code did not load')); };
+      s.src = 'nwc.js'; s.onload = function () { window.HibikiNWC ? res(window.HibikiNWC) : bad(); }; s.onerror = bad;
+      document.head.appendChild(s);
+    }));
+  }
+  var remote = window.HibikiSigner({ call: call, store: store, lib: loadLib, owner: function () { return me && me.owner; }, relays: function () { return me.signerRelays; },
+    auth: function (url) { if (/^https:\/\//.test(url)) ask({ title: 'Your signer needs you to confirm', body: url, sub: 'It asked Hibiki to open this page.', yes: 'Open page' }).then(function () { window.open(url, '_blank', 'noopener,noreferrer'); }, function () {}); } });
+  // The signer in use: the one paired on this device, else the browser extension.
+  function nostr() { return remote.paired() ? remote.api : window.nostr; }
+
+  function showGate(why) {
     gate.hidden = false; frame.hidden = true;
-    var act = $('gate-action'); act.textContent = '';
-    if (window.nostr && window.nostr.signEvent) {
-      act.appendChild(button('Sign in with your Nostr signer', 'p', signIn));
-      note(me && me.profile ? 'This Hibiki belongs to ' + me.profile.name + '.' : '');
-    } else {
-      act.appendChild(button('Check again', '', function () { boot(); }));
-      note('To sign in, add a Nostr signer extension to this browser (for example Alby or nos2x), then press Check again. Remote signers (NIP-46) are coming next.');
-    }
+    var act = $('gate-action'), box = document.createElement('div'); act.textContent = '';
+    var apps = function () { act.textContent = ''; act.appendChild(box); remote.gate(box, note, signIn); };
+    var ext = window.nostr && window.nostr.signEvent;
+    if (!remote.paired() && !ext) return apps();
+    if (remote.paired()) act.appendChild(button('Sign in with your signer app', 'p', signIn));
+    if (ext) act.appendChild(button('Sign in with your browser extension', remote.paired() ? '' : 'p', function () { remote.forget(); signIn(); }));
+    act.appendChild(button(remote.paired() ? 'Connect another signer' : 'Use a signer app', '', function () { remote.forget(); apps(); }));
+    note(why || (me && me.profile ? 'This Hibiki belongs to ' + me.profile.name + '.' : ''));
   }
 
   function signIn() {
     note('Waiting for your signer…');
     var url = location.origin + API + 'login';
-    Promise.resolve(window.nostr.signEvent({ kind: 27235, created_at: Math.floor(Date.now() / 1000), tags: [['u', url], ['method', 'POST']], content: '' }))
+    sign(27235, [['u', url], ['method', 'POST']])
       .then(function (ev) {
         var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(ev))));
         return call('login', { method: 'POST', auth: 'Nostr ' + b64 });
       })
-      .then(function () { boot(); })
+      .then(function () { if (remote.paired()) remote.settle(); boot(); })
       .catch(function (e) {
-        note(/owner/.test(e.message) && me ? 'That key is not the owner of this node. Sign in as ' + me.profile.name + '.' : 'Sign-in failed: ' + e.message);
+        showGate(/owner/.test(e.message) && me ? 'That key is not the owner of this node. Sign in as ' + me.profile.name + '.' : 'Sign-in failed: ' + e.message);
       });
   }
 
@@ -96,7 +110,7 @@
     confirmQ = p.catch(function () {});
     return p;
   }
-  function sign(kind, tags, content) { return window.nostr.signEvent({ kind: kind, created_at: Math.floor(Date.now() / 1000), tags: tags || [], content: content || '' }); }
+  function sign(kind, tags, content) { return Promise.resolve(nostr()).then(function (n) { return n.signEvent({ kind: kind, created_at: Math.floor(Date.now() / 1000), tags: tags || [], content: content || '' }); }); }
   function confirmPublish(draft) {
     // Likes can skip the dialog once the owner opts out (re-enable on the Signal page).
     return ask({ title: draft.title || 'Publish to Nostr?', body: draft.preview || draft.content || '', meta: 'kind ' + draft.kind + (draft.tags && draft.tags.length ? ' · ' + draft.tags.length + ' tags' : ''), skip7: draft.kind === 7, skip: draft.kind === 7 && store.get('skip7', false) })
@@ -109,7 +123,7 @@
   // owner's own limits, and only behind the shell's 3 s Undo toast; the
   // amount is the shell's own tap amount, never the napplet's.
   var HEX = /^[0-9a-f]{64}$/;
-  var wallet = window.HibikiWallet ? window.HibikiWallet({ call: call, store: store, sign: sign, owner: function () { return me && me.owner; }, push: function (s) { send('feed.walletstate', s); } }) : null;
+  var wallet = window.HibikiWallet ? window.HibikiWallet({ call: call, store: store, sign: sign, lib: loadLib, nostr: nostr, owner: function () { return me && me.owner; }, push: function (s) { send('feed.walletstate', s); } }) : null;
   function zapInfo(d, sats) {
     return call('zap/info/' + d.pubkey).then(function (info) {
       if (sats < info.min || sats > info.max) throw new Error('their wallet takes ' + info.min.toLocaleString() + ' to ' + info.max.toLocaleString() + ' sats');
@@ -172,7 +186,7 @@
       case 'feed.note': if (/^[0-9a-f]{64}$/.test(d.id)) reply(m.id, call('note/' + d.id)); break;
       case 'feed.link': reply(m.id, call('link?url=' + encodeURIComponent(d.url || '') + '&sig=' + encodeURIComponent(d.sig || ''))); break;
       case 'feed.author': if (HEX.test(d.pk || '')) reply(m.id, call('author/' + d.pk + (d.live ? '?live=1' : ''))); break;
-      case 'feed.zap': if (window.nostr) reply(m.id, zap(d)); else send('feed.error', { message: 'no signer' }, m.id); break;
+      case 'feed.zap': if (nostr()) reply(m.id, zap(d)); else send('feed.error', { message: 'no signer' }, m.id); break;
       case 'feed.zapcheck': if (HEX.test(d.req || '')) reply(m.id, call('zap/receipt/' + d.req)); break;
       case 'feed.lightning': if (INVOICE.test(d.pr || '')) window.open('lightning:' + d.pr, '_blank', 'noopener,noreferrer'); break;
       case 'feed.copy':
@@ -191,13 +205,13 @@
       case 'feed.onboarded': store.set('onboarded', true); break;
       case 'feed.settheme': store.set('theme', d.theme === 'dark' || d.theme === 'light' ? d.theme : 'auto'); send('feed.theme', { theme: theme() }); break;
       case 'feed.propose':
-        if (!KINDS[d.kind] || !window.nostr) { send('feed.error', { message: 'not allowed' }, m.id); break; }
+        if (!KINDS[d.kind] || !nostr()) { send('feed.error', { message: KINDS[d.kind] ? 'no signer on this device. Sign out, then sign in again' : 'not allowed' }, m.id); break; }
         reply(m.id, confirmPublish(d));
         break;
       case 'feed.open':
         if (/^https:\/\//.test(d.url || '')) window.open(d.url, '_blank', 'noopener,noreferrer');
         break;
-      case 'feed.logout': call('logout', { method: 'POST' }).then(function () { location.reload(); }); break;
+      case 'feed.logout': remote.end().then(function () { return call('logout', { method: 'POST' }); }).then(function () { location.reload(); }); break;
     }
   }
   window.addEventListener('message', onMessage);

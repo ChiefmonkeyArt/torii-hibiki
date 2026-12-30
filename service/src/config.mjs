@@ -38,6 +38,8 @@ export function loadConfig(env = process.env) {
     // Empty (the default, ADR-0007): the owner's relays, then the index relays.
     primaryRelay: list(env.HIBIKI_PRIMARY_RELAY, '')[0] || '',
     indexRelays: list(env.HIBIKI_INDEX_RELAYS, 'wss://purplepag.es wss://relay.damus.io wss://nos.lol'),
+    // Relays named in sign-in links (ADR-0008): independent, none owned by a signer.
+    signerRelays: list(env.HIBIKI_SIGNER_RELAYS || undefined, 'wss://nos.lol wss://nostr.mom wss://relay.ditto.pub').slice(0, 4),
     origin: (env.HIBIKI_ORIGIN || '').replace(/\/+$/, ''), // e.g. https://hibiki.example.com
     basePath: '/hibiki',
     imgBackend: ['auto', 'sharp', 'vips', 'copy'].includes(env.HIBIKI_IMG_BACKEND) ? env.HIBIKI_IMG_BACKEND : 'auto',

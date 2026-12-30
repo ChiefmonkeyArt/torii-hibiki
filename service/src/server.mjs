@@ -18,8 +18,9 @@ import { makeLinks } from './links.mjs';
 import { verifyNip98, checkPublish } from './auth.mjs';
 import { FetchError } from './safefetch.mjs';
 import { makeNwc } from './nwc.mjs';
+import { makeSignerHop, visitor } from './signerhop.mjs';
 import { makeZaps } from './zap.mjs';
-import { encodeQR } from './qr.mjs';
+import { encodeQR } from '../../web/qr.mjs';
 
 export const VERSION = fs.readFileSync(new URL('../../VERSION', import.meta.url), 'utf8').trim();
 
@@ -40,8 +41,18 @@ export function createApp(cfg, deps = {}) {
   const feed = makeFeed({ cfg, store, ingest, signer, links });
   const zaps = makeZaps({ cfg, ingest, store, get: deps.zapGet });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
+  const hop = makeSignerHop({ connect: deps.signerConnect });
   const seen = new Map();
-  const loginTries = new Map();
+  const tries = new Map();
+  // At most `max` tries a minute per visitor; finished entries are swept so the map stays small.
+  const tooFast = (what, ip, max) => {
+    const k = what + visitor(ip), at = Date.now();
+    if (tries.size > 500) for (const [x, t] of tries) if (at - t[t.length - 1] > 60000) tries.delete(x);
+    const recent = (tries.get(k) || []).filter((x) => at - x < 60000);
+    if (recent.length >= max) return true;
+    tries.set(k, [...recent, at]);
+    return false;
+  };
   const B = cfg.basePath;
 
   const json = (res, code, obj, extra = {}) => {
@@ -51,6 +62,7 @@ export function createApp(cfg, deps = {}) {
   };
   const cookie = (req) => /(?:^|;\s*)hibiki_s=([^;]+)/.exec(req.headers.cookie || '')?.[1];
   const authed = (req) => (cfg.dev && req.socket.remoteAddress === '127.0.0.1' && !req.headers['x-forwarded-for']) || signer.verifySession(cookie(req)) === cfg.owner;
+  const ipOf = (req) => String(req.headers['x-real-ip'] || req.socket.remoteAddress);
   async function body(req, cap = 70 * 1024) {
     let n = 0; const c = [];
     for await (const b of req) { n += b.length; if (n > cap) throw new FetchError('body too large', 413); c.push(b); }
@@ -63,18 +75,24 @@ export function createApp(cfg, deps = {}) {
     if (post && req.headers['x-hibiki'] !== '1') return json(res, 403, { error: 'missing x-hibiki header' });
     if (route === 'health') return json(res, 200, { ok: true, version: VERSION, sync: ingest.state.lastSync, follows: ingest.graph.follows.size, img: imgBackend, error: ingest.state.lastError });
     if (route === 'login' && post) {
-      const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress);
-      const t = loginTries.get(ip) || [];
-      const recent = t.filter((x) => Date.now() - x < 60000);
-      if (recent.length >= 10) return json(res, 429, { error: 'slow down' });
-      loginTries.set(ip, [...recent, Date.now()]);
+      if (tooFast('login', ipOf(req), 10)) return json(res, 429, { error: 'slow down' });
       const r = verifyNip98(req.headers.authorization, { url: `${cfg.origin}${B}/api/login`, method: 'POST', owner: cfg.owner, seen });
       if (!r.ok) return json(res, 401, { error: r.why });
       const secure = cfg.origin.startsWith('https://') ? '; Secure' : '';
       return json(res, 200, { ok: true }, { 'set-cookie': `hibiki_s=${signer.session(r.pubkey)}; HttpOnly; SameSite=Strict; Path=${B}/; Max-Age=2592000${secure}` });
     }
     if (route === 'logout' && post) return json(res, 200, { ok: true }, { 'set-cookie': `hibiki_s=; HttpOnly; SameSite=Strict; Path=${B}/; Max-Age=0` });
-    if (route === 'me') return json(res, 200, { owner: cfg.owner, signedIn: authed(req), profile: feed.profile(cfg.owner), version: VERSION });
+    if (route === 'me') return json(res, 200, { owner: cfg.owner, signedIn: authed(req), profile: feed.profile(cfg.owner), version: VERSION, signerRelays: cfg.signerRelays });
+    // Remote signers (NIP-46, ADR-0008): open to visitors, because pairing comes before sign-in.
+    if (route.startsWith('signer/') && post) {
+      const own = authed(req), ip = ipOf(req);
+      try {
+        const b = await body(req, 100 * 1024);
+        if (route === 'signer/open') return !own && tooFast('open', ip, 12) ? json(res, 429, { error: 'slow down' }) : json(res, 200, await hop.open(b || {}, { owner: own, ip }));
+        if (route === 'signer/send') return json(res, 200, await hop.send(b?.tok, b?.ev, own));
+        if (route === 'signer/poll') return json(res, 200, await hop.poll(b?.tok, Number(b?.after) || 0, own));
+      } catch (e) { if (!e.status && !(e instanceof SyntaxError)) throw e; return json(res, e.status || 400, { error: e.status ? e.message : 'bad request' }); }
+    }
     if (!authed(req)) return json(res, 401, { error: 'sign in as the owner of this node' });
 
     if (route === 'feed') return json(res, 200, feed.section(q.get('section') || 'today'));
@@ -154,7 +172,7 @@ export function createApp(cfg, deps = {}) {
   }
 
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 10000 }, handle);
-  return { server, store, ingest, feed, signer, handle, close() { ingest.stop(); server.close(); try { db.close(); } catch {} } };
+  return { server, store, ingest, feed, signer, handle, close() { ingest.stop(); hop.close(); server.close(); try { db.close(); } catch {} } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -1,3 +1,4 @@
+.gate[hidden]{display:none}
 .gate{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
 .gate-card{max-width:520px;width:100%;padding:36px 34px;text-align:left}
 .gate-mark{width:64px;height:64px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#fff;background:linear-gradient(135deg,var(--a),#6366f1);box-shadow:0 10px 30px color-mix(in srgb,var(--a) 40%,transparent)}
@@ -26,3 +27,15 @@ textarea.zin{resize:vertical;word-break:break-all;margin:6px 0 10px}
 @keyframes ztin{from{opacity:0;transform:translateY(8px)}}
 @keyframes ztbar{to{transform:scaleX(0)}}
 @media(prefers-reduced-motion:reduce){.zt,.zt i{animation:none}}
+#gate-action>div{width:100%}
+.stack{display:grid;gap:10px}.stack .btn{min-height:46px;font-size:15px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.txt{padding:10px;border:0;background:none;color:var(--tx2);text-decoration:underline;font:inherit;cursor:pointer}
+#gate-note{margin:14px 0 0;font-size:13px;color:var(--tx2)}
+.gate-wait{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;background:var(--gl2);border:1px solid var(--bd2)}
+.gate-wait i{flex:none;width:22px;height:22px;border-radius:50%;border:3px solid var(--bd2);border-top-color:var(--a);animation:gspin 1s linear infinite}
+.gate-qr{display:block;width:min(300px,100%);margin:0 auto;border-radius:14px;background:#fff;fill:#000}
+.stack .zin{font-size:16px;margin:0}
+@keyframes gspin{to{transform:rotate(1turn)}}
+@media(max-width:520px){.gate{padding:14px}.gate-card{padding:24px 22px}.gate-points{display:none}}
+@media(prefers-reduced-motion:reduce){.gate-wait i{animation:none}}
+.gate-card:has(.gate-wait) .gate-points{display:none}
