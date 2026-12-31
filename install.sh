@@ -46,7 +46,7 @@ envval() { [[ -f "$2" ]] && sed -n "s/^$1=//p" "$2" | tail -n1 | tr -d "\"' \r" 
 
 # ---- preflight -------------------------------------------------------------
 for f in VERSION web/icon.svg web/icon-180.png web/welcome.webp web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js web/signer.js web/qr.mjs \
-         service/package.json service/package-lock.json service/src/server.ts service/src/eventdb.ts service/src/schema.ts service/src/compact.ts service/src/links.ts service/src/signerhop.ts service/src/imgworker.ts service/src/emoji.ts service/src/emoji.json; do
+         service/package.json service/package-lock.json service/src/server.ts service/src/eventdb.ts service/src/schema.ts service/src/compact.ts service/src/links.ts service/src/signerhop.ts service/src/imgworker.ts service/src/emoji.ts service/src/podcasts.ts service/src/emoji.json; do
   [[ -f "$SRC/$f" && ! -L "$SRC/$f" ]] || die "missing or symlinked $f"
 done
 for f in "$SRC"/web/stickers/*.webp; do [[ -f "$f" && ! -L "$f" ]] || die "missing or symlinked sticker ${f#$SRC/}"; done

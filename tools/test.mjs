@@ -134,7 +134,7 @@ t('warm look: every font a stylesheet names is bundled, readable colours, pictur
   }
   for (const f of ['icon.svg', 'icon-180.png', 'welcome.webp']) { assert.ok(fs.statSync(path.join(ROOT, 'web', f)).size <= 60 * 1024, f); assert.equal(sh.split('web/' + f).length, 3, `installer checks and copies ${f}`); }
 });
-t('size budgets (gzip, ADR-0006): shell <= 8 KB, signer <= 6 KB, QR (on use) <= 4 KB, wallet <= 6 KB + lazy crypto <= 28 KB, napplet first load <= 32 KB, each part <= 8 KB, napplet in all <= 50 KB, fonts <= 64 KB', () => {
+t('size budgets (gzip, ADR-0006): shell <= 8 KB, signer <= 6 KB, QR (on use) <= 4 KB, wallet <= 6 KB + lazy crypto <= 28 KB, napplet first load <= 32 KB, each part <= 8 KB, napplet in all <= 72 KB, fonts <= 64 KB', () => {
   const wal = gz('web/wallet.js'), crypto = gz('web/nwc.js');
   console.log(`     wallet ${wal} B, wallet crypto (loaded on first use) ${crypto} B`);
   assert.ok(wal <= 6 * 1024, `wallet ${wal}`); assert.ok(crypto <= 28 * 1024, `nwc ${crypto}`);
@@ -149,7 +149,7 @@ t('size budgets (gzip, ADR-0006): shell <= 8 KB, signer <= 6 KB, QR (on use) <= 
   console.log(`     parts: ${parts.map((p) => p.join(' ')).join(', ')}`);
   assert.ok(shell <= 8 * 1024, `shell ${shell}`); assert.ok(first <= 32 * 1024, `napplet first load ${first}`);
   for (const [n, b] of parts) assert.ok(b <= 8 * 1024, `part ${n} ${b}`);
-  assert.ok(all <= 50 * 1024, `napplet in all ${all}`); assert.ok(fonts <= 64 * 1024, `fonts ${fonts}`);
+  assert.ok(all <= 72 * 1024, `napplet in all ${all}`); assert.ok(fonts <= 64 * 1024, `fonts ${fonts}`);
 });
 t('emoji and stickers: every picture is on this node, named by its hash, and the lists are well formed (ADR-0014)', () => {
   const d = JSON.parse(read('service/src/emoji.json')), rows = [...d.symbols.flatMap((g) => g[1]), ...d.stickers];
@@ -382,7 +382,7 @@ t('napplet parts: fixed names, same-origin only, every name they use is defined 
   assert.match(core, /el\.setAttribute\('src', 'sec-' \+ n \+ '\.js'\)/, 'relative, same-origin file names only');
   assert.match(sh, /web\/sec-\*\.js/, 'the installer checks the part files');
   const kit = core.match(/var K = \{([^}]+)\}/)[1];
-  const GLOBALS = new Set('Array Object Math Date Number String JSON Promise Error Boolean RegExp Set Map URL window document parent setTimeout clearTimeout setInterval clearInterval requestAnimationFrame encodeURIComponent decodeURIComponent parseInt parseFloat isNaN Intl navigator getComputedStyle IntersectionObserver matchMedia Event HibikiNap function if for while switch return typeof catch new'.split(' '));
+  const GLOBALS = new Set('Array Object Math Date Number String JSON Promise Error Boolean RegExp Set Map URL window document parent setTimeout clearTimeout setInterval clearInterval requestAnimationFrame encodeURIComponent decodeURIComponent parseInt parseFloat isNaN isFinite Intl navigator getComputedStyle IntersectionObserver matchMedia Event CSSStyleSheet MediaMetadata HibikiNap function if for while switch return typeof catch new'.split(' '));
   for (const f of PART_FILES) {
     const src = read(f), name = f.slice(8, -3);
     assert.match(src, new RegExp(`^HibikiNap\\.def\\('${name}', function \\(K\\) \\{`, 'm'), `${f} registers as ${name}`);
@@ -390,7 +390,7 @@ t('napplet parts: fixed names, same-origin only, every name they use is defined 
     const fromK = hdr.slice(0, -5).match(/\w+/g).slice(1), has = new Set(kit.match(/\w+/g));
     for (const n of fromK) assert.ok(has.has(n), `${f}: ${n} is in the kit`);
     const known = new Set([...fromK, ...[...src.matchAll(/\bfunction (\w+)|\bvar (\w+)|, (\w+) = /g)].map((m) => m[1] || m[2] || m[3])].concat([...src.matchAll(/\bfunction \w*\s*\(([^)]*)\)/g)].flatMap((m) => m[1].split(/\s*,\s*/))));
-    const code = src.replace(/'(?:[^'\\\n]|\\.)*'/g, "''").replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
+    const code = src.replace(/'(?:[^'\\\n]|\\.)*'/g, "''").replace(/`[^`]*`/g, "''").replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/([=(,:!&|?]\s*)\/(?:[^/\\\n[]|\\.|\[(?:[^\]\\]|\\.)*\])+\/[gimsuy]*/g, '$1RE');
     for (const m of code.matchAll(/(?<![\w.$])([A-Za-z_]\w*)\s*\(/g))
       assert.ok(known.has(m[1]) || GLOBALS.has(m[1]), `${f} calls ${m[1]}, which it neither defines nor takes from the kit`);

@@ -21,6 +21,7 @@ import { makeNwc } from './nwc.ts';
 import { makeSignerHop, visitor } from './signerhop.ts';
 import { makeZaps } from './zap.ts';
 import { makeEmoji } from './emoji.ts';
+import { makePodcasts } from './podcasts.ts';
 import { encodeQR } from '../../web/qr.mjs';
 import type { Config, Imager, Ingest, Links, Log, Store } from './types.ts';
 
@@ -51,6 +52,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   const feed = makeFeed({ cfg, store, ingest, signer, links });
   const emoji = makeEmoji({ cfg, ingest, store: db, signer, profile: feed.profile, log });
   const zaps = makeZaps({ cfg, ingest, store: db, get: deps.zapGet });
+  const pods = makePodcasts({ file: path.join(cfg.dataDir, 'podcasts.db'), signer, cache, log });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
   const hop = makeSignerHop({ connect: deps.signerConnect });
   const seen = new Map<string, number>();
@@ -164,6 +166,11 @@ export function createApp(cfg: Config, deps: Deps = {}) {
         return json(res, 200, q.has('q') ? await emoji.find(q.get('q')) : await emoji.all());
       } catch (e) { if (!e.status) throw e; return json(res, e.status, { error: e.message }); }
     }
+    // Podcasts (ADR-0019): shows, episodes, queue, favourites and places.
+    if (route === 'pod') {
+      try { return json(res, 200, post ? await pods.act(await body(req, 1024 * 1024)) : await pods.view(q)); }
+      catch (e) { log('podcast', e.message); return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
+    }
     // Zaps (NIP-57): look up, then fetch and check an invoice for an owner-signed request.
     if ((m = /^zap\/info\/([0-9a-f]{64})$/.exec(route))) {
       try { return json(res, 200, await zaps.describe(m[1])); }
@@ -213,7 +220,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   }
 
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 10000 }, handle);
-  return { server, store, ingest, feed, signer, handle, close() { ingest.stop(); hop.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
+  return { server, store, ingest, feed, signer, pods, handle, close() { ingest.stop(); try { pods.close(); } catch {} hop.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -225,5 +232,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const warm = () => { try { app.feed.warmLinks(); } catch (e) { console.log('links warm', e.message); } };
   setTimeout(warm, 90000).unref();
   setInterval(warm, cfg.syncMinutes * 60000).unref();
+  // Podcast feeds, one at a time, hourly; an unchanged feed is not downloaded.
+  const feeds = () => { app.pods.tick().catch((e) => console.log('podcasts', e.message)); };
+  setTimeout(feeds, 60000).unref();
+  setInterval(feeds, 15 * 60000).unref();
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { app.close(); process.exit(0); });
 }
