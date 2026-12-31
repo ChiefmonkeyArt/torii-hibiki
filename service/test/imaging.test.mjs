@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { sniff, stripJpeg, stripPng, stripWebp, loadImager, VIPS_PATHS } from '../src/imaging.mjs';
+import { sniff, stripJpeg, stripPng, stripWebp, loadImager, VIPS_PATHS } from '../src/imaging.ts';
 
 const seg = (m, data) => { const b = Buffer.alloc(4 + data.length); b[0] = 0xff; b[1] = m; b.writeUInt16BE(data.length + 2, 2); Buffer.from(data).copy(b, 4); return b; };
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe0, 'JFIF\0'), seg(0xe1, 'Exif\0\0GPS-SECRET'), seg(0xed, 'Photoshop IPTC'), seg(0xfe, 'comment'), seg(0xe2, 'ICC_PROFILE\0'), seg(0xdb, 'qt'), Buffer.from([0xff, 0xda, 0, 2, 1, 2, 3, 0xff, 0xd9])]);

@@ -1,14 +1,14 @@
-// imgcache.mjs — size-capped on-disk LRU for re-encoded images and link
+// imgcache.ts — size-capped on-disk LRU for re-encoded images and link
 // previews. Keys are sha256 of the signed path; access time is the mtime.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-export function makeCache(dir, capBytes) {
+export function makeCache(dir: string, capBytes: number) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const file = (key) => path.join(dir, crypto.createHash('sha256').update(key).digest('hex'));
-  let total = null, sweeping = false;
+  const file = (key: string) => path.join(dir, crypto.createHash('sha256').update(key).digest('hex'));
+  let total: number | null = null, sweeping = false;
   async function size() {
     let n = 0;
     for (const f of await fsp.readdir(dir)) { try { n += (await fsp.stat(path.join(dir, f))).size; } catch {} }
@@ -17,7 +17,7 @@ export function makeCache(dir, capBytes) {
   async function sweep() {
     if (sweeping) return; sweeping = true;
     try {
-      const items = /** @type {[string, number, number][]} */ ([]);
+      const items: [string, number, number][] = [];
       for (const f of await fsp.readdir(dir)) {
         try { const s = await fsp.stat(path.join(dir, f)); items.push([f, s.mtimeMs, s.size]); } catch {}
       }
@@ -31,7 +31,7 @@ export function makeCache(dir, capBytes) {
     } finally { sweeping = false; }
   }
   return {
-    async get(key) {
+    async get(key: string) {
       const f = file(key);
       try {
         const buf = await fsp.readFile(f);
@@ -40,7 +40,7 @@ export function makeCache(dir, capBytes) {
       } catch { return null; }
     },
     /** An open file, its size and its first bytes, for sending without reading it all; null if not cached. */
-    async open(key) {
+    async open(key: string) {
       const f = file(key);
       try {
         const fh = await fsp.open(f), head = Buffer.alloc(12);
@@ -49,7 +49,7 @@ export function makeCache(dir, capBytes) {
         return { head, size: (await fh.stat()).size, stream: () => fh.createReadStream({ start: 0, highWaterMark: 16384 }), close: () => fh.close() };
       } catch { return null; }
     },
-    async put(key, buf) {
+    async put(key: string, buf: Buffer) {
       const f = file(key), tmp = `${f}.${process.pid}.tmp`;
       await fsp.writeFile(tmp, buf, { mode: 0o600 });
       await fsp.rename(tmp, f);

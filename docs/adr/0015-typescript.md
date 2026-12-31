@@ -2,7 +2,7 @@
 
 - **Status:** Accepted. The owner approved it on 30 December 2026
 - **Date:** 2026-12-30
-- **Ships in:** two small releases. Release A is v0.2.25; Release B is numbered when it is ready
+- **Ships in:** two small releases. Release A is v0.2.25; Release B is v0.2.28
 
 ## Why
 
@@ -39,3 +39,13 @@ The service has 21 files and about 2,950 lines. v0.2.24 checked with TypeScript 
 Release A adds comments only: the built service has the same code, piece by piece, as v0.2.24. Only comments and the brackets around them differ.
 
 The check found one real fault, left as it is because this release changes nothing that runs. `nwcTransport.listen` in `ingest.mjs` waits for an `EOSE` message before it sends a wallet request, but a subscription through the pool never passes that message on. Every wallet request therefore waits for the 2.5 second fallback. Asking each relay directly gave the answer in 0.06 to 0.57 seconds on two public relays. Fixed in v0.2.26, a release of its own.
+
+## What Release B changed
+
+All 21 service files are `.ts` and pass the strict check. Shared shapes are in `service/src/types.ts`. Older decisions still name the files with their `.mjs` endings.
+
+One thing works differently on a server. The picture worker and the store clean-up used to run straight from their source files. An older Node cannot read TypeScript, so both are now built beside the service, and a server runs no code from `src`; it only reads `emoji.json` there. A server still needs only Node 22.13; running the tests or the source needs 22.18.
+
+The built service was compared with v0.2.27 line by line. Apart from comments and the worker's new address, about ten small lines are written differently to satisfy the checker, and each does the same thing. Both builds were then given the same store of 9,004 real public events with the clock held still: all 265 feed outputs, from whole sections to single threads and profiles, were identical byte for byte.
+
+The strict check found no new faults. Reading the wallet code for it did turn up one slow case, left alone here and listed in the to-do file: a request that every wallet relay refuses still waits its full 45 seconds.

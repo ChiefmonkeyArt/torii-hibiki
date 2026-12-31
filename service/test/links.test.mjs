@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventStore } from 'applesauce-core';
 import { generateSecretKey, getPublicKey, finalizeEvent } from 'nostr-tools/pure';
-import { HibikiEventDatabase } from '../src/eventdb.mjs';
-import { hostKind, storyKey, sameSite, siteOf, classify, canonicalOf, makeLinks } from '../src/links.mjs';
-import { makeFeed, commentLen, slugTitle, Rank, headWords, sameEvent } from '../src/feed.mjs';
-import { makeSigner } from '../src/signer.mjs';
-import { parseOg, ytId, limit, makeProxies, cleanTitle } from '../src/proxy.mjs';
+import { HibikiEventDatabase } from '../src/eventdb.ts';
+import { hostKind, storyKey, sameSite, siteOf, classify, canonicalOf, makeLinks } from '../src/links.ts';
+import { makeFeed, commentLen, slugTitle, Rank, headWords, sameEvent } from '../src/feed.ts';
+import { makeSigner } from '../src/signer.ts';
+import { parseOg, ytId, limit, makeProxies, cleanTitle } from '../src/proxy.ts';
 
 test('host kinds: videos, code, social, shops and shorteners are known without a fetch', () => {
   assert.equal(hostKind('https://www.youtube.com/watch?v=x'), 'video');

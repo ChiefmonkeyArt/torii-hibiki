@@ -1,20 +1,20 @@
-// config.mjs — environment parsing. All settings come from /etc/hibiki/hibiki.env
+// config.ts — environment parsing. All settings come from /etc/hibiki/hibiki.env
 // (written by install.sh) or the process environment in development.
 import { nip19 } from 'nostr-tools';
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
-export function decodePubkey(v) {
-  v = String(v || '').trim();
+export function decodePubkey(value: string | undefined) {
+  const v = String(value || '').trim();
   if (HEX64.test(v)) return v;
   if (v.startsWith('npub1')) {
-    const d = nip19.decode(/** @type {string} */ (v));
+    const d = nip19.decode(v);
     if (d.type === 'npub' && HEX64.test(d.data)) return d.data;
   }
   return null;
 }
 
-function list(v, dflt) {
+function list(v: string | undefined, dflt: string) {
   const out = String(v ?? dflt).split(/[\s,]+/).filter(Boolean);
   for (const u of out) if (!/^wss?:\/\/[^\s/]+/.test(u)) throw new Error(`bad relay url ${u}`);
   return out;
@@ -44,7 +44,7 @@ export function loadConfig(env = process.env) {
     signerRelays: list(env.HIBIKI_SIGNER_RELAYS || undefined, 'wss://relay.ditto.pub wss://offchain.pub wss://relay.nostr.net').slice(0, 4),
     origin: (env.HIBIKI_ORIGIN || '').replace(/\/+$/, ''), // e.g. https://hibiki.example.com
     basePath: '/hibiki',
-    imgBackend: ['auto', 'sharp', 'vips', 'copy'].includes(env.HIBIKI_IMG_BACKEND) ? env.HIBIKI_IMG_BACKEND : 'auto',
+    imgBackend: ['auto', 'sharp', 'vips', 'copy'].includes(env.HIBIKI_IMG_BACKEND!) ? env.HIBIKI_IMG_BACKEND : 'auto',
     imgCacheBytes: Number(env.HIBIKI_IMG_CACHE_MB || 512) * 1024 * 1024,
     retainDays: Number(env.HIBIKI_RETAIN_DAYS || 14),
     engageDays: Number(env.HIBIKI_ENGAGE_DAYS || 7), // others' reactions, reposts, zap receipts (ADR-0004)

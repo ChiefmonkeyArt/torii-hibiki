@@ -22,9 +22,9 @@ globalThis.WebSocket = class extends EventTarget {
   close() { this.readyState = 3; }
 };
 const { EventStore } = await import('applesauce-core');
-const { HibikiEventDatabase } = await import('../src/eventdb.mjs');
-const { makeIngest } = await import('../src/ingest.mjs');
-const { parseProfile } = await import('../src/nostr.mjs');
+const { HibikiEventDatabase } = await import('../src/eventdb.ts');
+const { makeIngest } = await import('../src/ingest.ts');
+const { parseProfile } = await import('../src/nostr.ts');
 
 const now = Math.floor(Date.now() / 1000);
 const person = () => { const sk = generateSecretKey(); return { pk: getPublicKey(sk), ev: (kind, tags = [], content = '', ago = 60) => finalizeEvent({ kind, tags, content, created_at: now - ago }, sk) }; };

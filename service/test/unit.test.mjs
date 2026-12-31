@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateSecretKey, getPublicKey, finalizeEvent } from 'nostr-tools/pure';
-import { isRootNote, replyRefs, extract, zapSats, cleanUrl, parseProfile } from '../src/nostr.mjs';
-import { isPublicIp, checkUrl } from '../src/safefetch.mjs';
-import { makeSigner } from '../src/signer.mjs';
-import { verifyNip98, checkPublish } from '../src/auth.mjs';
-import { chooseRelays, writeRelays } from '../src/ingest.mjs';
-import { parseOg } from '../src/proxy.mjs';
-import { Rank, spamScore, orderReplies, replyScore } from '../src/feed.mjs';
-import { summarize, articleText, unent } from '../src/tldr.mjs';
-import { decodePubkey, loadConfig } from '../src/config.mjs';
+import { isRootNote, replyRefs, extract, zapSats, cleanUrl, parseProfile } from '../src/nostr.ts';
+import { isPublicIp, checkUrl } from '../src/safefetch.ts';
+import { makeSigner } from '../src/signer.ts';
+import { verifyNip98, checkPublish } from '../src/auth.ts';
+import { chooseRelays, writeRelays } from '../src/ingest.ts';
+import { parseOg } from '../src/proxy.ts';
+import { Rank, spamScore, orderReplies, replyScore } from '../src/feed.ts';
+import { summarize, articleText, unent } from '../src/tldr.ts';
+import { decodePubkey, loadConfig } from '../src/config.ts';
 
 const ev = (o) => ({ kind: 1, tags: [], content: '', pubkey: 'a'.repeat(64), created_at: 1, id: 'f'.repeat(64), ...o });
 const E = (c) => c.repeat(64);

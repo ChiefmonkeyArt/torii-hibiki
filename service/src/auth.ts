@@ -1,12 +1,16 @@
-// auth.mjs — NIP-98 HTTP auth (kind 27235) for owner sign-in. The browser's
+// auth.ts — NIP-98 HTTP auth (kind 27235) for owner sign-in. The browser's
 // signer signs a one-off event bound to this URL and method; the node checks
 // it and issues an HttpOnly session cookie. The node never sees a key.
 import { verifyEvent } from 'nostr-tools/pure';
+import type { NostrEvent } from './types.ts';
 
-export function verifyNip98(header, { url, method, owner, seen, now = Date.now() / 1000 }) {
+/** What sign-in is checked against; `seen` remembers used events. */
+interface Login { url: string; method: string; owner: string; seen?: Map<string, number>; now?: number }
+
+export function verifyNip98(header: string | undefined, { url, method, owner, seen, now = Date.now() / 1000 }: Login): { ok: true; pubkey: string } | { ok: false; why: string } {
   const m = /^Nostr ([A-Za-z0-9+/=_-]{40,8000})$/.exec(header || '');
   if (!m) return { ok: false, why: 'missing Nostr authorization' };
-  let ev;
+  let ev: NostrEvent;
   try { ev = JSON.parse(Buffer.from(m[1], 'base64').toString('utf8')); } catch { return { ok: false, why: 'bad encoding' }; }
   if (!ev || ev.kind !== 27235 || !Array.isArray(ev.tags)) return { ok: false, why: 'wrong kind' };
   if (Math.abs(now - Number(ev.created_at)) > 60) return { ok: false, why: 'stale' };
@@ -24,7 +28,7 @@ export function verifyNip98(header, { url, method, owner, seen, now = Date.now()
 /** Kinds the owner may publish through the node, once the owner presses the button (ADR-0012). */
 export const PUBLISH_KINDS = new Set([1, 6, 7, 16, 10000, 30004, 30078]);
 
-export function checkPublish(ev, owner) {
+export function checkPublish(ev: NostrEvent | null, owner: string) {
   if (!ev || typeof ev !== 'object') return 'not an event';
   if (!PUBLISH_KINDS.has(ev.kind)) return `kind ${ev.kind} not allowed`;
   if (ev.pubkey !== owner) return 'not signed by the owner';

@@ -1,4 +1,4 @@
-// server.mjs — Hibiki feed service. Loopback HTTP behind Caddy.
+// server.ts — Hibiki feed service. Loopback HTTP behind Caddy.
 //   /hibiki/api/*    owner API (session cookie from NIP-98 login)
 //   /hibiki/img/*    signed image proxy (re-encoded WebP, EXIF stripped)
 //   /hibiki/media/*  signed tap-to-play audio/video proxy with Range
@@ -6,30 +6,39 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { EventStore } from 'applesauce-core';
-import { HibikiEventDatabase, withDeletions } from './eventdb.mjs';
-import { loadConfig } from './config.mjs';
-import { makeSigner } from './signer.mjs';
-import { makeCache } from './imgcache.mjs';
-import { makeProxies } from './proxy.mjs';
-import { loadImager } from './imaging.mjs';
-import { makeIngest } from './ingest.mjs';
-import { makeFeed } from './feed.mjs';
-import { makeLinks } from './links.mjs';
-import { verifyNip98, checkPublish } from './auth.mjs';
-import { FetchError } from './safefetch.mjs';
-import { makeNwc } from './nwc.mjs';
-import { makeSignerHop, visitor } from './signerhop.mjs';
-import { makeZaps } from './zap.mjs';
-import { makeEmoji } from './emoji.mjs';
+import { HibikiEventDatabase, withDeletions } from './eventdb.ts';
+import { loadConfig } from './config.ts';
+import { makeSigner } from './signer.ts';
+import { makeCache } from './imgcache.ts';
+import { makeProxies } from './proxy.ts';
+import { loadImager } from './imaging.ts';
+import { makeIngest } from './ingest.ts';
+import { makeFeed } from './feed.ts';
+import { makeLinks } from './links.ts';
+import { verifyNip98, checkPublish } from './auth.ts';
+import { FetchError } from './safefetch.ts';
+import { makeNwc } from './nwc.ts';
+import { makeSignerHop, visitor } from './signerhop.ts';
+import { makeZaps } from './zap.ts';
+import { makeEmoji } from './emoji.ts';
 import { encodeQR } from '../../web/qr.mjs';
+import type { Config, Imager, Ingest, Links, Log, Store } from './types.ts';
+
+type Req = http.IncomingMessage;
+type Res = http.ServerResponse;
+/** Parts a test can bring itself. */
+interface Deps {
+  log?: Log; db?: HibikiEventDatabase; store?: Store; imager?: Imager; ingest?: Ingest; links?: Links;
+  zapGet?: Parameters<typeof makeZaps>[0]['get']; signerConnect?: NonNullable<Parameters<typeof makeSignerHop>[0]>['connect'];
+}
 
 export const VERSION = fs.readFileSync(new URL('../../VERSION', import.meta.url), 'utf8').trim();
 
-export function createApp(cfg, deps = {}) {
-  const log = deps.log || ((...a) => console.log(new Date().toISOString(), ...a));
+export function createApp(cfg: Config, deps: Deps = {}) {
+  const log: Log = deps.log || ((...a) => console.log(new Date().toISOString(), ...a));
   fs.mkdirSync(cfg.dataDir, { recursive: true, mode: 0o700 });
   const db = deps.db || new HibikiEventDatabase(path.join(cfg.dataDir, 'events.db'));
-  const store = deps.store || new EventStore({ database: db });
+  const store = deps.store || new EventStore({ database: db }) as Store;
   if (!deps.store) { const d = withDeletions(store); if (d.replayed) log('store', `${d.replayed} deletions replayed`); }
   const signer = makeSigner(cfg.secret, cfg.basePath);
   const cache = makeCache(path.join(cfg.dataDir, 'cache'), cfg.imgCacheBytes);
@@ -44,10 +53,10 @@ export function createApp(cfg, deps = {}) {
   const zaps = makeZaps({ cfg, ingest, store: db, get: deps.zapGet });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
   const hop = makeSignerHop({ connect: deps.signerConnect });
-  const seen = new Map();
-  const tries = new Map();
+  const seen = new Map<string, number>();
+  const tries = new Map<string, number[]>();
   // At most `max` tries a minute per visitor; finished entries are swept so the map stays small.
-  const tooFast = (what, ip, max) => {
+  const tooFast = (what: string, ip: string, max: number) => {
     const k = what + visitor(ip), at = Date.now();
     if (tries.size > 500) for (const [x, t] of tries) if (at - t[t.length - 1] > 60000) tries.delete(x);
     const recent = (tries.get(k) || []).filter((x) => at - x < 60000);
@@ -60,8 +69,8 @@ export function createApp(cfg, deps = {}) {
   // Finished pages, kept until something in them can have changed: a sync, the
   // owner's own post, a name or a link just read, or ten minutes; 15 seconds
   // while a sync runs (ADR-0013).
-  const pages = new Map();
-  function page(name) {
+  const pages = new Map<string, { rev: string; body: Buffer }>();
+  function page(name: string) {
     const { rev: n, running } = ingest.state, rev = `${n}|${ingest.graph.follows.size}|${links.rev?.()}|${Math.floor(Date.now() / (running ? 15000 : 600000))}`, hit = pages.get(name);
     if (hit?.rev === rev) return hit.body;
     pages.delete(name);
@@ -70,21 +79,21 @@ export function createApp(cfg, deps = {}) {
     return body;
   }
 
-  const json = (res, code, obj, extra = {}) => {
+  const json = (res: Res, code: number, obj: unknown, extra: http.OutgoingHttpHeaders = {}) => {
     const body = Buffer.isBuffer(obj) ? obj : JSON.stringify(obj);
     res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra });
     res.end(body);
   };
-  const cookie = (req) => /(?:^|;\s*)hibiki_s=([^;]+)/.exec(req.headers.cookie || '')?.[1];
-  const authed = (req) => (cfg.dev && req.socket.remoteAddress === '127.0.0.1' && !req.headers['x-forwarded-for']) || signer.verifySession(cookie(req)) === cfg.owner;
-  const ipOf = (req) => String(req.headers['x-real-ip'] || req.socket.remoteAddress);
-  async function body(req, cap = 70 * 1024) {
-    let n = 0; const c = [];
+  const cookie = (req: Req) => /(?:^|;\s*)hibiki_s=([^;]+)/.exec(req.headers.cookie || '')?.[1];
+  const authed = (req: Req) => (cfg.dev && req.socket.remoteAddress === '127.0.0.1' && !req.headers['x-forwarded-for']) || signer.verifySession(cookie(req)) === cfg.owner;
+  const ipOf = (req: Req) => String(req.headers['x-real-ip'] || req.socket.remoteAddress);
+  async function body(req: Req, cap = 70 * 1024) {
+    let n = 0; const c: Buffer[] = [];
     for await (const b of req) { n += b.length; if (n > cap) throw new FetchError('body too large', 413); c.push(b); }
     return JSON.parse(Buffer.concat(c).toString('utf8') || 'null');
   }
 
-  async function api(req, res, route, q) {
+  async function api(req: Req, res: Res, route: string, q: URLSearchParams) {
     const post = req.method === 'POST';
     // CSRF: POSTs need a custom header, which a cross-site form cannot send.
     if (post && req.headers['x-hibiki'] !== '1') return json(res, 403, { error: 'missing x-hibiki header' });
@@ -111,15 +120,15 @@ export function createApp(cfg, deps = {}) {
     if (!authed(req)) return json(res, 401, { error: 'sign in as the owner of this node' });
     ingest.present?.();
     // Built once more if names it was missing have just been found.
-    const named = async (make) => { const out = make(); return await ingest.names?.() ? make() : out; };
+    const named = async <T>(make: () => T) => { const out = make(); return await ingest.names?.() ? make() : out; };
 
     if (route === 'feed') { const out = page(q.get('section') || 'today'); ingest.names?.().catch(() => {}); return json(res, 200, out); }
     if (route === 'signal') return json(res, 200, feed.signal());
-    let m;
+    let m: RegExpExecArray | null;
     if ((m = /^thread\/([0-9a-f]{64})$/.exec(route))) {
       if (q.get('live') !== '1') return json(res, 200, feed.thread(m[1]));
       await ingest.fetchThread(m[1]);
-      return json(res, 200, await named(() => feed.thread(m[1])));
+      return json(res, 200, await named(() => feed.thread(m![1])));
     }
     if ((m = /^note\/([0-9a-f]{64})$/.exec(route))) {
       await ingest.fetchEvent(m[1]);
@@ -146,7 +155,7 @@ export function createApp(cfg, deps = {}) {
     if ((m = /^author\/([0-9a-f]{64})$/.exec(route))) {
       if (q.get('live') !== '1') return json(res, 200, feed.author(m[1]));
       await ingest.fetchAuthor(m[1]);
-      return json(res, 200, await named(() => feed.author(m[1])));
+      return json(res, 200, await named(() => feed.author(m![1])));
     }
     // Emoji and stickers (ADR-0014): everything for the picker, a search for packs, add or remove one.
     if (route === 'emoji') {
@@ -185,13 +194,13 @@ export function createApp(cfg, deps = {}) {
     return json(res, 404, { error: 'no such route' });
   }
 
-  async function handle(req, res) {
-    const u = new URL(req.url, 'http://x');
+  async function handle(req: Req, res: Res) {
+    const u = new URL(req.url!, 'http://x');
     const p = u.pathname;
     try {
       if (!p.startsWith(`${B}/`)) return json(res, 404, { error: 'not found' });
       const rest = p.slice(B.length + 1);
-      let m;
+      let m: RegExpExecArray | null;
       if (rest.startsWith('api/')) return await api(req, res, rest.slice(4), u.searchParams);
       if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'method' });
       if ((m = /^img\/([\w-]{22})\/(\d{2,4})\/([\w-]{8,4000})$/.exec(rest))) return await proxies.img(req, res, m[1], m[2], m[3]);

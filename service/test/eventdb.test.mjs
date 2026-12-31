@@ -7,8 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { EventStore } from 'applesauce-core';
 import { NativeSqliteEventDatabase } from 'applesauce-sqlite/native';
 import { generateSecretKey, finalizeEvent } from 'nostr-tools/pure';
-import { HibikiEventDatabase, beats } from '../src/eventdb.mjs';
-import { compact, measure } from '../src/compact.mjs';
+import { HibikiEventDatabase, beats } from '../src/eventdb.ts';
+import { compact, measure } from '../src/compact.ts';
 
 const sk = generateSecretKey(), sk2 = generateSecretKey();
 const P = (c) => ['p', c.repeat(64)];

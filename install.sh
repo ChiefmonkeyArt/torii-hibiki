@@ -46,7 +46,7 @@ envval() { [[ -f "$2" ]] && sed -n "s/^$1=//p" "$2" | tail -n1 | tr -d "\"' \r" 
 
 # ---- preflight -------------------------------------------------------------
 for f in VERSION web/icon.svg web/icon-180.png web/welcome.webp web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js web/signer.js web/qr.mjs \
-         service/package.json service/package-lock.json service/src/server.mjs service/src/eventdb.mjs service/src/schema.mjs service/src/compact.mjs service/src/links.mjs service/src/signerhop.mjs service/src/imgworker.mjs service/src/emoji.mjs service/src/emoji.json; do
+         service/package.json service/package-lock.json service/src/server.ts service/src/eventdb.ts service/src/schema.ts service/src/compact.ts service/src/links.ts service/src/signerhop.ts service/src/imgworker.ts service/src/emoji.ts service/src/emoji.json; do
   [[ -f "$SRC/$f" && ! -L "$SRC/$f" ]] || die "missing or symlinked $f"
 done
 for f in "$SRC"/web/stickers/*.webp; do [[ -f "$f" && ! -L "$f" ]] || die "missing or symlinked sticker ${f#$SRC/}"; done
@@ -115,9 +115,10 @@ sed -i '/^ *\/\/ /d' "$RELEASE_DIR"/web/{napplet,rank,shell,signer,wallet,sec-*}
 install -m 0644 "$SRC"/web/fonts/* "$RELEASE_DIR/web/fonts/"
 install -m 0644 "$SRC"/web/stickers/*.webp "$RELEASE_DIR/web/stickers/"
 install -m 0644 "$SRC"/service/package.json "$SRC"/service/package-lock.json "$RELEASE_DIR/service/"
-install -m 0644 "$SRC"/service/src/*.mjs "$SRC/service/src/emoji.json" "$RELEASE_DIR/service/src/"
+install -m 0644 "$SRC"/service/src/*.ts "$SRC/service/src/emoji.json" "$RELEASE_DIR/service/src/"
 log "installing service dependencies (pinned, no package scripts)"
-# The service runs as one file holding only the code it uses (ADR-0013). The
+# The service runs as one file holding only the code it uses (ADR-0013); the
+# picture worker and the store clean-up are built beside it (ADR-0015). The
 # bundler comes from the same pinned lock file and is removed again. npm keeps
 # the type checker, as nostr-tools may use it, so it is removed by name (ADR-0015).
 ( cd "$RELEASE_DIR/service" && "$NPM" ci --ignore-scripts --no-audit --no-fund --loglevel=error \
@@ -297,7 +298,7 @@ if [[ -f "${DATA_DIR}/events.db" ]]; then
   systemctl stop "$UNIT" 2>/dev/null || true
   log "compacting event store"
   if ! runuser -u "$SVC_USER" -- env SQLITE_TMPDIR="$DATA_DIR" timeout 1200 "$NODE" --disable-warning=ExperimentalWarning \
-       "$RELEASE_DIR/service/src/compact.mjs" "${DATA_DIR}/events.db" 2>&1 | sed 's/^/==> /'; then
+       "$RELEASE_DIR/service/dist/compact.mjs" "${DATA_DIR}/events.db" 2>&1 | sed 's/^/==> /'; then
     log "warning: event store compaction failed; continuing with the store as it is"
   fi
 fi

@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { generateSecretKey, getPublicKey, finalizeEvent } from 'nostr-tools/pure';
-import { emojiMap, makeEmoji, parsePack, picture } from '../src/emoji.mjs';
-import { makeSigner } from '../src/signer.mjs';
+import { emojiMap, makeEmoji, parsePack, picture } from '../src/emoji.ts';
+import { makeSigner } from '../src/signer.ts';
 
 const signer = makeSigner(Buffer.alloc(32, 1), '/hibiki');
 const SET = JSON.parse(fs.readFileSync(new URL('../src/emoji.json', import.meta.url), 'utf8'));

@@ -8,8 +8,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { EventStore } from 'applesauce-core';
 import { NativeSqliteEventDatabase } from 'applesauce-sqlite/native';
 import { generateSecretKey, getPublicKey, finalizeEvent } from 'nostr-tools/pure';
-import { HibikiEventDatabase, withDeletions } from '../src/eventdb.mjs';
-import { isLean, prepareSchema } from '../src/schema.mjs';
+import { HibikiEventDatabase, withDeletions } from '../src/eventdb.ts';
+import { isLean, prepareSchema } from '../src/schema.ts';
 
 const sk = generateSecretKey(), sk2 = generateSecretKey(), ownerSk = generateSecretKey();
 const owner = getPublicKey(ownerSk);
@@ -105,7 +105,7 @@ test('engagement window: old reactions, reposts and receipts from others go; the
 });
 
 test('ingest prune applies the content, engagement and deletion windows', async () => {
-  const { makeIngest } = await import('../src/ingest.mjs');
+  const { makeIngest } = await import('../src/ingest.ts');
   const db = new HibikiEventDatabase(':memory:'), store = new EventStore({ database: db });
   const now = Math.floor(Date.now() / 1000), d = 86400, x = 'f'.repeat(64);
   const oldPost = mk(1, now - 15 * d), post = mk(1, now - 8 * d), like = mk(7, now - 8 * d, [['e', x]]), mine = mk(7, now - 8 * d, [['e', x]], ownerSk);
@@ -117,7 +117,7 @@ test('ingest prune applies the content, engagement and deletion windows', async 
 });
 
 test('publish goes to the owner\'s relays; the node relay is optional (ADR-0007)', async () => {
-  const { makeIngest } = await import('../src/ingest.mjs');
+  const { makeIngest } = await import('../src/ingest.ts');
   const dead = (n) => `ws://127.0.0.1:${n}`; // closed ports: nothing leaves the machine
   const to = async (primaryRelay, ownerRelays) => {
     const ing = makeIngest({ cfg: { owner, primaryRelay, indexRelays: [dead(1), dead(2), dead(3)] }, store: new EventStore({ database: new HibikiEventDatabase(':memory:') }) });

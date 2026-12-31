@@ -1,12 +1,13 @@
-// links.mjs — what a shared link is, and which links are the same story
+// links.ts — what a shared link is, and which links are the same story
 // (ADR-0005). The node reads each new link once in the background (through the
 // same safe fetch and cache as link previews), keeps a small record of its
 // kind, official address and headline, and the News page is built from that.
 // Pure helpers plus one bounded queue. GPL-3.0-or-later.
+import type { LinkRecord, Log, Preview } from './types.ts';
 
 // Sites whose links are never news articles, by kind. Matched on the host or
 // any parent domain. Kept short: page metadata decides everything else.
-const HOSTS = {
+const HOSTS: Record<string, string> = {
   video: 'youtube.com youtu.be vimeo.com rumble.com twitch.tv odysee.com tiktok.com dailymotion.com bitchute.com zap.stream',
   code: 'github.com gitlab.com codeberg.org gitea.com sr.ht gitworkshop.dev npmjs.com crates.io pypi.org',
   social: 'x.com twitter.com t.me telegram.me facebook.com instagram.com threads.net bsky.app reddit.com mastodon.social discord.com discord.gg linkedin.com ' +
@@ -16,7 +17,7 @@ const HOSTS = {
   shop: 'amazon.com amazon.co.uk amazon.de ebay.com ebay.co.uk etsy.com aliexpress.com temu.com shopify.com',
   short: 'bit.ly t.co tinyurl.com ow.ly buff.ly is.gd goo.gl lnkd.in shorturl.at rebrand.ly cutt.ly dlvr.it trib.al',
 };
-const HOST_KIND = new Map();
+const HOST_KIND = new Map<string, string>();
 for (const [kind, list] of Object.entries(HOSTS)) for (const h of list.split(' ')) HOST_KIND.set(h, kind);
 
 /** News shows articles; Watch shows videos; the Dev strip shows code. Audio, social, shop and other pages are left out. */
@@ -30,12 +31,12 @@ const ARTICLE_PATH = /\/(19|20)\d{2}\/\d{1,2}\/|\/(news|articles?|blog|posts?|p|
 export const MAX_AGE_DAYS = 30;
 const ARTICLE_LD = /^(Article|NewsArticle|ReportageNewsArticle|AnalysisNewsArticle|OpinionNewsArticle|BackgroundNewsArticle|ReviewNewsArticle|BlogPosting|LiveBlogPosting|TechArticle|ScholarlyArticle|Report)$/;
 
-const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } };
+const hostOf = (u: string) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } };
 /** Host without www./m./amp./mobile. so mobile and AMP copies match. */
-export const bareHost = (h) => h.replace(/^(?:www\d?|m|amp|mobile)\./, '');
+export const bareHost = (h: string) => h.replace(/^(?:www\d?|m|amp|mobile)\./, '');
 
 /** Kind from the host alone, or null when the page itself has to decide. */
-export function hostKind(url) {
+export function hostKind(url: string) {
   let h = bareHost(hostOf(url));
   while (h) {
     const k = HOST_KIND.get(h);
@@ -48,19 +49,19 @@ export function hostKind(url) {
 }
 
 /** Registrable domain, near enough: last two labels, three for co.uk-style. */
-export function siteOf(u) {
+export function siteOf(u: string) {
   const parts = bareHost(hostOf(u)).split('.');
-  const n = parts.length >= 3 && parts.at(-1).length === 2 && /^(co|com|org|net|ac|gov|edu|ne|or)$/.test(parts.at(-2)) ? 3 : 2;
+  const n = parts.length >= 3 && parts.at(-1)!.length === 2 && /^(co|com|org|net|ac|gov|edu|ne|or)$/.test(parts.at(-2)!) ? 3 : 2;
   return parts.slice(-n).join('.');
 }
-export const sameSite = (a, b) => !!siteOf(a) && siteOf(a) === siteOf(b);
+export const sameSite = (a: string, b: string) => !!siteOf(a) && siteOf(a) === siteOf(b);
 
 const AMP_Q = /^(amp|outputtype|output|format)$/i;
 /** The grouping key: host without www/m/amp, path without /amp and trailing slash, no AMP params. */
-export function storyKey(u) {
-  let x;
+export function storyKey(u: string) {
+  let x: URL;
   try { x = new URL(u); } catch { return u; }
-  for (const k of [...x.searchParams.keys()]) if (AMP_Q.test(k) && /^(1|true|amp)?$/i.test(x.searchParams.get(k))) x.searchParams.delete(k);
+  for (const k of [...x.searchParams.keys()]) if (AMP_Q.test(k) && /^(1|true|amp)?$/i.test(x.searchParams.get(k)!)) x.searchParams.delete(k);
   x.searchParams.sort();
   const path = x.pathname.replace(/\/amp(\.html)?\/?$/i, '/').replace(/\.amp(\.html)?$/i, '').replace(/\/+$/, '') || '';
   const q = x.searchParams.toString();
@@ -68,12 +69,12 @@ export function storyKey(u) {
 }
 
 /** article | video | code | social | shop | audio | short | page, from host and page metadata. */
-export function classify(url, meta, now = Date.now()) {
+export function classify(url: string, meta?: Partial<Preview> | null, now = Date.now()) {
   const final = meta?.url || url;
   const hk = hostKind(final);
   if (hk) return hk;
   if (!meta) return 'page';
-  let x;
+  let x: URL;
   try { x = new URL(final); } catch { return 'page'; }
   const og = (meta.ogType || '').toLowerCase(), ld = meta.ld || [];
   const text = (meta.tldr || []).join(' ') + ' ' + (meta.description || '');
@@ -93,7 +94,7 @@ export function classify(url, meta, now = Date.now()) {
 }
 
 /** The story a link belongs to: the page's own official address when it is on the same site. */
-export function canonicalOf(url, meta) {
+export function canonicalOf(url: string, meta?: Partial<Preview> | null) {
   const final = meta?.url || url, c = meta?.canonical;
   return c && c.startsWith('https://') && sameSite(c, final) ? c : final;
 }
@@ -103,21 +104,21 @@ export function canonicalOf(url, meta) {
  * unknown links. fetchMeta(url) is the link-preview fetch (disk-cached), so a
  * link is read from the web at most once per cache lifetime.
  */
-export function makeLinks({ fetchMeta, log = /** @type {(...a: any[]) => void} */ (() => {}), max = 4000, concurrency = 2, retryMs = 6 * 3600e3 }) {
-  const known = new Map(), queue = [], queued = new Set();
-  let running = 0, rev = 0, waiters = [];
+export function makeLinks({ fetchMeta, log = () => {}, max = 4000, concurrency = 2, retryMs = 6 * 3600e3 }: { fetchMeta: (url: string) => Promise<Preview>; log?: Log; max?: number; concurrency?: number; retryMs?: number }) {
+  const known = new Map<string, LinkRecord>(), queue: string[] = [], queued = new Set<string>();
+  let running = 0, rev = 0, waiters: (() => void)[] = [];
 
-  function remember(url, rec) {
+  function remember(url: string, rec: LinkRecord) {
     known.delete(url); known.set(url, rec); rev++;
-    if (known.size > max) known.delete(known.keys().next().value);
+    if (known.size > max) known.delete(known.keys().next().value!);
   }
-  function get(url) {
+  function get(url: string) {
     const r = known.get(url);
-    if (r && r.failed && Date.now() - r.at > retryMs) { known.delete(url); return undefined; }
+    if (r && r.failed && Date.now() - r.at! > retryMs) { known.delete(url); return undefined; }
     return r;
   }
   /** false when the queue is full and some links were left out. */
-  function want(urls) {
+  function want(urls: string[]) {
     let all = true;
     for (const u of urls) {
       if (known.has(u) && get(u)) continue;
@@ -133,7 +134,7 @@ export function makeLinks({ fetchMeta, log = /** @type {(...a: any[]) => void} *
   }
   function pump() {
     while (running < concurrency && queue.length) {
-      const u = queue.shift();
+      const u = queue.shift()!;
       running++;
       Promise.resolve().then(() => fetchMeta(u)).then((m) => {
         const canon = canonicalOf(u, m);
@@ -152,6 +153,6 @@ export function makeLinks({ fetchMeta, log = /** @type {(...a: any[]) => void} *
     }
   }
   /** Resolves when the queue is empty (tests and warm-up). */
-  const idle = () => (running || queue.length ? new Promise((r) => waiters.push(r)) : Promise.resolve());
+  const idle = () => (running || queue.length ? new Promise<void>((r) => waiters.push(r)) : Promise.resolve());
   return { get, want, idle, rev: () => rev, size: () => known.size, pending: () => queue.length + running };
 }

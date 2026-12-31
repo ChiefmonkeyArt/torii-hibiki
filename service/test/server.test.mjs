@@ -6,9 +6,9 @@ import path from 'node:path';
 import { generateSecretKey, getPublicKey, finalizeEvent, verifyEvent } from 'nostr-tools/pure';
 import { nip19 } from 'nostr-tools';
 import { EventStore } from 'applesauce-core';
-import { HibikiEventDatabase } from '../src/eventdb.mjs';
-import { createApp, VERSION } from '../src/server.mjs';
-import { loadConfig } from '../src/config.mjs';
+import { HibikiEventDatabase } from '../src/eventdb.ts';
+import { createApp, VERSION } from '../src/server.ts';
+import { loadConfig } from '../src/config.ts';
 import { createHash } from 'node:crypto';
 import { fakeInvoice } from './helpers.mjs';
 
