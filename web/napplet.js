@@ -85,8 +85,10 @@
   // A person's name, linking to their profile page.
   function who(pk, style, at) { return btn((at || '') + prof(pk).name, { class: at ? 'who mn' : 'who', style: style || null, title: 'Open profile' }, function (e) { e.stopPropagation(); person(pk); }); }
   var NS = 'http://www.w3.org/2000/svg';
-  var ICONS = { reply: 'M4 5h16v11H9l-5 4z', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', repost: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3', quote: 'M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM13 20h7', link: 'M10 14a4.5 4.5 0 0 0 6.5 0l3-3A4.6 4.6 0 0 0 13 4.5l-1 1M14 10a4.5 4.5 0 0 0-6.5 0l-3 3a4.6 4.6 0 0 0 6.5 6.5l1-1', at: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zv1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1', smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 14.5a5 5 0 0 0 8 0M9 9.5v.1M15 9.5v.1', bolt: 'M13.5 2 4.5 13.5H11L10 22l9.5-12H13z' };
+  var ICONS = { reply: 'M4 5h16v11H9l-5 4z', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', repost: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3', quote: 'M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM13 20h7', link: 'M10 14a4.5 4.5 0 0 0 6.5 0l3-3A4.6 4.6 0 0 0 13 4.5l-1 1M14 10a4.5 4.5 0 0 0-6.5 0l-3 3a4.6 4.6 0 0 0 6.5 6.5l1-1', at: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zv1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1', smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 14.5a5 5 0 0 0 8 0M9 9.5v.1M15 9.5v.1', gate: 'M4.2 1.2Q16 6.2 27.8 1.2L26.6 5.6Q16 8.9 5.4 5.6ZM6.9 6.9Q16 9.3 25.1 6.9L24.7 8.6Q16 10.5 7.3 8.6ZM6 11h20v2.6H6ZM9.8 8.4h3.4L12.7 22H8.5ZM18.8 8.4h3.4L23.5 22h-4.2ZM8.6 20.2h4.1l.5 3.6H7.9ZM19.3 20.2h4.1l.7 3.6h-5.3Z', rings: 'M5.6 22.4C3.4 28.4 28.6 28.4 26.4 22.4M2 21.6C-1.4 32.6 33.4 32.6 30 21.6', bolt: 'M13.5 2 4.5 13.5H11L10 22l9.5-12H13z' };
   function icon(n) { var v = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('class', 'ic ic-' + n); v.setAttribute('aria-hidden', 'true'); pa.setAttribute('d', ICONS[n]); v.appendChild(pa); return v; }
+  // The mark in one colour: a gate and the rings of its resonance (ADR-0016).
+  function mark() { var v = icon('gate'), r = v.firstChild.cloneNode(); v.setAttribute('viewBox', '0 0 32 32'); v.setAttribute('class', 'mark'); v.firstChild.setAttribute('fill', 'currentColor'); r.setAttribute('d', ICONS.rings); r.setAttribute('fill', 'none'); r.setAttribute('stroke', 'currentColor'); r.setAttribute('stroke-width', '2'); r.setAttribute('stroke-linecap', 'round'); v.appendChild(r); return v; }
   function siteHue(s) { var n = 0; for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) >>> 0; return hue(('000000' + (n % 16777216).toString(16)).slice(-6)); }
   function hue(pk) { var n = parseInt((pk || '0').slice(0, 6), 16) || 0; return 'linear-gradient(135deg,hsl(' + (n % 360) + ' 70% 55%),hsl(' + ((n >> 8) % 360) + ' 70% 45%))'; }
   function stack(pks) { return h('span', { class: 'stk' }, pks.slice(0, 3).map(function (p) { var x = prof(p); return x.pic ? h('img', { src: x.pic, alt: '' }) : h('img', { alt: '', style: 'background:' + hue(p) }); })); }
@@ -387,7 +389,7 @@
     var it = S.sel;
     if (!it) {
       V.panel.classList.remove('open');
-      add(V.panel, V.panel._empty ? V.panel._empty() : h('div', { class: 'pempty' }, h('div', { class: 'k', style: 'font-size:34px;color:var(--a)' }, '\u97FF'), h('p', {}, 'Pick a post to see its photos, link and every reply here.')));
+      add(V.panel, V.panel._empty ? V.panel._empty() : h('div', { class: 'pempty' }, mark(), h('p', {}, 'Pick a post to see its photos, link and every reply here.')));
       return;
     }
     V.panel.classList.add('open');
@@ -640,7 +642,7 @@
     search.addEventListener('input', function () { S.q = search.value.trim().toLowerCase(); if (S.section === 'circle' || S.q) { if (S.section !== 'circle') S.section = 'circle'; render(); var n = document.querySelector('.srch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } });
     var meBtn = btn(S.me && S.me.profile && S.me.profile.pic ? h('img', { class: 'av sm', src: S.me.profile.pic, alt: '' }) : h('span', { class: 'av sm', style: 'background:' + hue(S.me && S.me.owner) }), { class: 'me', 'aria-label': 'Your menu', 'aria-haspopup': 'true' }, meMenu);
     root.appendChild(h('header', { class: 'glass top' },
-      btn([h('span', { class: 'k' }, '\u97FF'), h('span', {}, 'Hibiki')], { class: 'logo', 'aria-label': 'Hibiki, Today' }, function () { go('today'); }),
+      btn([mark(), h('span', {}, 'Hibiki')], { class: 'logo', 'aria-label': 'Hibiki, Today' }, function () { go('today'); }),
       h('nav', { class: 'nv', 'aria-label': 'Sections' }, NAV.map(function (n) { return btn(n[1], { 'aria-current': S.section === n[0] ? 'page' : null }, function () { go(n[0]); }); })),
       search,
       btn(h('i'), { class: 'orb', 'aria-label': 'Your signal', title: 'Your signal' }, function () { go('signal'); }),

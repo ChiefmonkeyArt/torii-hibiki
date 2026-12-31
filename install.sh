@@ -45,7 +45,7 @@ envval() { [[ -f "$2" ]] && sed -n "s/^$1=//p" "$2" | tail -n1 | tr -d "\"' \r" 
 [[ $EUID -eq 0 ]] || die "run with sudo"
 
 # ---- preflight -------------------------------------------------------------
-for f in VERSION web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js web/signer.js web/qr.mjs \
+for f in VERSION web/icon.svg web/icon-180.png web/welcome.webp web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js web/signer.js web/qr.mjs \
          service/package.json service/package-lock.json service/src/server.mjs service/src/eventdb.mjs service/src/schema.mjs service/src/compact.mjs service/src/links.mjs service/src/signerhop.mjs service/src/imgworker.mjs service/src/emoji.mjs service/src/emoji.json; do
   [[ -f "$SRC/$f" && ! -L "$SRC/$f" ]] || die "missing or symlinked $f"
 done
@@ -109,7 +109,7 @@ NODE="$NODE_BIN/node"; NPM="$NODE_BIN/npm"; export PATH="$NODE_BIN:$PATH"
 RELEASE_DIR="${RELEASES}/$(date -u +%Y%m%d-%H%M%S)"
 install -d -m 0755 "$RELEASES" "$RELEASE_DIR" "$RELEASE_DIR/web/fonts" "$RELEASE_DIR/web/stickers" "$RELEASE_DIR/service/src"
 install -m 0644 "$SRC/VERSION" "$RELEASE_DIR/VERSION"
-install -m 0644 "$SRC"/web/*.html "$SRC"/web/*.js "$SRC"/web/*.mjs "$SRC"/web/*.css "$RELEASE_DIR/web/"
+install -m 0644 "$SRC"/web/*.html "$SRC"/web/*.js "$SRC"/web/*.mjs "$SRC"/web/*.css "$SRC"/web/icon.svg "$SRC"/web/icon-180.png "$SRC"/web/welcome.webp "$RELEASE_DIR/web/"
 # Comment lines stay in the source; browsers do not need to download them (ADR-0010).
 sed -i '/^ *\/\/ /d' "$RELEASE_DIR"/web/{napplet,rank,shell,signer,wallet,sec-*}.js
 install -m 0644 "$SRC"/web/fonts/* "$RELEASE_DIR/web/fonts/"

@@ -1,17 +1,17 @@
 .gate[hidden]{display:none}
 .gate{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
-.gate-card{max-width:520px;width:100%;padding:36px 34px;text-align:left}
-.gate-mark{width:64px;height:64px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#fff;background:linear-gradient(135deg,var(--a),#6366f1);box-shadow:0 10px 30px color-mix(in srgb,var(--a) 40%,transparent)}
-.gate h1{margin:18px 0 6px;font-size:30px;letter-spacing:-.02em}
-.lede{font-size:16px;color:var(--tx2);margin:0 0 18px}
-.gate-points{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:10px}
-.gate-points li{padding:10px 14px;border-radius:14px;background:var(--gl2);border:1px solid var(--bd2);color:var(--tx2);font-size:13.5px}
-.gate-points b{color:var(--tx)}
+.gate-card{max-width:500px;width:100%;padding:36px;border-radius:28px;text-align:center}
+.gate-mark{display:block;width:250px;max-width:70%;height:auto;margin:0 auto 14px}
+.gate h1{margin:0 0 10px;font-size:44px;line-height:1.1}
+.lede{font-size:20px;line-height:1.35;color:var(--tx);margin:0 0 20px}
+.gate-points{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:8px;text-align:left}
+.gate-points li{padding:12px 16px;border-radius:14px;background:var(--gl2);border:1px solid var(--bd2);color:var(--tx2);font-size:14.5px}
+.gate-points b{display:block;color:var(--tx)}
 #gate-action{display:flex;gap:10px;flex-wrap:wrap}
 .foot{margin-top:18px}
 #app{position:fixed;inset:0;width:100%;height:100%;border:0;background:transparent}
 dialog{max-width:560px;width:calc(100% - 32px);padding:22px;color:var(--tx)}
-dialog::backdrop{background:rgba(5,8,14,.45);backdrop-filter:blur(4px)}
+dialog::backdrop{background:rgba(24,12,10,.55);backdrop-filter:blur(4px)}
 dialog h2{margin:0 0 4px;font-size:18px}
 dialog pre{white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;padding:12px 14px;border-radius:12px;background:var(--chip);font:13px/1.5 "Hibiki Sans",system-ui,sans-serif}
 .zin{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:12px;border:1px solid var(--bd2);background:var(--chip);color:var(--tx);font:13px/1.4 "Hibiki Sans",system-ui,sans-serif}
@@ -20,7 +20,7 @@ textarea.zin{resize:vertical;word-break:break-all;margin:6px 0 10px}
 .wl{display:grid;gap:4px;font-size:12.5px;color:var(--tx2)}
 @media(max-width:520px){.wlg{grid-template-columns:1fr}}
 .ztray{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:20;display:grid;gap:8px;width:min(420px,calc(100% - 24px));pointer-events:none}
-.zt.glass{background:#fffffff2}[data-theme=dark] .zt.glass{background:#10141cf2}
+.zt.glass{background:var(--pop)}
 .zt{padding:11px 14px;border-radius:14px;box-shadow:var(--sh);pointer-events:auto;font-weight:500;animation:ztin .18s ease-out}
 .zt.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent)}.zt.bad{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
 .zt.out{opacity:0;transition:opacity .3s}
@@ -35,7 +35,7 @@ textarea.zin{resize:vertical;word-break:break-all;margin:6px 0 10px}
 .gate-qr{display:block;width:min(300px,100%);margin:0 auto;border-radius:14px;background:#fff;fill:#000}
 .stack .zin{font-size:16px;margin:0}
 @keyframes gspin{to{transform:rotate(1turn)}}
-@media(max-width:520px){.gate{padding:14px}.gate-card{padding:24px 22px}.gate-points{display:none}}
+@media(max-width:520px){.gate{padding:14px}.gate-card{padding:24px 22px}.gate-mark{width:200px}}
 @media(prefers-reduced-motion:reduce){.gate-wait i{animation:none}}
 .gate-card:has(.gate-wait) .gate-points{display:none}
 dialog .row span:last-child{white-space:nowrap}
