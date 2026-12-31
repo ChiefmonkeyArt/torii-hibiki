@@ -10,24 +10,24 @@ import { unent } from './tldr.ts';
 import type { Cache, Log, Signer } from './types.ts';
 
 const DAY = 86400, NEW_DAYS = 14, KEEP = 1000, FEED_CAP = 16 * 1024 * 1024;
-const now = () => Math.floor(Date.now() / 1000);
-const idOf = (s: string) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
+export const now = () => Math.floor(Date.now() / 1000);
+export const idOf = (s: string) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 const ID = /^[0-9a-f]{16}$/;
 /** Podcast hosts still list http addresses; the same file is asked for over https. */
-const secure = (u: string) => { const s = unent(String(u || '')).trim().replace(/^(http|feed|podcast):\/\//i, 'https://'); return /^https:\/\/[^\s]{4,2000}$/.test(s) ? s : ''; };
+export const secure = (u: string) => { const s = unent(String(u || '')).trim().replace(/^(http|feed|podcast):\/\//i, 'https://'); return /^https:\/\/[^\s]{4,2000}$/.test(s) ? s : ''; };
 
 // ---- reading a feed ---------------------------------------------------------
 const RX = new Map<string, RegExp>();
 const rx = (k: string, make: () => RegExp) => { let r = RX.get(k); if (!r) RX.set(k, r = make()); return r; };
 /** The inside of the first <name> element, with CDATA opened and entities read. */
-const inner = (x: string, name: string) => {
+export const inner = (x: string, name: string) => {
   const m = rx('t' + name, () => new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'i')).exec(x);
   if (!m) return '';
   return /<!\[CDATA\[/.test(m[1]) ? m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1') : unent(m[1]);
 };
-const attrs = (tag: string) => { const a: Record<string, string> = {}; for (const p of tag.matchAll(/([\w:-]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) a[p[1].toLowerCase()] = unent(p[3] ?? p[4]); return a; };
-const tags = (x: string, name: string) => [...x.matchAll(rx('a' + name, () => new RegExp(`<${name}\\s[^>]*>`, 'gi')))].map((m) => attrs(m[0]));
-const line = (s: string, n: number) => unent(s.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, n);
+export const attrs = (tag: string) => { const a: Record<string, string> = {}; for (const p of tag.matchAll(/([\w:-]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) a[p[1].toLowerCase()] = unent(p[3] ?? p[4]); return a; };
+export const tags = (x: string, name: string) => [...x.matchAll(rx('a' + name, () => new RegExp(`<${name}\\s[^>]*>`, 'gi')))].map((m) => attrs(m[0]));
+export const line = (s: string, n: number) => unent(s.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, n);
 /** Show notes as plain words. Links keep their address, so the page can make them pressable. */
 export function words(html: string, n = 6000) {
   const s = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
@@ -163,6 +163,9 @@ export function makePodcasts({ file, signer, cache, log = () => {}, get = open, 
     if (k === 'show') return all(`${EP} WHERE e.show=? ORDER BY e.date DESC`, id).map(ep);
     return all(`${EP} WHERE ${NEW} ORDER BY e.date DESC LIMIT 200`, since()).map(ep);
   }
+  /** For News (ADR-0020): the newest episodes of these shows, one each, and whether a show is followed. */
+  const latest = (ids: string[], days = 7) => ids.flatMap((id) => all(`${EP} WHERE s.follow=1 AND e.show=? AND e.date>? ORDER BY e.date DESC LIMIT 1`, id, now() - days * DAY).map(ep)).sort((a, b) => b.date - a.date);
+  const follows = (id: string) => !!one('SELECT follow FROM shows WHERE id=?', id)?.follow;
   /** One episode with what is needed to play it. */
   function full(id: string) {
     const r = one(`${EP} WHERE e.id=?`, id), e = one('SELECT * FROM eps WHERE id=?', id);
@@ -237,5 +240,5 @@ export function makePodcasts({ file, signer, cache, log = () => {}, get = open, 
     } else throw new FetchError('unknown action', 400);
     return home();
   }
-  return { view, act, tick, close: () => db.close() };
+  return { view, act, tick, latest, follows, close: () => db.close() };
 }

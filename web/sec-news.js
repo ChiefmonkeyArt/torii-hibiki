@@ -1,4 +1,4 @@
-/* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
+/* Hibiki napplet part (ADR-0006): stories your circle shares (ADR-0005). They are one page of News; the front page is sec-front.js (ADR-0020). GPL-3.0-or-later. */
 HibikiNap.def('news', function (K) {
   'use strict';
   const { R, S, avatar, btn, h, lay, prof, renderPanel, sec, siteHue, storyCard, tell, V } = K;
@@ -30,7 +30,7 @@ HibikiNap.def('news', function (K) {
     return btn([h('span', { class: 'sico', style: 'background:' + siteHue(c.site) }, (c.site[0] || '?').toUpperCase()), h('span', { style: 'min-width:0' }, h('b', { style: 'display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, c.title), h('span', { class: 'm' }, c.site + ' \u00B7 ' + (c.sharers.length === 1 ? prof(c.sharers[0]).name : c.sharers.length + ' people')))],
       { class: 'glass card dev' }, function () { tell('feed.open', { url: c.url }); });
   }
-  function news(d) {
+  function circle(d, box) {
     // "New" means newer than the last visit; the mark moves once per page load.
     if (!S.newsMark) { S.newsMark = 1; S.newsSince = S.news.seen; S.news.seen = Math.floor(Date.now() / 1000); K.newsSave(); }
     var all = K.storyPrefs(d.clusters), tps = topics(all), n = S.news;
@@ -52,8 +52,10 @@ HibikiNap.def('news', function (K) {
     V.panel = h('aside', { class: 'glass panel', 'aria-label': 'Story' });
     V.panel._empty = side;
     if (S.sel && !S.sel.story) S.sel = null;
-    V.pg.appendChild(lay(main, V.panel));
+    box.appendChild(lay(main, V.panel));
     renderPanel();
   }
+  var front = K.need('front');
+  function news(d) { V.pg.appendChild(h('p', { class: 'm', style: 'padding:30px;text-align:center' }, 'Gathering\u2026')); front.then(function (f) { if (S.section === 'news') f.page(d, circle); }, function (e) { K.toast('Could not open News: ' + e.message); }); }
   return { storyList: storyList, devCard: devCard, news: news };
 });
