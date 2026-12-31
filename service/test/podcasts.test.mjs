@@ -86,3 +86,18 @@ test('the page cannot reach private addresses through a feed', async (t) => {
   const s = shelf(t, () => ({ body: '' }));
   await assert.rejects(s.act('follow', { url: 'file:///etc/passwd', on: true }), /not a feed address/);
 });
+
+test('Discover offers shows by topic, and a press follows one at once while its feed is still being read', async (t) => {
+  let go; const held = new Promise((r) => { go = r; });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hibiki-pod-'));
+  const pods = makePodcasts({ file: path.join(dir, 'p.db'), signer: { img: (u) => u && '/i/' + u, media: (u) => u }, cache: { get: async () => null, put: async () => {} }, read: async () => ({ body: Buffer.from('{}') }),
+    get: async (url) => { await held; return { url, res: Object.assign(Readable.from([Buffer.from(feed([item(1)]))]), { statusCode: 200, headers: {} }) }; } });
+  t.after(() => { pods.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const { topics } = await pods.view(new URLSearchParams({ k: 'offers' })), s = topics[0][1][0];
+  assert.equal(topics[0][0], 'Bitcoin'); assert.match(s.art, /^\/i\//);
+  const h = await pods.act({ op: 'follow', url: s.url, id: s.id, on: true });
+  assert.deepEqual([h.shows[0].id, h.shows[0].topic, h.shows[0].wait, h.reading], [s.id, 'Bitcoin', true, 1]);
+  go(); await new Promise((r) => setTimeout(r, 60));
+  const d = await pods.view(new URLSearchParams({ k: 'home' })); assert.deepEqual([d.reading, d.counts.new, d.shows[0].topic], [0, 1, 'Bitcoin']);
+  assert.equal((await pods.act({ op: 'follow', url: s.url, id: s.id, on: false })).shows.length, 0);
+});

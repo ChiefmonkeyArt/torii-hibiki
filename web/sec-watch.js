@@ -15,13 +15,14 @@ HibikiNap.def('watch', function (K) {
   function shows(P, top) {
     var e = P.ep;
     if (e && P.mode === 'v') {
-      add(top, h('div', { class: 'w2' }, h('div', { style: 'min-width:0' }, h('div', { class: 'stg' }), h('div', { class: 'wt' }, P.art(e.art), h('div', {}, h('h2', {}, e.title), h('span', { class: 'm' }, [e.by, ago(e.date), P.len(e.dur)].join(' \u00B7 '))), P.favBtn(e), P.follow(e.s))),
+      add(top, h('div', { class: 'w2' }, h('div', { style: 'min-width:0' }, h('div', { class: 'stg' }), h('div', { class: 'wt' }, P.art(e.art), h('div', {}, h('h2', {}, e.title), h('span', { class: 'm' }, [e.by, ago(e.date), P.len(e.dur)].join(' \u00B7 '))), P.favBtn(e), P.talk.pay(e), P.follow(e.s))),
         h('aside', { class: 'glass panel dp open', 'aria-label': 'About this episode' }, P.tabs(e))));
       P.place();
     }
     P.get('vid').then(function (r) {
       var l = r.eps.filter(function (x) { return P.canSee(x) && !(e && P.mode === 'v' && x.id === e.id); });
-      if (!l.length || !top.isConnected) return;
+      if (!top.isConnected) return;
+      if (!l.length) return add(top, h('div', { class: 'glass empty' }, h('p', {}, 'Follow a show with video and its episodes play here.'), btn('Find video shows', { class: 'btn p' }, function () { S.pod = { k: 'discover', vid: true }; K.go('listen'); })));
       add(top, [sec('Your shows', 'Video episodes \u00B7 played through your node at 720p'), h('div', { class: 'grid sm' }, l.slice(0, 12).map(function (x) {
         return btn([P.art(x.big || x.art), h('b', {}, x.title), h('span', { class: 'm' }, [x.by, ago(x.date), P.len(x.dur)].join(' \u00B7 '))], { class: 'glass vcd', title: x.title }, function () { P.play(x.id, 'v').then(function () { K.render(); window.scrollTo(0, 0); }); });
       }))]);

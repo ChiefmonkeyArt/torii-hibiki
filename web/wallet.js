@@ -156,6 +156,24 @@
       }, fail);
     }
 
+    // One payment in several parts (a podcast's shares), one after the other.
+    // Only the wallet saying no means a part was not paid. Without that it may still pay, so it stays counted and the rest is not sent.
+    function split(parts, who, verb) {
+      var sum = function (l) { return l.reduce(function (a, p) { return a + p.sats; }, 0); }, paid = 0, unsure = 0, why = '', to = ' ' + String(who).slice(0, 40) + ' ';
+      spend(sum(parts)); push();
+      var tell = toast(verb[0] + to + sum(parts).toLocaleString() + ' sats\u2026');
+      return parts.reduce(function (p, x) {
+        return p.then(function () {
+          if (unsure) return spend(-x.sats);
+          return request('pay_invoice', { invoice: x.pr }).then(function () { paid += x.sats; }, function (e) { why = e.message; if (e.code) spend(-x.sats); else unsure = x.sats; });
+        });
+      }, Promise.resolve()).then(function () {
+        push();
+        tell(unsure ? 'Your wallet did not answer. It may still pay ' + unsure.toLocaleString() + ' sats when you open it, so check it first.' : paid ? verb[1] + to + paid.toLocaleString() + ' sats' + (why ? '. The rest was not sent: ' + why : '') : 'Not sent: ' + why, unsure || why ? 'bad' : 'ok');
+        return { paid: paid };
+      });
+    }
+
     // ---- settings dialog (shell-owned: the secret never enters the napplet) ----
     function open() {
       var dlg = document.getElementById('wallet') || document.body.appendChild(Object.assign(document.createElement('dialog'), { id: 'wallet', className: 'glass' }));
@@ -190,6 +208,6 @@
       if (!dlg.open) dlg.showModal();
     }
 
-    return { init: init, state: state, open: open, pay: pay, quick: quick, room: room, spend: function (n) { spend(n); push(); }, unlock: unlock, ready: function () { return !!(W || has); }, _parse: parse, _connect: connect, _limits: limits };
+    return { init: init, state: state, open: open, pay: pay, quick: quick, split: split, say: function (t) { toast(t)(t, 'bad'); }, room: room, spend: function (n) { spend(n); push(); }, unlock: unlock, ready: function () { return !!(W || has); }, _parse: parse, _connect: connect, _limits: limits };
   };
 })();

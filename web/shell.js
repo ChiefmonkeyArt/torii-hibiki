@@ -114,7 +114,7 @@
   // Pressing the button is the decision (ADR-0012), but the napplet is not trusted
   // to report a press: the browser itself says whether there was one just now.
   function pressed() { var a = navigator.userActivation; return !!(a && a.isActive); }
-  var QUICK = { 1: 1, 6: 1, 7: 1, 16: 1 };
+  var QUICK = { 1: 1, 6: 1, 7: 1, 16: 1, 1111: 1 };
   function confirmPublish(draft) {
     return ask({ title: draft.title || 'Publish to Nostr?', body: draft.preview || draft.content || '', meta: 'kind ' + draft.kind + (draft.tags && draft.tags.length ? ' · ' + draft.tags.length + ' tags' : ''), skip: QUICK[draft.kind] && pressed() && !store.get('ask', false) })
       .then(function () { return sign(draft.kind, draft.tags, draft.content); })
@@ -155,6 +155,7 @@
   // no wallet to pay from and all that comes back is an invoice.
   var HEX = /^[0-9a-f]{64}$/;
   var wallet = window.HibikiWallet ? window.HibikiWallet({ call: call, store: store, sign: sign, lib: loadLib, nostr: nostr, owner: function () { return me && me.owner; }, push: function (s) { send('feed.walletstate', s); } }) : null;
+  var podpay = window.HibikiPodPay({ call: call, store: store, sign: sign, ask: ask, pressed: pressed, wallet: wallet, push: function () { send('feed.streams', podpay.state()); } });
   function zapInfo(d, sats) {
     return call('zap/info/' + d.pubkey).then(function (info) {
       if (sats < info.min || sats > info.max) throw new Error('their wallet takes ' + info.min.toLocaleString() + ' to ' + info.max.toLocaleString() + ' sats');
@@ -194,7 +195,7 @@
   }
   var INVOICE = /^lnbc[0-9a-z]{20,2000}$/;
 
-  function init() { send('feed.init', { me: me, theme: theme(), tune: store.get('tune', null), news: store.get('news', null), onboarded: store.get('onboarded', false), ask: store.get('ask', false), split: store.get('split', 0), csplit: store.get('csplit', 0), recent: store.get('recent', []), wallet: wallet && wallet.state(), version: me && me.version }); }
+  function init() { send('feed.init', { me: me, theme: theme(), tune: store.get('tune', null), news: store.get('news', null), onboarded: store.get('onboarded', false), ask: store.get('ask', false), split: store.get('split', 0), csplit: store.get('csplit', 0), recent: store.get('recent', []), wallet: wallet && wallet.state(), streams: podpay.state(), version: me && me.version }); }
   // News preferences from the napplet: only known fields, bounded lists, plain values.
   function newsPrefs(d) {
     var list = function (a, re, n) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string' && re.test(x); }).slice(-n) : []; };
@@ -203,7 +204,7 @@
       hidden: list(d.hidden, site, 100), trusted: list(d.trusted, site, 100), read: list(d.read, /^[\w-]{8,64}$/, 300),
       seen: typeof d.seen === 'number' && d.seen > 0 && d.seen < 4e9 ? Math.floor(d.seen) : 0 };
   }
-  var KINDS = { 1: 1, 6: 1, 7: 1, 16: 1, 10000: 1, 30004: 1, 30078: 1 };
+  var KINDS = { 1: 1, 6: 1, 7: 1, 16: 1, 1111: 1, 10000: 1, 30004: 1, 30078: 1 };
   function onMessage(e) {
     if (e.source !== frame.contentWindow || !e.data || typeof e.data.type !== 'string') return;
     var m = e.data, d = m.data || {};
@@ -231,6 +232,9 @@
       case 'feed.src': // the list of news sources is saved as a file by this page: the feed page may not download
         if (d.k === 'opml') { location.assign(API + 'news?k=opml'); break; }
         reply(m.id, d.op ? call('news', { method: 'POST', body: JSON.stringify(d) }) : call('news?' + new URLSearchParams(d))); break;
+      case 'feed.podzap': if (nostr()) reply(m.id, podpay.zap(d)); else send('feed.error', { message: 'no signer' }, m.id); break;
+      case 'feed.stream': reply(m.id, podpay.set(d)); break;
+      case 'feed.played': podpay.played(d); break;
       case 'feed.reload': location.reload(); break;
       case 'feed.signal': reply(m.id, call('signal')); break;
       case 'feed.status': reply(m.id, call('health')); break;

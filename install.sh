@@ -58,7 +58,7 @@ envval() { [[ -f "$2" ]] && sed -n "s/^$1=//p" "$2" | tail -n1 | tr -d "\"' \r" 
 [[ $EUID -eq 0 ]] || die "run with sudo"
 
 # ---- preflight -------------------------------------------------------------
-for f in VERSION web/icon.svg web/icon-180.png web/welcome.webp web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js web/cordn.js web/signer.js web/qr.mjs \
+for f in VERSION web/icon.svg web/icon-180.png web/welcome.webp web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/podpay.js web/wallet.js web/nwc.js web/cordn.js web/signer.js web/qr.mjs \
          service/package.json service/package-lock.json service/src/server.ts service/src/eventdb.ts service/src/schema.ts service/src/compact.ts service/src/links.ts service/src/signerhop.ts service/src/cordn.ts service/src/keep.ts service/src/groupcopy.ts service/src/imgworker.ts service/src/emoji.ts service/src/podcasts.ts service/src/news.ts service/src/newslist.ts service/src/emoji.json; do
   [[ -f "$SRC/$f" && ! -L "$SRC/$f" ]] || die "missing or symlinked $f"
 done
@@ -124,11 +124,11 @@ install -d -m 0755 "$RELEASES" "$RELEASE_DIR" "$RELEASE_DIR/web/fonts" "$RELEASE
 install -m 0644 "$SRC/VERSION" "$RELEASE_DIR/VERSION"
 install -m 0644 "$SRC"/web/*.html "$SRC"/web/*.js "$SRC"/web/*.mjs "$SRC"/web/*.css "$SRC"/web/icon.svg "$SRC"/web/icon-180.png "$SRC"/web/welcome.webp "$RELEASE_DIR/web/"
 # Comment lines stay in the source; browsers do not need to download them (ADR-0010).
-sed -i '/^ *\/\/ /d' "$RELEASE_DIR"/web/{napplet,rank,shell,signer,wallet,sec-*}.js
+sed -i '/^ *\/\/ /d' "$RELEASE_DIR"/web/{napplet,rank,shell,signer,wallet,podpay,sec-*}.js
 install -m 0644 "$SRC"/web/fonts/* "$RELEASE_DIR/web/fonts/"
 install -m 0644 "$SRC"/web/stickers/*.webp "$RELEASE_DIR/web/stickers/"
 install -m 0644 "$SRC"/service/package.json "$SRC"/service/package-lock.json "$RELEASE_DIR/service/"
-install -m 0644 "$SRC"/service/src/*.ts "$SRC/service/src/emoji.json" "$RELEASE_DIR/service/src/"
+install -m 0644 "$SRC"/service/src/*.ts "$SRC/service/src/emoji.json" "$SRC/service/src/shows.json" "$RELEASE_DIR/service/src/"
 log "installing service dependencies (pinned, no package scripts)"
 # The service runs as one file holding only the code it uses (ADR-0013); the
 # picture worker and the store clean-up are built beside it (ADR-0015). The
