@@ -1,4 +1,4 @@
-/* Hibiki napplet part (ADR-0006): News settings: find, follow and filter sources, and arrange the front page (ADR-0020). GPL-3.0-or-later. */
+/* Hibiki napplet part (ADR-0006): News settings: find, follow and filter sources, read about one, and arrange the front page (ADR-0020). GPL-3.0-or-later. */
 HibikiNap.def('sources', function (K) {
   'use strict';
   const { ICONS, S, add, btn, clear, h, icon, menu, tell, toast } = K;
@@ -11,17 +11,54 @@ HibikiNap.def('sources', function (K) {
 .sr1 h3{font-size:15.5px;font-weight:600}.sr1 :is(.m,.s){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sr1 .s{font-size:14px}.sr1>.btn{padding:0 16px;font-size:14px;min-width:104px}.swh{border:0;background:none;padding:0;min-height:28px;font-size:13px;color:var(--a);font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.swh:hover{text-decoration:underline}
 .sor{max-width:760px}.sor>div{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--bd2)}.sor .g{flex:1;min-width:0}.sor .w{flex-wrap:wrap}.sor .w .g{flex-basis:240px}.sor .w .sin{flex:1 1 240px}.sor .pl .ic{width:19px;height:19px}.sor .pl:disabled{opacity:.35}
 .tg{width:46px;height:28px;border-radius:99px;border:0;background:color-mix(in srgb,var(--tx3) 60%,transparent);position:relative;flex:none;padding:0}.tg:after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;left:3px;top:3px;transition:left .15s}.tg[aria-checked=true]{background:var(--a)}.tg[aria-checked=true]:after{left:21px}@media(prefers-reduced-motion:reduce){.tg:after{transition:none}}
-@media(max-width:1180px){.srs{grid-template-columns:minmax(0,1fr)}}@media(max-width:860px){.sr1{grid-template-columns:36px minmax(0,1fr) auto}.sr1>.fv{width:36px;height:36px}}`);
+
+.sfh{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:8px 18px;align-items:start;margin-top:16px}.sfh>.fv{width:72px;height:72px;border-radius:14px;padding:6px}.sfh>.fv.l{padding:0;font-size:30px}.sft h1{font-size:30px;line-height:1.15}.sft p{font-size:16px;color:var(--tx2);margin-top:6px;max-width:640px}.sft .swh{margin-top:4px}.sfw{display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:260px}.sfw .btn{min-width:124px}
+.sfd{display:flex;flex-wrap:wrap;gap:12px 36px;margin:18px 0 22px;padding:14px 0;border-top:1px solid var(--bd2);border-bottom:2px solid var(--tx)}.sfd>div{max-width:300px}.sfd dt{font-size:13px;color:var(--tx3)}.sfd dd{margin:2px 0 0;font-size:15px;font-weight:600}
+@media(max-width:1180px){.srs{grid-template-columns:minmax(0,1fr)}}@media(max-width:860px){.sr1{grid-template-columns:36px minmax(0,1fr) auto}.sr1>.fv{width:36px;height:36px}.sfh{grid-template-columns:52px minmax(0,1fr);gap:12px 14px}.sfh>.fv{width:52px;height:52px;border-radius:11px}.sft h1{font-size:25px}.sfw{grid-column:1/-1;flex-direction:row;align-items:center;max-width:none}.sfd{gap:12px 24px}}`);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
   var TYPE = { b: 'Bitcoin', n: 'Nostr', t: 'TV and radio', p: 'Newspaper', i: 'Independent', c: 'Podcast', a: 'Added by you' };
   var TYPES = [['', 'All'], ['b', 'Bitcoin'], ['n', 'Nostr'], ['t', 'TV and radio'], ['p', 'Newspapers'], ['i', 'Independent'], ['c', 'Podcasts']];
   var ORDER = ['bn', 'top', 'pods', 'circle', 'nat', 'world', 'business', 'tech', 'opinion', 'life'];
 
+  function oops(e) { toast(e.message); }
+  function what(s) { return !s.w ? 'Everything' : s.w === 'bn' ? 'Only Bitcoin and Nostr stories' : 'Only stories about ' + s.w.replace(/\bbn\b/, 'Bitcoin and Nostr'); }
+  function kind(s) { return TYPE[s.k] + (s.x ? ', ' + TYPE[s.x] : ''); }
+  // The menu that chooses which stories to keep. done(answer) runs once the node has saved it.
+  function pick(s, by, F, done) {
+    menu(by, 'Which stories', h('b', { style: 'padding:0 12px' }, s.n), [['Everything', set('')], ['Only Bitcoin and Nostr', set('bn')], ['Only stories about\u2026', words]]);
+    function set(w) { return function () { F.act('filter', { id: s.id, words: w }).then(function (r) { done(r); toast(s.n + ': ' + what(r.list.find(function (x) { return x.id === s.id; })).toLowerCase()); }, oops); }; }
+    function words() {
+      var sh = K.sheet('Stories to keep from ' + s.n), t = h('input', { class: 'sin', value: s.w === 'bn' ? 'Bitcoin, Nostr' : s.w.replace(/\bbn\b/, 'Bitcoin, Nostr'), placeholder: 'for example: Bitcoin, energy, Cornwall', 'aria-label': 'Words, separated by commas' });
+      function save() { sh.close(); set(t.value)(); }
+      t.addEventListener('keydown', function (e) { if (e.key === 'Enter') save(); });
+      add(sh.box, [h('b', {}, 'Only show ' + s.n + ' stories about'), t, h('span', { class: 'm' }, 'Separate words with commas. A story stays when its headline, description or label has one of them.'), h('div', { class: 'row' }, btn('Cancel', { class: 'btn' }, sh.close), btn('Save', { class: 'btn p' }, save))]); t.focus();
+    }
+  }
+  function filter(s, F, done) { return btn([what(s) + ' \u25BE'], { class: 'swh', 'aria-haspopup': 'true', title: 'Choose which stories' }, function (e) { e.stopPropagation(); pick(s, e.currentTarget, F, done); }); }
+
+  // ---------- one outlet ----------
+  function source(r, C, F, go) {
+    var s = r.of, slot = h('div', { class: 'sfw' }), web = 'https://' + s.h + '/';
+    function fact(k, v) { return v ? h('div', {}, h('dt', {}, k), h('dd', {}, v)) : null; }
+    function follow() {
+      add(clear(slot), [btn(s.f ? 'Following' : 'Follow', { class: 'btn ' + (s.f ? 'on' : 'p'), 'aria-pressed': String(s.f), 'aria-label': (s.f ? 'Following ' : 'Follow ') + s.n, title: s.f ? 'Press to stop following' : null }, function (e) {
+        var on = !s.f; e.currentTarget.disabled = true;
+        // A source you added yourself is forgotten when you stop following it, so following again adds it again.
+        F.act(on && s.u ? 'add' : 'follow', on && s.u ? { url: s.u } : { id: s.id, on: on }).then(function () { s.f = on; F.stale(); follow(); slot.firstChild.focus({ preventScroll: true }); toast(on ? 'Following ' + s.n + '. Its stories join your front page.' : 'You no longer follow ' + s.n); }, function (x) { oops(x); follow(); });
+      }), s.f ? filter(s, F, function () { F.stale(); go.again(); }) : null]);
+    }
+    follow();
+    return [btn([icon('back'), 'Back'], { class: 'btn sm', style: 'justify-self:start;align-self:flex-start' }, go.back),
+      h('header', { class: 'sfh' }, F.fav(s), h('div', { class: 'sft' }, h('h1', { class: 'hd' }, s.n), s.d ? h('p', {}, s.d) : null, s.h ? btn(s.h, { class: 'swh', title: 'Open ' + s.h }, function () { tell('feed.open', { url: web }); }) : null), slot),
+      h('dl', { class: 'sfd' }, fact('Type', kind(s)), fact('Based in', s.c === 'WW' ? '' : F.LAND[s.c]), fact('Since', s.y ? String(s.y) : ''), fact('Who runs it', s.o), fact(s.w ? 'Matching stories' : 'Publishes', s.day ? 'About ' + s.day + ' a day' : s.wk ? s.wk + ' this week' : 'Nothing this week')),
+      s.e ? h('p', { class: 's', style: 'margin-bottom:16px' }, 'Not working now: ' + s.e) : null,
+      r.list.length ? h('div', { class: 'ng' }, r.list.map(go.card)) : F.none(s.w ? 'No stories match your choice at the moment.' : 'No stories from this source this week.')];
+  }
+
   function page(main, C, F) {
     var L = [], T = S.nt = Object.assign({ tab: 'find', type: '', cc: '', q: '' }, S.nt), body = h('div', { class: 'sst' });
     function take(r) { if (r.list) L = r.list; F.stale(); F.drawNav(); return r; }
-    function oops(e) { toast(e.message); }
     F.get('set').then(function (r) { take(r); if (S.nw.k !== 'set') return; add(clear(main), body); draw(); }, function (e) { add(clear(main), F.none('Your node did not answer: ' + e.message)); });
 
     function draw() {
@@ -31,20 +68,9 @@ HibikiNap.def('sources', function (K) {
     }
 
     // ---------- sources ----------
-    function what(s) { return !s.w ? 'Everything' : s.w === 'bn' ? 'Only Bitcoin and Nostr stories' : 'Only stories about ' + s.w.replace(/\bbn\b/, 'Bitcoin and Nostr'); }
-    function pick(s, by) {
-      menu(by, 'Which stories', h('b', { style: 'padding:0 12px' }, s.n), [['Everything', set('')], ['Only Bitcoin and Nostr', set('bn')], ['Only stories about\u2026', words]]);
-      function set(w) { return function () { F.act('filter', { id: s.id, words: w }).then(function (r) { take(r); again(s.id); toast(s.n + ': ' + what(L.find(function (x) { return x.id === s.id; })).toLowerCase()); }, oops); }; }
-      function words() {
-        var sh = K.sheet('Stories to keep from ' + s.n), t = h('input', { class: 'sin', value: s.w === 'bn' ? 'Bitcoin, Nostr' : s.w.replace(/\bbn\b/, 'Bitcoin, Nostr'), placeholder: 'for example: Bitcoin, energy, Cornwall', 'aria-label': 'Words, separated by commas' });
-        function done() { sh.close(); set(t.value)(); }
-        t.addEventListener('keydown', function (e) { if (e.key === 'Enter') done(); });
-        add(sh.box, [h('b', {}, 'Only show ' + s.n + ' stories about'), t, h('span', { class: 'm' }, 'Separate words with commas. A story stays when its headline, description or label has one of them.'), h('div', { class: 'row' }, btn('Cancel', { class: 'btn' }, sh.close), btn('Save', { class: 'btn p' }, done))]); t.focus();
-      }
-    }
     function row(s) {
-      return h('article', { class: 'sr1', 'data-s': s.id }, F.fav(s), h('div', {}, h('h3', {}, s.f && s.k !== 'c' ? btn(s.n, { class: 'nt', title: 'See its stories' }, function () { F.open('src', s.id); }) : s.n), h('span', { class: 'm' }, TYPE[s.k] + (s.x ? ', ' + TYPE[s.x] : '') + (s.c ? ' \u00B7 ' + (F.LAND[s.c] || s.c) : ' \u00B7 ' + s.h)),
-        s.f && s.k !== 'c' ? btn([what(s) + ' \u25BE'], { class: 'swh', 'aria-haspopup': 'true', title: 'Choose which stories' }, function (e) { e.stopPropagation(); pick(s, e.currentTarget); }) : s.w ? h('span', { class: 'm' }, what(s)) : null, s.f && (s.e || s.l) ? h('span', { class: 's' }, s.e ? 'Not working now: ' + s.e : s.l) : null),
+      return h('article', { class: 'sr1', 'data-s': s.id }, F.fav(s), h('div', {}, h('h3', {}, s.k !== 'c' ? btn(s.n, { class: 'nt', title: 'About ' + s.n + ', and its stories' }, function () { F.open('src', s.id); }) : s.n), h('span', { class: 'm' }, kind(s) + (s.c ? ' \u00B7 ' + (F.LAND[s.c] || s.c) : ' \u00B7 ' + s.h)),
+        s.f && s.k !== 'c' ? filter(s, F, function (r) { take(r); again(s.id); }) : s.w ? h('span', { class: 'm' }, what(s)) : null, s.f && (s.e || s.l) ? h('span', { class: 's' }, s.e ? 'Not working now: ' + s.e : s.l) : null),
       btn(s.f ? 'Following' : 'Follow', { class: 'btn' + (s.f ? ' on' : ''), 'aria-pressed': String(s.f), 'aria-label': (s.f ? 'Following ' : 'Follow ') + s.n, title: s.f ? 'Press to stop following' : null }, function (e) {
         var b = e.currentTarget, on = !s.f; b.disabled = true; b.textContent = on ? 'Following' : 'Follow';
         F.act('follow', { id: s.id, on: on }).then(function (r) { take(r); again(s.id); }, function (x) { oops(x); again(s.id); });
@@ -120,5 +146,5 @@ HibikiNap.def('sources', function (K) {
         h('div', {}, h('div', { class: 'g' }, h('b', {}, 'Stories a machine wrote'), h('p', { class: 'm' }, 'A story whose byline says a machine wrote it is left out. Text that does not say so cannot be spotted reliably.'))));
     }
   }
-  return { page: page };
+  return { page: page, source: source };
 });

@@ -177,7 +177,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
     if (route === 'news') {
       try {
         if (post) return json(res, 200, await news.act(await body(req, 1024 * 1024)));
-        const r = news.view(q);
+        const r = await news.view(q);
         if (typeof r !== 'string') return json(res, 200, r);
         res.writeHead(200, { 'content-type': 'text/x-opml; charset=utf-8', 'content-disposition': 'attachment; filename="hibiki-news.opml"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); return res.end(r);
       } catch (e) { log('news', e.message); return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }

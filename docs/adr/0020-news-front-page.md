@@ -43,11 +43,17 @@ The owner's words: "not spammy sites, AI driven news sites, but real human being
 
 Headlines are compared by their rarer words. A headline joins a group only when it shares at least three with the first one there; two groups join only when two pairs of headlines match. Bitcoin stories never join others. When unsure, two stories. Only outlets you follow appear, because no others are fetched.
 
+## A page for each source (v0.2.33)
+
+Opening a source shows what it is, its type and country, since when, who runs it, how often it publishes and its own stories, with Follow and the choice of stories beside its name. It works before following, so a source can be judged first. How often is a pace over the days its feed covers, because some feeds hold only a day.
+
+These facts ship in `newslist.ts` and nothing is looked up when a page opens. They were checked on 2026-12-31 against outlets' own pages and Wikipedia, and Wikidata for a few dates. Wikidata was out of date on several owners. What could not be established is left out. For a source the owner adds, the page uses the site's own description. **Owners change: check the list again before a release that touches it.**
+
 ## How the node fetches news
 
 - Through the existing safe fetcher: https only, public addresses only, 8 MB at most.
 - Pictures go through the signed image proxy. Publishers do not see the reader until a story is opened.
-- Every 14 minutes, or every 3 hours for a source that has failed for a day, and only when changed where the publisher supports that check. Sources nobody follows are not fetched.
+- Every 14 minutes, or every 3 hours for a source that has failed for a day, and only when changed where the publisher supports that check. A source nobody follows is fetched only when its page is opened, at most once every 14 minutes, and stays off the front page and out of search.
 - 7 days of headlines are kept; 60 days for Bitcoin, Nostr and filtered sources, which publish less. Saved stories stay until removed.
 - `/var/lib/hibiki/news.db` holds sources, order and saved stories. It is not a cache.
 

@@ -7,7 +7,7 @@ import { open, FetchError } from './safefetch.ts';
 import { limit, parseOg } from './proxy.ts';
 import { attrs, idOf, inner, line, now, secure, tags } from './podcasts.ts';
 import type { makePodcasts } from './podcasts.ts';
-import { ICONS, LIST } from './newslist.ts';
+import { ICONS, INFO, LIST } from './newslist.ts';
 import type { Listed, Sec } from './newslist.ts';
 import type { Log, Signer } from './types.ts';
 
@@ -132,7 +132,7 @@ export function group(rows: Row[]) {
 
 // ---- the desk -------------------------------------------------------------------
 interface Deps { file: string; signer: Signer; pods: Pick<ReturnType<typeof makePodcasts>, 'act' | 'latest' | 'follows'>; log?: Log; get?: typeof open; list?: Listed[] }
-interface Src { id: string; name: string; kind: string; x?: string; c: string; site: string; feeds: [Sec, string][]; bn?: string[]; own?: RegExp; icon?: string; follow: boolean; filter: string; mine: boolean; ok: number; checked: number; error: string | null }
+interface Src { id: string; name: string; kind: string; x?: string; c: string; site: string; feeds: [Sec, string][]; bn?: string[]; own?: RegExp; icon?: string; about?: string; follow: boolean; filter: string; mine: boolean; ok: number; checked: number; error: string | null }
 
 export function makeNews({ file, signer, pods, log = () => {}, get = open, list = LIST }: Deps) {
   const db = new DatabaseSync(file);
@@ -143,6 +143,7 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
     CREATE INDEX IF NOT EXISTS items_date ON items(src, date DESC);
     CREATE TABLE IF NOT EXISTS saved(id TEXT PRIMARY KEY, at INT, story TEXT);
     CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
+  if (!db.prepare('PRAGMA table_info(src)').all().some((c: any) => c.name === 'about')) db.exec('ALTER TABLE src ADD COLUMN about TEXT');
   const Q = new Map<string, ReturnType<typeof db.prepare>>();
   const sql = (s: string) => { let q = Q.get(s); if (!q) Q.set(s, q = db.prepare(s)); return q; };
   const all = (s: string, ...a: any[]) => sql(s).all(...a) as Row[], one = (s: string, ...a: any[]) => sql(s).get(...a) as Row | undefined, run = (s: string, ...a: any[]) => { sql(s).run(...a); };
@@ -172,7 +173,7 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
       return { ...l, follow: pod ? pods.follows(idOf(l.feeds[0][1])) : !!r?.follow, filter: r ? r.filter || '' : only ? 'bn' : '', mine, ok: f?.ok || 0, checked: f?.checked || 0, error: f?.error || null };
     };
     const out = list.map((l) => put({ id: l.key, name: l.name, kind: l.kind, x: l.x, c: l.c, site: l.site, feeds: l.feeds, bn: l.bn, own: l.own, icon: ICONS[l.key] }, rows.get(l.key), !!l.only, false));
-    for (const r of rows.values()) if (r.url) out.push(put({ id: r.id, name: r.name, kind: r.kind, c: '', site: r.site, feeds: [['', r.url]], icon: r.icon || '' }, r, false, true));
+    for (const r of rows.values()) if (r.url) out.push(put({ id: r.id, name: r.name, kind: r.kind, c: '', site: r.site, feeds: [['', r.url]], icon: r.icon || '', about: r.about || '' }, r, false, true));
     return out;
   }
   const feedsOf = (s: Src): [Sec, string][] => s.bn && s.filter === 'bn' ? s.bn.map((u) => ['business', u]) : s.feeds;
@@ -225,6 +226,14 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
   // ---- the page ----
   interface Story { id: string; t: string; d: string; u: string; sig: string; s: string; at: number; by: string; i: string | null; i2: string | null; sec: string; n: { s: string; t: string; u: string; at: number }[]; score: number }
   const ENG = /^[\x00-\u024f\u2000-\u20ff]*$/;
+  /** One story from every outlet's row about it. */
+  function tell(g: Row[], land: (src: string) => string, home: string): Story {
+    // Main-feed place and a picture make the better face for a story; the newest wins a tie.
+    const face = [...g].sort((a, b) => (b.img ? 1 : 0) - (a.img ? 1 : 0) || (b.about ? 1 : 0) - (a.about ? 1 : 0) || a.n - b.n || b.date - a.date)[0], hrs = (now() - g[0].date) / HOUR;
+    const secs = g.map((r) => r.sec === 'nat' && land(r.src) !== home ? 'world' : r.sec), pick = secs.includes('nostr') ? 'nostr' : secs.includes('bitcoin') ? 'bitcoin' : secs[g.indexOf(face)];
+    const others = g.filter((r, i) => r.src !== face.src && g.findIndex((x) => x.src === r.src) === i), place = Math.min(...g.map((r) => r.n)), score = (1 + 1.3 * Math.min(6, others.length) + (place < 12 ? 1.2 - place / 12 : 0) + (face.img ? 0.3 : 0) + (BTC.test(face.title) || NOSTR.test(face.title) ? 0.8 : 0)) / (1 + hrs / (pick === 'bitcoin' || pick === 'nostr' ? 30 : 9)) ** 1.4;
+    return { id: face.id, t: face.title, d: face.about, u: face.url, sig: signer.link(face.url), s: face.src, at: face.date, by: face.by, i: signer.img(face.img, 640), i2: signer.img(face.img, 1080), sec: pick, n: others.map((r) => ({ s: r.src, t: r.title, u: r.url, at: r.date })), score: ENG.test(face.title) ? score : score * 0.9 };
+  }
   function build(): Story[] {
     if (memo && now() - memo.at < 300) return memo.stories;
     const S = new Map(sources().filter((s) => s.follow && s.kind !== 'c').map((s) => [s.id, s])), p = prefs(), mute = wordRx(p.mute.split(',').map((w) => w.trim()).filter(Boolean));
@@ -234,13 +243,7 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
       seen.add(r.src + r.title); rows.push(r);
     }
     rows.sort((a, b) => b.date - a.date || a.n - b.n);
-    const stories = group(rows).map((g): Story => {
-      // Main-feed place and a picture make the better face for a story; the newest wins a tie.
-      const face = [...g].sort((a, b) => (b.img ? 1 : 0) - (a.img ? 1 : 0) || (b.about ? 1 : 0) - (a.about ? 1 : 0) || a.n - b.n || b.date - a.date)[0], hrs = (now() - g[0].date) / HOUR;
-      const secs = g.map((r) => r.sec === 'nat' && S.get(r.src)!.c !== p.home ? 'world' : r.sec), pick = secs.includes('nostr') ? 'nostr' : secs.includes('bitcoin') ? 'bitcoin' : secs[g.indexOf(face)];
-      const others = g.filter((r, i) => r.src !== face.src && g.findIndex((x) => x.src === r.src) === i), place = Math.min(...g.map((r) => r.n)), score = (1 + 1.3 * Math.min(6, others.length) + (place < 12 ? 1.2 - place / 12 : 0) + (face.img ? 0.3 : 0) + (BTC.test(face.title) || NOSTR.test(face.title) ? 0.8 : 0)) / (1 + hrs / (pick === 'bitcoin' || pick === 'nostr' ? 30 : 9)) ** 1.4;
-      return { id: face.id, t: face.title, d: face.about, u: face.url, sig: signer.link(face.url), s: face.src, at: face.date, by: face.by, i: signer.img(face.img, 640), i2: signer.img(face.img, 1080), sec: pick, n: others.map((r) => ({ s: r.src, t: r.title, u: r.url, at: r.date })), score: ENG.test(face.title) ? score : score * 0.9 };
-    });
+    const stories = group(rows).map((g) => tell(g, (id) => S.get(id)!.c, p.home));
     stories.sort((a, b) => b.score - a.score);
     memo = { stories, at: now() };
     return stories;
@@ -263,6 +266,22 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
   }
   const podsNow = () => pods.latest(sources().filter((s) => s.kind === 'c' && s.follow).map((s) => idOf(s.feeds[0][1]))).slice(0, 12);
   const shown = (s: Src) => ({ id: s.id, n: s.name, k: s.kind, x: s.x || '', c: s.c, h: s.site, i: signer.img(s.icon, 96), f: s.follow, w: s.filter, m: s.mine, e: s.error && s.ok < now() - DAY ? s.error : null, ok: s.ok, l: all(`SELECT title,about,cats FROM items WHERE src=? ORDER BY date DESC LIMIT ${s.filter ? 150 : 1}`, s.id).find((x) => wanted({ title: x.title, about: x.about || '', cats: x.cats || '' }, s.filter))?.title || (s.follow && s.filter && s.ok ? 'No matching stories lately' : '') });
+  /** One outlet: who it is, how often it publishes and its stories. One nobody follows is read when its page is opened, so there is something to judge it by. */
+  async function source(id: string) {
+    start();
+    const s = sources().find((x) => x.id === id && x.kind !== 'c'); if (!s) throw new FetchError('source not found', 404);
+    if (!s.follow) await Promise.all(feedsOf(s).filter(([, u]) => !one('SELECT url FROM feeds WHERE url=? AND checked>?', u, now() - EVERY)).map(([sec, u]) => readFeed(s, sec, u)));
+    const mine = all('SELECT * FROM items WHERE src=? ORDER BY date DESC LIMIT 250', id).filter((r) => wanted(r as any, s.filter)), week = mine.filter((r) => r.date > now() - 7 * DAY);
+    // A feed that only reaches back a day must not read as a quiet week, so this is a pace, not a count.
+    const pace = week.length ? week.length / Math.max(1, (now() - week[week.length - 1].date) / DAY) : 0, home = prefs().home;
+    // Its own words first, even when the front page tells the story with another outlet's.
+    const told = s.follow ? build() : [], list = mine.slice(0, 60).map((r) => {
+      const x = told.find((y) => y.u === r.url || y.n.some((z) => z.u === r.url));
+      return { ...tell([r as any], () => s.c, home), n: x ? [{ s: x.s, t: x.t, u: x.u, at: x.at }, ...x.n].filter((z) => z.s !== id) : [] };
+    });
+    const b = base(), i = INFO[id];
+    return { ...b, src: { ...b.src, [id]: { n: s.name, k: s.kind, i: signer.img(s.icon, 96) } }, list: list.map(slim), of: { ...shown(sources().find((x) => x.id === id)!), d: i?.d || s.about || '', y: i?.y || 0, o: i?.o || '', day: pace >= 1 ? Math.round(pace) : 0, wk: pace && pace < 1 ? week.length : 0, u: s.mine ? s.feeds[0][1] : '' } };
+  }
   const settings = () => { start(); return { list: sources().map(shown), prefs: prefs() }; };
 
   function view(q: URLSearchParams): unknown {
@@ -272,7 +291,7 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
     if (k === 'pods') return { ...base(), pods: podsNow() };
     if (k === 'saved') return { ...base(), list: all('SELECT story FROM saved ORDER BY at DESC LIMIT 300').map((r) => { const s = JSON.parse(r.story); return { ...s, i: signer.img(s.img, 640), sig: signer.link(s.u) }; }) };
     if (k === 'sec') { const s = q.get('s') || '', l = build().filter((x) => s === 'bn' ? x.sec === 'bitcoin' || x.sec === 'nostr' : x.sec === s); return { ...base(), list: l.sort((a, b) => b.score - a.score).slice(0, 60).map(slim) }; }
-    if (k === 'src') { const s = q.get('s') || '', l = build().filter((x) => x.s === s || x.n.some((y) => y.s === s)); return { ...base(), list: l.sort((a, b) => b.at - a.at).slice(0, 60).map(slim) }; }
+    if (k === 'src') return source(q.get('s') || '');
     if (k === 'find') { const ws = (q.get('q') || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8); return { ...base(), list: ws.length ? build().filter((s) => { const t = `${s.t} ${s.d} ${s.n.map((x) => x.t).join(' ')} ${byKey.get(s.s)?.name || ''}`.toLowerCase(); return ws.every((w) => t.includes(w)); }).slice(0, 60).map(slim) : [] }; }
     if (k === 'opml') return opml();
     throw new FetchError('unknown page', 400);
@@ -313,7 +332,7 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
     const id = 'x' + idOf(got.url), pod = got.items.slice(0, 10).filter((i: Item) => i.audio).length > 5;
     run('INSERT INTO src(id,name,kind,site,url,follow,at) VALUES(?,?,?,?,?,1,?) ON CONFLICT(id) DO UPDATE SET follow=1', id, got.title.replace(/\s*[-|:\u2013\u2014]\s*(front ?page|home ?page|home|news|latest( news)?|rss( feed)?|all)$|\s+(rss|feeds?)$/i, '') || host(got.url), pod ? 'c' : 'a', host(got.items[0].url || got.url), got.url, now());
     const home = pod ? null : await reading(() => download(`https://${host(got.items[0].url || got.url)}/`)).catch(() => null);
-    if (home) run('UPDATE src SET icon=? WHERE id=?', secure(parseOg(home.text, home.url).icon || ''), id);
+    if (home) { const og = parseOg(home.text, home.url); run('UPDATE src SET icon=?, about=? WHERE id=?', secure(og.icon || ''), line(og.description || '', 300), id); }
     if (pod) await pods.act({ op: 'follow', url: got.url, on: true });
     else { const s = sources().find((x) => x.id === id)!; together(() => { store(s, '', got.items); run('INSERT OR REPLACE INTO feeds VALUES(?,?,?,?,?,?,NULL)', got.url, id, got.d.etag, got.d.modified, now(), now()); }); }
     return id;
