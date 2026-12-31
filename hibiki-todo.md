@@ -8,7 +8,7 @@
 - **HIBIKI-DESKTOP-KEYS (v0.2.29):** once installed, the owner tries J, K, R, `?` and Escape, and opens the wallet box.
 - **HIBIKI-CIRCLE-LIST (v0.2.30):** once installed, the owner tries the groups, the list and a reply in Circle.
 - **HIBIKI-PODCASTS-ACCEPT (v0.2.31):** once installed, the owner follows a show, plays it, switches to Video and moves between tabs. Read the service's memory a day later (limit 320 MB).
-- **HIBIKI-NEWS-FRONT-ACCEPT (v0.2.32):** once installed, the owner opens News, follows and filters a few sources, adds one by address and reorders the front page. Read the service's memory a day later (limit 320 MB).
+- **HIBIKI-NEWS-FRONT-ACCEPT (v0.2.32):** once installed, the owner opens News, follows and filters a few sources, adds one by address and reorders the front page; then (v0.2.33) opens a source's page and follows and unfollows it there. Read the service's memory a day later (limit 320 MB).
 - **HIBIKI-PODCASTS-SATS (next):** episode comments, zap with comment, splits, then streaming sats (ADR-0019).
 - **HIBIKI-WIDE-LAYOUT:** mockups first, then the owner chooses. Circle is done in v0.2.30. Lead pictures fill a 1366 by 680 screen; at 1920 the bar is full width but the content stops at about 1,320; pictures open at about 360 pixels, never full size; a profile shows its details twice and stacks its Zap and Copy buttons.
 - **HIBIKI-PRESS-ACCEPT (v0.2.21):** the owner checks one-press repost, like, reply and quote, with the signer set to always allow each kind for Hibiki.

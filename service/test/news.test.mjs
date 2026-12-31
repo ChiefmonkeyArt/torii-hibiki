@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { group, machine, makeNews, marks, parseNews, plainUrl, sectionOf, wanted } from '../src/news.ts';
-import { ICONS, LIST } from '../src/newslist.ts';
+import { ICONS, INFO, LIST } from '../src/newslist.ts';
 
 const ago = (h) => new Date(Date.now() - h * 3600000).toUTCString();
 const item = (site, path, title, h = 1, extra = '') => `<item><title>${title}</title><link>https://${site}/${path}</link><pubDate>${ago(h)}</pubDate><description>About it</description>${extra}</item>`;
@@ -87,4 +87,20 @@ test('the built-in list: https feeds, one entry per outlet, an own icon or a let
   assert.equal(new Set(LIST.map((l) => l.key)).size, LIST.length);
   for (const l of LIST) { assert.ok(l.name && l.c && /^[bntpic]$/.test(l.kind), l.key); for (const u of [...l.feeds.map((f) => f[1]), ...(l.bn || [])]) assert.match(u, /^https:\/\//); }
   for (const [k, u] of Object.entries(ICONS)) { assert.ok(LIST.some((l) => l.key === k), k); assert.match(u, /^https:\/\//); }
+});
+
+test('an outlet page works before following, says how often it publishes, and can be followed from there', async (t) => {
+  const d = desk(t, [src('a'), src('c', { on: false })], { 'https://a.example/rss': feed(item('a.example', 'x/1', 'One')), 'https://c.example/rss': feed(item('c.example', 'x/1', 'First', 1), item('c.example', 'x/2', 'Second', 3), item('c.example', 'x/3', 'Third', 5)) });
+  await d.ready();
+  const r = await d.view('src', { s: 'c' });
+  assert.equal(r.of.f, false); assert.equal(r.of.day, 3); assert.deepEqual(r.list.map((s) => s.t), ['First', 'Second', 'Third']); assert.equal(r.src.c.n, 'C');
+  assert.equal((await d.view('find', { q: 'second' })).list.length, 0, 'looking at an outlet does not put it on your pages');
+  await d.act('follow', { id: 'c', on: true });
+  assert.equal((await d.view('src', { s: 'c' })).of.f, true); assert.equal((await d.view('find', { q: 'second' })).list.length, 1);
+  await assert.rejects(d.view('src', { s: 'nope' }), /not found/);
+});
+
+test('every listed outlet says what it is', () => {
+  for (const l of LIST) if (l.kind !== 'c') assert.ok(INFO[l.key]?.d, l.key);
+  for (const k of Object.keys(INFO)) assert.ok(LIST.some((l) => l.key === k), k);
 });

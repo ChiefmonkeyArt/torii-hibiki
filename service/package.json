@@ -20,7 +20,7 @@
     "rxjs": "7.8.2",
     "sharp": "0.35.5"
   },
-  "version": "0.2.32",
+  "version": "0.2.33",
   "devDependencies": {
     "@types/node": "22.20.8",
     "esbuild": "0.25.12",

@@ -41,7 +41,7 @@ HibikiNap.def('front', function (K) {
   function pic(s) { return s.i ? h('img', { class: 'np', src: s.i, alt: '', loading: 'lazy', decoding: 'async' }) : null; }
   function by(s) {
     var o = srcOf(s);
-    return h('div', { class: 'nb' }, fav(o), btn(o.n, { title: 'Everything from ' + o.n }, function () { if (C.src[s.s]) open('src', s.s); }), h('span', {}, ago(s.at)), s.n && s.n.length ? btn(s.n.length + 1 + ' outlets', { class: 'no', title: 'How others report it' }, function () { open('story', s); }) : null);
+    return h('div', { class: 'nb' }, fav(o), btn(o.n, { title: 'Everything from ' + o.n }, function () { if (C.src[s.s] || (s.s && s.s[0] !== 'x')) open('src', s.s); }), h('span', {}, ago(s.at)), s.n && s.n.length ? btn(s.n.length + 1 + ' outlets', { class: 'no', title: 'How others report it' }, function () { open('story', s); }) : null);
   }
   function shared(s) { var c = clusters[key(s.u)]; return c ? h('div', { class: 'nci' }, K.sharedLine(c)) : null; }
   function card(s) { return h('article', { class: 'nc' + (s.i ? '' : ' x') }, pic(s), h('h3', {}, title(s)), s.d ? h('p', {}, s.d) : null, by(s), shared(s)); }
@@ -116,7 +116,7 @@ HibikiNap.def('front', function (K) {
     if (k === 'story') return show(story(a.id), y);
     if (k === 'pods') return late(get('pods'), function (r) { return [mast(NAMES.pods, 'They play in the same player as Listen', btn('Find podcasts', { class: 'btn' }, shows)), r.pods.length && V.pod ? pods(r.pods) : none('You are not following any news podcasts with an episode this week.')]; });
     if (k === 'saved') return late(get('saved'), function (r) { return [mast('Saved', r.list.length ? 'Kept on your node until you remove them' : ''), r.list.length ? h('div', { class: 'ng' }, r.list.map(card)) : none('Stories you save are kept here.')]; });
-    if (k === 'src') return late(get('src', { s: a.id }), function (r) { return [mast((C.src[a.id] || {}).n || 'Source', 'Newest first', btn([icon('back'), 'Back'], { class: 'btn' }, back)), r.list.length ? h('div', { class: 'ng' }, r.list.map(card)) : none('No stories from this source this week.')]; });
+    if (k === 'src') return late(Promise.all([get('src', { s: a.id }), need('sources')]), function (r) { return r[1].source(r[0], C, F, { back: back, again: function () { draw(main.scrollTop); }, card: card }); });
     if (k === 'find') return late(get('find', { q: a.id }), function (r) { return [mast('Search', r.list.length + (r.list.length === 1 ? ' story' : ' stories') + ' for \u201C' + a.id + '\u201D'), r.list.length ? h('div', { class: 'ng' }, r.list.map(card)) : none('Nothing from your sources matches.')]; });
     if (k === 'set') { show(h('p', { class: 'm' }, 'Gathering\u2026')); return need('sources').then(function (m) { if (my === turn) m.page(main, C, F); }, function (e) { toast(e.message); }); }
     late(get('sec', { s: k }), function (r) { return section(k, r); });
