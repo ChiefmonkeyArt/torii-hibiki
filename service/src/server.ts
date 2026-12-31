@@ -179,7 +179,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
       try {
         const b = await body(req, 32 * 1024);
         if (route === 'nwc/info') return json(res, 200, await nwc.info(b?.relays, b?.pk));
-        return json(res, 200, { event: await nwc.request(b?.relays, b?.ev) });
+        return json(res, 200, { event: await nwc.request(b?.relays, b?.ev, b?.check === true ? 20000 : undefined) });
       } catch (e) { log('nwc', e.message); return json(res, e.status === 504 || e.status === 429 ? e.status : e.status && e.status < 500 ? 422 : 502, { error: e.message }); }
     }
     if (route === 'zap/invoice' && post) {

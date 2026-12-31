@@ -44,7 +44,7 @@ HibikiNap.def('news', function (K) {
       tps.map(function (t) { return chip('#' + t, S.topic === t, function () { S.topic = S.topic === t ? null : t; K.render(); }); }));
     var main = h('div', {}, sec('In the news', fresh ? fresh + ' new since your last visit' : 'Articles your circle is sharing, grouped by story'), bar, storyList(list));
     var mine = n.trusted.map(function (x) { return siteRow(x, 'trusted', 'trusted'); }).concat(n.hidden.map(function (x) { return siteRow(x, 'hidden', 'hidden'); }));
-    function side() { return h('div', { class: 'side' }, h('p', { class: 'm', style: 'margin:0 0 6px' }, 'Tap a story for a quick summary.'),
+    function side() { return h('div', { class: 'side' }, h('p', { class: 'm', style: 'margin:0 0 6px' }, 'Pick a story for a quick summary.'),
       (d.dev || []).length ? [sec('Dev', 'Code your circle is sharing'), d.dev.map(devCard)] : null,
       mine.length ? [sec('Your sites', 'Trusted rank higher; hidden never show'), mine] : null,
       sec('Mekiki', 'Curators in your circle'),

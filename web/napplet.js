@@ -248,7 +248,7 @@
       h('div', { class: 'nh' }, avatar(it.pubkey), h('div', { class: 'nm' }, who(it.pubkey), h('span', { class: 'm' }, (p.nip05 ? p.nip05.replace(/^_@/, '') + ' \u00B7 ' : '') + ago(it.created_at))),
         btn(h('i'), { class: 'glint', 'aria-label': 'Why am I seeing this?', title: 'Why this?' }, function (e) { e.stopPropagation(); why(it, e.currentTarget); })),
       content,
-      actsRow(it, function () { select(it, 'replies'); }, viaLine(it)),
+      actsRow(it, function () { replyTo(it); }, viaLine(it)),
       opts.peek !== false && it.peek && it.peek.length ? h('div', { class: 'peek' }, it.peek.map(function (r) { return replyRow(r); }), btn(it.replies > it.peek.length ? 'View all ' + fmt(it.replies) + ' replies' : 'Open conversation', { class: 'more', style: 'text-align:left' }, function (e) { e.stopPropagation(); select(it, 'replies'); })) : null);
     art.addEventListener('click', function () { select(it); });
     art.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === art) select(it); });
@@ -278,7 +278,7 @@
     var z = zapsOf(it);
     if (!prof(it.pubkey).zap || it.pubkey === (S.me && S.me.owner)) return z ? h('span', { class: 'm zt', title: 'Zapped' }, icon('bolt'), ' ' + fmt(z)) : null;
     var one = S.wallet && S.wallet.connected, held = false, timer = 0, fx = S.zapFx[it.id] && Date.now() - S.zapFx[it.id] < 900;
-    var b = act([icon('bolt'), z ? ' ' + fmt(z) : short ? '' : h('span', { class: 'w' }, ' Zap')], { class: 'zb' + (fx ? ' zing' : ''), 'data-plus': fx ? '+' + fmt(S.wallet.tap) : null, 'aria-label': one ? 'Zap ' + prof(it.pubkey).name + ' ' + S.wallet.tap + ' sats (hold for more)' : 'Zap ' + prof(it.pubkey).name, 'aria-pressed': S.zapped[it.id] ? 'true' : 'false', title: one ? 'Tap to zap ' + S.wallet.tap + ' sats, hold to choose' : 'Zap' },
+    var b = act([icon('bolt'), z ? ' ' + fmt(z) : short ? '' : h('span', { class: 'w' }, ' Zap')], { class: 'zb' + (fx ? ' zing' : ''), 'data-plus': fx ? '+' + fmt(S.wallet.tap) : null, 'aria-label': one ? 'Zap ' + prof(it.pubkey).name + ' ' + S.wallet.tap + ' sats (hold for more)' : 'Zap ' + prof(it.pubkey).name, 'aria-pressed': S.zapped[it.id] ? 'true' : 'false', title: one ? 'Press to zap ' + S.wallet.tap + ' sats, hold to choose' : 'Zap' },
       function () { if (held) { held = false; return; } if (one) oneTap(it, redraw || function () { patch(it); }); else zapSheet(it); });
     // Hold (or right-click) for the amount sheet.
     b.addEventListener('pointerdown', function () { held = false; clearTimeout(timer); timer = setTimeout(function () { held = true; zapSheet(it); }, 500); });
@@ -310,12 +310,46 @@
   function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
   document.addEventListener('click', function (e) { if (popEl && !popEl.contains(e.target)) closePop(); });
   document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape') return keys(e);
     if (popEl) return closePop();
-    if (document.querySelector('.zs')) return;
-    if (/^(TEXTAREA|INPUT)$/.test(e.target.tagName) && e.target.value) return; // don't lose a half-written reply
-    closeModal();
+    if (document.querySelector('.zs') || (e.target.tagName === 'INPUT' && e.target.value)) return;
+    if (!panelOpen() && !modalEl) return;
+    if (panelOpen() && held(V.panel)) return;
+    var el = S.sel && V.pg.querySelector('[data-id="' + S.sel.id + '"]');
+    if (modalEl) closeModal(); else closePanel();
+    if (el) el.focus({ preventScroll: true }); // back to where you were
   });
+  // Escape closes one thing at a time, and never loses what you typed.
+  function held(box) {
+    var pick = box.querySelector('.eb[aria-expanded=true]');
+    if (pick) { pick.click(); return true; }
+    if (![].some.call(box.querySelectorAll('textarea'), function (t) { return t.value.trim(); })) return false;
+    toast('Not sent yet. Clear the text first, or use the close button.'); return true;
+  }
+  // Keys for a computer (ADR-0017). None of them publishes or pays.
+  var KEYS = [['J', 'Next post'], ['K', 'Previous post'], ['Enter', 'Open the post'], ['R', 'Reply'], ['/', 'Search'], ['Esc', 'Close'], ['?', 'This list']];
+  function keys(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || popEl || /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName) || document.querySelector('.modal')) return;
+    var k = e.key.toLowerCase(), box = document.querySelector('.srch');
+    if (k === '/' && box) { e.preventDefault(); box.focus(); return; }
+    if (k === '?') return keysHelp();
+    if (!V.pg || (k !== 'j' && k !== 'k' && k !== 'r')) return;
+    var cards = [].slice.call(V.pg.querySelectorAll('.n1,.card[tabindex]')), top = 80;
+    function seen(c) { var b = c.getBoundingClientRect(); return b.bottom > top && b.top < innerHeight; }
+    var at = cards.findIndex(function (c) { return c.contains(document.activeElement) && seen(c); });
+    if (at < 0) at = cards.findIndex(function (c) { return c.classList.contains('sel') && seen(c); });
+    if (k === 'r') { var b = at >= 0 && cards[at].querySelector('.acts [aria-label=Reply]'); if (b) { e.preventDefault(); b.click(); } return; }
+    var to = at >= 0 ? cards[at + (k === 'j' ? 1 : -1)] : cards.find(function (c) { return c.getBoundingClientRect().top >= top - 10; });
+    if (!to) return;
+    to.focus({ preventScroll: true }); to.scrollIntoView({ block: 'start' });
+    if (panelOpen() && !held(V.panel)) to.click(); // the open side panel follows along
+  }
+  function keysHelp() {
+    var sh = sheet('Keyboard shortcuts');
+    add(sh.box, [h('div', { class: 'zh' }, h('b', {}, 'Keyboard shortcuts'), btn('\u2715', { class: 'more zx', 'aria-label': 'Close' }, sh.close)),
+      h('dl', { class: 'keys' }, KEYS.map(function (x) { return [h('dt', {}, h('kbd', {}, x[0])), h('dd', {}, x[1])]; }))]);
+    sh.box.querySelector('.zx').focus();
+  }
   function why(it, anchor) {
     closePop();
     var x = R.explain(it.f, S.weights), max = Math.max.apply(null, x.reasons.map(function (r) { return Math.abs(r.value); }).concat([0.01]));
@@ -361,13 +395,14 @@
     document.querySelectorAll('.n1[data-id="' + it.id + '"]').forEach(function (el) {
       var fresh = noteCard(it, el.querySelector('.peek') ? {} : { peek: false });
       if (el.classList.contains('sel')) fresh.classList.add('sel');
-      el.replaceWith(fresh);
+      var on = el.contains(document.activeElement);
+      el.replaceWith(fresh); if (on) fresh.focus({ preventScroll: true });
     });
     document.querySelectorAll('.vc[data-id="' + it.id + '"]').forEach(function (el) { var m = el.querySelector('.mini'); if (m) m.replaceWith(miniActs(it, el._open)); });
     var pa = V.panel && S.sel === it && V.panel.querySelector('.pacts');
     if (pa) pa.replaceWith(panelActs(it));
   }
-  function panelActs(it) { var r = actsRow(it, function () { var t = V.panel.querySelector('.cmp:not(.inl) textarea'); if (t) t.focus(); }); r.classList.add('pacts'); return r; }
+  function panelActs(it) { var r = actsRow(it, function () { replyTo(it); }); r.classList.add('pacts'); return r; }
   function mine(it, k) { return !!((k === 'l' ? S.liked : S.reposted)[it.id] || (it.me && it.me[k])); }
   function copy(text, said) { rpc('feed.copy', { text: text }).then(function () { toast(said); }, function () { toast('Could not copy'); }); }
   function quiet(e) { if (e && e.message !== 'cancelled') toast('Not sent: ' + e.message); }
@@ -381,6 +416,13 @@
     document.querySelectorAll('.n1.sel,.card.sel').forEach(function (n) { n.classList.remove('sel'); });
     var el = document.querySelector('[data-id="' + it.id + '"]'); if (el) el.classList.add('sel');
     renderPanel();
+  }
+  function panelOpen() { return !!(V.panel && V.panel.isConnected && V.panel.classList.contains('open')); }
+  function touch() { return matchMedia('(pointer:coarse)').matches; }
+  // Reply puts the cursor in the box; one that is already open keeps its words.
+  function replyTo(it) {
+    var t = S.sel === it && panelOpen() && V.panel.querySelector('.cmp:not(.inl) textarea');
+    if (t) t.focus(); else select(it, 'reply');
   }
   function closePanel() { if (inModal) return closeModal(); S.sel = null; document.querySelectorAll('.n1.sel,.card.sel').forEach(function (n) { n.classList.remove('sel'); }); renderPanel(); }
   function renderPanel() {
@@ -428,7 +470,7 @@
     (previews[l.url] || (previews[l.url] = rpc('feed.link', { url: l.url, sig: l.sig }))).then(function (x) {
       clear(box);
       add(box, [x.image ? h('div', { class: 'tsimg' }, h('img', { src: x.image, alt: '' })) : null,
-        h('span', { class: 'm', style: 'text-transform:uppercase;letter-spacing:.06em;font-size:11px' }, (x.site || host(l.url)) + (x.readMinutes ? ' \u00B7 ' + x.readMinutes + ' min read' : '')),
+        h('span', { class: 'm', style: 'text-transform:uppercase;letter-spacing:.06em;font-size:13px' }, (x.site || host(l.url)) + (x.readMinutes ? ' \u00B7 ' + x.readMinutes + ' min read' : '')),
         h('div', { class: 'tst' }, x.title || l.url),
         x.tldr && x.tldr.length ? h('div', { class: 'tldr' }, h('span', { class: 'kb' }, 'TL;DR'), h('ul', {}, x.tldr.map(function (t) { return h('li', {}, t); })), h('span', { class: 'm' }, 'Key sentences picked from the article by your node. No AI, nothing sent elsewhere.'))
           : x.description ? h('div', { class: 's', style: 'font-size:14px;line-height:1.6' }, x.description) : null,
@@ -486,7 +528,7 @@
     });
     ta.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send.click(); }
-      if (e.key === 'Escape' && inline && !ta.value) box.remove();
+      if (e.key === 'Escape' && inline && !ta.value) { e.stopPropagation(); box.remove(); }
     });
     box = h('div', { class: inline ? 'cmp inl' : 'cmp' }, avatar(S.me && S.me.owner, 'sm'), ta, em.btn, h('div', { class: 'cmpb' }, send, inline ? btn('Cancel', { class: 'more' }, function () { box.remove(); }) : null), em.box);
     box._ta = ta; box._em = em;
@@ -496,7 +538,7 @@
     var head = h('div', { class: 'h6 rh' }, 'Replies' + (it.replies ? ' \u00B7 ' + fmt(it.replies) : ''));
     var list = h('div', { class: 'rlist' }, h('p', { class: 'm' }, 'Loading the conversation\u2026'));
     add(pb, [head, list]);
-    if (S.focus === 'replies') setTimeout(function () { pb.scrollTop = head.offsetTop - pb.offsetTop - 8; }, 0); // panel only, never the page
+    if (S.focus === 'replies' || S.focus === 'reply') setTimeout(function () { pb.scrollTop = head.offsetTop - pb.offsetTop - 8; }, 0); // panel only, never the page
     var last = { replies: [] }, inline = null;
     function posted(parent) {
       return function (o, box) {
@@ -516,6 +558,7 @@
     }
     var bottom = composer(it, null, posted(null), false);
     V.panel.appendChild(bottom);
+    if (S.focus === 'reply' && !touch()) bottom._ta.focus({ preventScroll: true }); // on a phone the keyboard would cover the replies
     function draw() {
       clear(list); inline = null;
       var have = {}; last.replies.forEach(function (r) { have[r.id] = 1; });
@@ -549,7 +592,9 @@
         Object.assign(S.profiles, t.profiles || {});
         // Keep an open inline reply box (and what is typed in it) across the live refresh.
         if (inline && inline.isConnected && inline._ta.value) { last = t; if (!live) load(true); return; }
+        var open = inline && inline.isConnected && inline._for;
         last = t; draw();
+        if (open && (open = list.querySelector('[data-rid="' + open + '"] .rbtn'))) open.click();
         if (!live) load(true);
       }, function () { clear(list); list.appendChild(h('p', { class: 'm' }, 'Could not load replies.')); });
     }
@@ -609,7 +654,8 @@
     menu(e.currentTarget, 'Your menu', h('div', { class: 'nh' }, avatar(me, 'sm'), h('b', {}, prof(me).name)), [
       ['Your profile', function () { person(me); }],
       ['Your signal and settings', function () { go('signal'); }],
-      ['Sign out', function () { tell('feed.logout'); }]]);
+      touch() ? null : ['Keyboard shortcuts', keysHelp],
+      ['Sign out', function () { tell('feed.logout'); }]].filter(Boolean));
   }
   // A small list of actions beside the button that opened it; it closes when the page scrolls.
   function menu(by, label, head, items) {
@@ -627,7 +673,7 @@
   function sheet(label) {
     var box = h('div', { class: 'glass zbox' }), wrap = h('div', { class: 'modal zs', role: 'dialog', 'aria-modal': 'true', 'aria-label': label }, box);
     function close() { wrap.remove(); document.removeEventListener('keydown', esc, true); }
-    function esc(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+    function esc(e) { if (e.key === 'Escape') { e.stopPropagation(); if (!held(box)) close(); } }
     document.addEventListener('keydown', esc, true);
     wrap.addEventListener('click', function (e) { if (e.target === wrap && !box._keep) close(); });
     document.body.appendChild(wrap);
@@ -759,7 +805,7 @@
         bestNote(c, pick)]);
     });
     card.addEventListener('click', function (e) { if (!e.target.closest('a,button')) pick(); });
-    card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    card.addEventListener('keydown', function (e) { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(); } });
     return card;
   }
   function poster(it) { var m = it.media.find(function (x) { return x.thumb; }) || it.media.find(function (x) { return x.type === 'image'; }); return m ? (m.thumb || m.src) : null; }

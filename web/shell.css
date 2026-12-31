@@ -16,9 +16,10 @@ dialog::backdrop{background:rgba(24,12,10,.55);backdrop-filter:blur(4px)}
 dialog h2{margin:0 0 4px;font-size:18px}
 dialog pre{white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;padding:12px 14px;border-radius:12px;background:var(--chip);font:13px/1.5 "Hibiki Sans",system-ui,sans-serif}
 .zin{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:12px;border:1px solid var(--bd2);background:var(--chip);color:var(--tx);font:13px/1.4 "Hibiki Sans",system-ui,sans-serif}
+dialog ol{margin:10px 0;padding-left:20px;display:grid;gap:4px}.zlink:not(:placeholder-shown){-webkit-text-security:disc}
 textarea.zin{resize:vertical;word-break:break-all;margin:6px 0 10px}
 .wlg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.wl{display:grid;gap:4px;font-size:12.5px;color:var(--tx2)}
+.wl{display:grid;gap:4px;font-size:13px;color:var(--tx2)}
 @media(max-width:520px){.wlg{grid-template-columns:1fr}}
 .ztray{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:20;display:grid;gap:8px;width:min(420px,calc(100% - 24px));pointer-events:none}
 .zt.glass{background:var(--pop)}

@@ -451,4 +451,16 @@ t('Caddy is reloaded only when its site file changed; served scripts lose their 
   }
 });
 
+t('no text is smaller than 13 pixels (ADR-0017)', () => {
+  for (const f of ['web/hibiki.css', 'web/napplet.css', 'web/shell.css', 'web/index.html', 'web/napplet.html', 'web/shell.js', 'web/wallet.js', 'web/signer.js', ...NAP_FILES])
+    for (const [all, px] of read(f).matchAll(/font(?:-size)?:[^;}'"]*?\b(\d+(?:\.\d+)?)px/g)) assert.ok(Number(px) >= 13, `${f}: ${all}`);
+});
+t('keys never publish or pay, and stay out of the way while you type (ADR-0017)', () => {
+  const core = read('web/napplet.js'), keys = fnSrc(core, 'keys');
+  assert.doesNotMatch(keys, /zap|like|propose|rpc\(/i);
+  assert.match(keys, /e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey/); assert.match(keys, /TEXTAREA\|INPUT/); assert.match(keys, /querySelector\('\.modal'\)/);
+  assert.match(core, /if \(panelOpen\(\) && held\(V\.panel\)\) return;/, 'Escape never closes over a half-written reply');
+  assert.doesNotMatch(readNap(), /['> ][Tt]ap (to|the|a|any)\b/, 'the words fit a computer');
+});
+
 console.log(`\n${passed} passed`);

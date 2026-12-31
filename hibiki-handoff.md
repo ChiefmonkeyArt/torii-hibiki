@@ -7,13 +7,13 @@
 First install on a new server (Kobo had its first install, v0.2.15, on 2026-12-30; ADR-0007):
 
 ```bash
-git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.28 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
+git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.29 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
 ```
 
 Updates (address, owner and secret are kept):
 
 ```bash
-cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.28 && sudo ./install.sh
+cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.29 && sudo ./install.sh
 ```
 
 It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. With no Node 22.13+ on the server it keeps its own pinned copy in `/apps/hibiki/node-v*` (`NODE_VERSION` and two checksums in `install.sh`; bump them together). There is no agent deploy access: ADR-0002 is retired.
@@ -22,7 +22,7 @@ It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. 
 
 **What the service does:** reads the owner's follows and where they post (NIP-65), stores 14 days of their public posts and reactions in SQLite, works out public features (circle, friend-of-friend, reactions, zaps, spam), and proxies images, video and link previews so third-party hosts never see the reader. It relays only events the owner signed in their own signer after confirming. It holds no keys.
 
-**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.28"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
+**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.29"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
 
 **Development:** `HIBIKI_DEV=1` (with owner, secret, data dir and origin in env) lets loopback requests skip sign-in; never set it on a VPS (the installer never writes it). Run `node service/src/server.ts` and `node tools/dev-server.mjs` (serves `web/` with the production headers on :8790 and proxies the API). Tests: `npm test` (needs `npm ci` in `service/`). Running the source and the tests needs Node 22.18+, which reads `.ts` files as they are; a server runs the built files and still needs only 22.13+.
 
@@ -103,3 +103,5 @@ The installer now keeps two releases. Live result on chiefmonkey.art (v0.2.8): 1
 **v0.2.27 (ADR-0016):** warm look. Colours, `--hd`/`--hw`/`--hs` (headline font, weight, thickening) and `--blur` are named in `hibiki.css`. `mark()` in `napplet.js` draws the logo in one colour. `icon.svg` (browser tab), `icon-180.png` (home screen) and `welcome.webp` (sign-in) sit in `web/`, not `web/img/`, because `/hibiki/img/` belongs to the picture proxy. The installer names each of them.
 
 **v0.2.28 (ADR-0015, Release B):** the service is TypeScript in strict mode. Shapes shared between files are in `service/src/types.ts`; what a module returns is taken from the module itself. Only syntax that can be removed is used (no enums), so Node runs the source directly. `npm run build` makes three files in `service/dist/`: `server.mjs`, `imgworker.mjs` (started by `imaging.ts`) and `compact.mjs` (run by the installer). No code on a server runs from `src` any more, but the service still reads `src/emoji.json`, so keep installing it. Import types with `import type`, and add new service files to `src` as `.ts`.
+
+**v0.2.29 (ADR-0017):** computers first. `keys()` in `napplet.js` holds the shortcuts; never add one for zap or like. `held(box)` stops Escape from closing over typed words. `replyTo()` opens a post with the cursor in the reply box (`S.focus === 'reply'`; `'replies'` only scrolls). The feed is a frame, so `boot()` in `shell.js` gives it the keyboard. `connect()` in `wallet.js` puts everything back if a new link fails at any step, and sends `check: true` so `nwc/request` waits 20 seconds; payments must keep 45. The tests refuse any font size under 13 px.

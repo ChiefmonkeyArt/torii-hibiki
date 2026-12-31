@@ -4,7 +4,7 @@ HibikiNap.def('watch', function (K) {
   var h = K.h, like = K.like, linkCard = K.linkCard, liveCard = K.liveCard, ranked = K.ranked, sec = K.sec, sharedLine = K.sharedLine, videoCard = K.videoCard, V = K.V;
   function watch(d) {
     if (d.live.length) { V.pg.appendChild(sec('Live now')); V.pg.appendChild(h('div', { class: 'grid sm' }, d.live.map(liveCard))); }
-    V.pg.appendChild(sec('Watch', 'Videos from your circle this week \u00B7 tap to play through your node'));
+    V.pg.appendChild(sec('Watch', 'Videos from your circle this week \u00B7 played through your node'));
     var items = ranked(d.items);
     V.pg.appendChild(items.length ? h('div', { class: 'grid sm' }, items.map(videoCard)) : h('div', { class: 'glass empty' }, 'No videos from your circle this week.'));
     // Video links (YouTube and the like) shared in the circle; they open on the original site.
