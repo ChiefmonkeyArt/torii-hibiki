@@ -116,8 +116,21 @@ t('zero third-party requests from web files', () => {
   }
 });
 t('fonts are bundled with their OFL licence', () => {
-  for (const f of ['noto-sans-regular.woff2', 'noto-sans-bold.woff2', 'noto-serif-jp-mark.woff2', 'OFL.txt']) assert.ok(fs.existsSync(path.join(ROOT, 'web/fonts', f)), f);
+  for (const f of ['plus-jakarta-sans.woff2', 'OFL.txt', 'plebeian-console.woff2', 'OFL-plebeian-console.txt']) assert.ok(fs.existsSync(path.join(ROOT, 'web/fonts', f)), f);
   assert.match(read('web/fonts/OFL.txt'), /SIL OPEN FONT LICENSE/i);
+  assert.match(read('web/fonts/OFL-plebeian-console.txt'), /^Copyright 2026 Chiefmonkey[\s\S]*SIL OPEN FONT LICENSE/);
+});
+t('warm look: every font a stylesheet names is bundled, readable colours, pictures installed (ADR-0016)', () => {
+  const css = ['web/hibiki.css', 'web/shell.css', 'web/napplet.css'].map(read).join('\n');
+  for (const m of css.matchAll(/url\((fonts\/[^)]+)\)/g)) assert.ok(fs.existsSync(path.join(ROOT, 'web', m[1])), m[1]);
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const theme of ['light', 'dark']) {
+    const v = Object.fromEntries([...css.match(new RegExp(`\\[data-theme=${theme}\\]\\{(--[^}]+)`))[1].matchAll(/(--[\w-]+):(#[0-9a-fA-F]{6}|#fff)(?=[;}]|$)/g)].map((m) => [m[1], m[2] === '#fff' ? '#ffffff' : m[2]]));
+    for (const k of ['--tx', '--tx2', '--tx3', '--a', '--zap', '--ok', '--warn']) assert.ok(ratio(v[k], v['--pop']) >= 4.5, `${theme} ${k} ${ratio(v[k], v['--pop'])}`);
+    assert.ok(ratio(v['--on'], v['--a']) >= 4.5, `${theme} button text`);
+  }
+  for (const f of ['icon.svg', 'icon-180.png', 'welcome.webp']) { assert.ok(fs.statSync(path.join(ROOT, 'web', f)).size <= 60 * 1024, f); assert.equal(sh.split('web/' + f).length, 3, `installer checks and copies ${f}`); }
 });
 t('size budgets (gzip, ADR-0006): shell <= 8 KB, signer <= 6 KB, QR (on use) <= 4 KB, wallet <= 6 KB + lazy crypto <= 28 KB, napplet first load <= 32 KB, each part <= 8 KB, napplet in all <= 50 KB, fonts <= 64 KB', () => {
   const wal = gz('web/wallet.js'), crypto = gz('web/nwc.js');

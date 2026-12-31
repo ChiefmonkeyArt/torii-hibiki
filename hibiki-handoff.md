@@ -7,13 +7,13 @@
 First install on a new server (Kobo had its first install, v0.2.15, on 2026-12-30; ADR-0007):
 
 ```bash
-git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.26 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
+git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.27 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
 ```
 
 Updates (address, owner and secret are kept):
 
 ```bash
-cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.26 && sudo ./install.sh
+cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.27 && sudo ./install.sh
 ```
 
 It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. With no Node 22.13+ on the server it keeps its own pinned copy in `/apps/hibiki/node-v*` (`NODE_VERSION` and two checksums in `install.sh`; bump them together). There is no agent deploy access: ADR-0002 is retired.
@@ -22,7 +22,7 @@ It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. 
 
 **What the service does:** reads the owner's follows and where they post (NIP-65), stores 14 days of their public posts and reactions in SQLite, works out public features (circle, friend-of-friend, reactions, zaps, spam), and proxies images, video and link previews so third-party hosts never see the reader. It relays only events the owner signed in their own signer after confirming. It holds no keys.
 
-**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.26"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
+**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.27"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
 
 **Development:** `HIBIKI_DEV=1` (with owner, secret, data dir and origin in env) lets loopback requests skip sign-in; never set it on a VPS (the installer never writes it). Run `node service/src/server.mjs` and `node tools/dev-server.mjs` (serves `web/` with the production headers on :8790 and proxies the API). Tests: `npm test` (needs Node 22.13+ and `npm ci` in `service/`).
 
@@ -95,3 +95,5 @@ The installer now keeps two releases. Live result on chiefmonkey.art (v0.2.8): 1
 **v0.2.25 (ADR-0015, Release A):** `npm run check` in `service/` checks the types with TypeScript, and `npm test` includes it. Types are written as comments, so nothing that runs has changed. The checker is a development tool: `npm prune` keeps it because `nostr-tools` lists it as optional, so the installer removes it by name.
 
 **v0.2.26:** `nwcTransport.listen` in `ingest.mjs` asks each wallet relay directly and sends the request once all of them are listening or have failed, or after 2.5 seconds. It waits for all because the answer is never stored: sending earlier could miss it, and a paid zap would look unpaid. Do not go back to `pool.subscription` here; it never passes on `EOSE`.
+
+**v0.2.27 (ADR-0016):** warm look. Colours, `--hd`/`--hw`/`--hs` (headline font, weight, thickening) and `--blur` are named in `hibiki.css`. `mark()` in `napplet.js` draws the logo in one colour. `icon.svg` (browser tab), `icon-180.png` (home screen) and `welcome.webp` (sign-in) sit in `web/`, not `web/img/`, because `/hibiki/img/` belongs to the picture proxy. The installer names each of them.

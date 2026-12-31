@@ -8,7 +8,7 @@ HibikiNap.def('today', function (K) {
       var img = hero.media.find(function (m) { return m.type === 'image'; });
       var words = (hero.content || '').replace(/https:\/\/\S+/g, '').replace(/nostr:\S+/g, '').trim();
       V.pg.appendChild(btn([img ? h('img', { class: 'bg', src: img.src, alt: '' }) : null, img ? h('img', { class: 'fg', src: img.full || img.src, alt: img.alt || '' }) : null,
-        h('span', { class: 'ov' }, h('span', { class: 'kb' }, 'TOP IN YOUR CIRCLE'), h('p', {}, words.length > 12 ? words.slice(0, 220) : 'Shared by ' + prof(hero.pubkey).name),
+        h('span', { class: 'ov' }, h('span', { class: 'kb' }, 'Top in your circle'), h('p', {}, words.length > 12 ? words.slice(0, 220) : 'Shared by ' + prof(hero.pubkey).name),
           h('span', { class: 'hm' }, avatar(hero.pubkey, 'xs'), prof(hero.pubkey).name + ' \u00B7 ' + ago(hero.created_at) + (hero.f.ce ? ' \u00B7 ' + hero.f.ce + ' in your circle reacted' : '')))], { class: 'hero' }, function () { openModal(hero); }));
     }
     V.pg.appendChild(h('div', { class: 'row', style: 'margin-top:18px' }, h('span', { class: 'm' }, 'Hand-picked from ' + fmt(d.graph.follows) + ' people you follow and the people they follow'), signalPill()));

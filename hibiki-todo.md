@@ -4,6 +4,7 @@
 
 ### Active tasks
 
+- **HIBIKI-WARM-LOOK (v0.2.27, ADR-0016):** the owner approved publishing and installing on Kobo on 31 December. Install it, then the owner checks the new look on a phone.
 - **HIBIKI-LANGUAGE (ADR-0015):** Release A (v0.2.25) is published. Release B renames the service files to `.ts` and goes strict; it starts after the 31 December memory reading.
 - **HIBIKI-WALLET-WAIT (v0.2.26):** install on Kobo once the owner says yes, then the owner zaps once and checks it starts sooner.
 - **HIBIKI-PRESS-ACCEPT (v0.2.21):** the owner checks one-press repost, like, reply and quote, with the signer set to always allow each kind for Hibiki.

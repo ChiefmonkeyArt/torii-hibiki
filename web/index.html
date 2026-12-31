@@ -7,6 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <title>Hibiki</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="hibiki.css">
 <link rel="stylesheet" href="shell.css">
 <script src="wallet.js" defer></script>
@@ -16,18 +18,20 @@
 <body>
 <main id="gate" class="gate" hidden>
   <section class="glass gate-card">
-    <div class="gate-mark k" aria-hidden="true">響</div>
-    <h1>Hibiki</h1>
-    <p class="lede">The best of Nostr from the people you follow, gathered by your own node.</p>
+    <img class="gate-mark" src="welcome.webp" width="500" height="418" alt="">
+    <h1 class="hd">Hibiki</h1>
+    <p class="lede">Be your own algorithm</p>
+    <p class="gate-say">See the signal you want, from the signal you send out.</p>
     <ul class="gate-points">
-      <li><b>Your circle first.</b> Original posts from people you follow, with replies tucked underneath.</li>
-      <li><b>Private by design.</b> Images and previews come through your node, so other servers never see your readers.</li>
-      <li><b>Your taste stays here.</b> Feed settings live in this browser. Nothing about them is published.</li>
+      <li>Your circle first</li>
+      <li>Privacy by default</li>
+      <li>Improves as you tune it</li>
+      <li>Your node, your rules</li>
     </ul>
     <div id="gate-action"></div>
     <p class="m" id="gate-note"></p>
   </section>
-  <footer class="m foot">Hibiki <span id="ver">v0.2.26</span> · GPL-3.0-or-later · <a href="https://github.com/ChiefmonkeyArt/torii-hibiki" rel="noopener noreferrer" target="_blank">source</a></footer>
+  <footer class="m foot">Hibiki <span id="ver">v0.2.27</span> · GPL-3.0-or-later · <a href="https://github.com/ChiefmonkeyArt/torii-hibiki" rel="noopener noreferrer" target="_blank">source</a></footer>
 </main>
 <iframe id="app" title="Hibiki feed" src="napplet.html" sandbox="allow-scripts" allow="fullscreen" referrerpolicy="no-referrer" hidden></iframe>
 <dialog id="confirm" class="glass">
