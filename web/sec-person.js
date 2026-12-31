@@ -1,7 +1,7 @@
 /* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('person', function (K) {
   'use strict';
-  var zapSheet = K.zapSheet, S = K.S, act = K.act, add = K.add, avatar = K.avatar, btn = K.btn, clear = K.clear, copy = K.copy, fmt = K.fmt, go = K.go, h = K.h, icon = K.icon, lay = K.lay, noteCard = K.noteCard, prof = K.prof, renderPanel = K.renderPanel, richText = K.richText, rpc = K.rpc, toast = K.toast, V = K.V;
+  const { zapSheet, S, act, add, avatar, btn, clear, copy, fmt, go, h, icon, lay, noteCard, prof, renderPanel, richText, rpc, toast, V } = K;
   function tagEl(t, c) { return h('span', { class: 'tag' + (c ? ' ' + c : '') }, t); }
   function idLine(p) { return [p.nip05 ? p.nip05.replace(/^_@/, '') : '', p.lud16 !== p.nip05 ? p.lud16 : ''].filter(Boolean).join(' \u00B7 '); }
   function relTags(rel) { return h('div', { class: 'tags' }, rel.owner ? tagEl('You', 'f') : rel.follow ? tagEl('In your circle', 'f') : rel.hop2 ? tagEl('Followed by ' + rel.hop2 + ' in your circle') : tagEl('Outside your circle'), rel.muted ? tagEl('Muted', 'warn') : null); }
@@ -62,7 +62,7 @@ HibikiNap.def('person', function (K) {
       if (d.items.length === shown && !final) return;
       shown = d.items.length;
       clear(posts);
-      d.items.sort(function (a, b) { return b.created_at - a.created_at; }).forEach(function (it) { posts.appendChild(noteCard(it, { peek: false })); });
+      d.items.sort(function (a, b) { return b.created_at - a.created_at; }).forEach(function (it) { posts.appendChild(noteCard(it)); });
       if (!d.items.length) posts.appendChild(h('div', { class: 'glass empty' }, final ? 'No recent posts from ' + p.name + '.' : 'Looking for recent posts\u2026'));
     }
     rpc('feed.author', { pk: pk }).then(function (d) {

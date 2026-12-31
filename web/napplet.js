@@ -85,7 +85,7 @@
   // A person's name, linking to their profile page.
   function who(pk, style, at) { return btn((at || '') + prof(pk).name, { class: at ? 'who mn' : 'who', style: style || null, title: 'Open profile' }, function (e) { e.stopPropagation(); person(pk); }); }
   var NS = 'http://www.w3.org/2000/svg';
-  var ICONS = { reply: 'M4 5h16v11H9l-5 4z', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', repost: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3', quote: 'M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM13 20h7', link: 'M10 14a4.5 4.5 0 0 0 6.5 0l3-3A4.6 4.6 0 0 0 13 4.5l-1 1M14 10a4.5 4.5 0 0 0-6.5 0l-3 3a4.6 4.6 0 0 0 6.5 6.5l1-1', at: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zv1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1', smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 14.5a5 5 0 0 0 8 0M9 9.5v.1M15 9.5v.1', gate: 'M4.2 1.2Q16 6.2 27.8 1.2L26.6 5.6Q16 8.9 5.4 5.6ZM6.9 6.9Q16 9.3 25.1 6.9L24.7 8.6Q16 10.5 7.3 8.6ZM6 11h20v2.6H6ZM9.8 8.4h3.4L12.7 22H8.5ZM18.8 8.4h3.4L23.5 22h-4.2ZM8.6 20.2h4.1l.5 3.6H7.9ZM19.3 20.2h4.1l.7 3.6h-5.3Z', rings: 'M5.6 22.4C3.4 28.4 28.6 28.4 26.4 22.4M2 21.6C-1.4 32.6 33.4 32.6 30 21.6', bolt: 'M13.5 2 4.5 13.5H11L10 22l9.5-12H13z' };
+  var ICONS = { reply: 'M4 5h16v11H9l-5 4z', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', repost: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3', quote: 'M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM13 20h7', link: 'M10 14a4.5 4.5 0 0 0 6.5 0l3-3A4.6 4.6 0 0 0 13 4.5l-1 1M14 10a4.5 4.5 0 0 0-6.5 0l-3 3a4.6 4.6 0 0 0 6.5 6.5l1-1', at: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zv1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9v.1', audio: 'M5 9v6M9 6v12M13 9v6M17 4v16M21 10v4', all: 'M4 6h16M4 12h16M4 18h16', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 14.5a5 5 0 0 0 8 0M9 9.5v.1M15 9.5v.1', gate: 'M4.2 1.2Q16 6.2 27.8 1.2L26.6 5.6Q16 8.9 5.4 5.6ZM6.9 6.9Q16 9.3 25.1 6.9L24.7 8.6Q16 10.5 7.3 8.6ZM6 11h20v2.6H6ZM9.8 8.4h3.4L12.7 22H8.5ZM18.8 8.4h3.4L23.5 22h-4.2ZM8.6 20.2h4.1l.5 3.6H7.9ZM19.3 20.2h4.1l.7 3.6h-5.3Z', rings: 'M5.6 22.4C3.4 28.4 28.6 28.4 26.4 22.4M2 21.6C-1.4 32.6 33.4 32.6 30 21.6', bolt: 'M13.5 2 4.5 13.5H11L10 22l9.5-12H13z' };
   function icon(n) { var v = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('class', 'ic ic-' + n); v.setAttribute('aria-hidden', 'true'); pa.setAttribute('d', ICONS[n]); v.appendChild(pa); return v; }
   // The mark in one colour: a gate and the rings of its resonance (ADR-0016).
   function mark() { var v = icon('gate'), r = v.firstChild.cloneNode(); v.setAttribute('viewBox', '0 0 32 32'); v.setAttribute('class', 'mark'); v.firstChild.setAttribute('fill', 'currentColor'); r.setAttribute('d', ICONS.rings); r.setAttribute('fill', 'none'); r.setAttribute('stroke', 'currentColor'); r.setAttribute('stroke-width', '2'); r.setAttribute('stroke-linecap', 'round'); v.appendChild(r); return v; }
@@ -226,8 +226,13 @@
     return null;
   }
   function act(label, a, fn) { return btn(label, a, function (e) { e.stopPropagation(); fn(); }); }
-  function noteCard(it, opts) {
-    opts = opts || {};
+  // Blurs a post its author marked with a content warning until it is asked for.
+  function cover(it, content) {
+    if (!it.cw) return content;
+    var wrap = h('div', { class: 'cw' }, h('div', { class: 'cwc', inert: true }, content), h('div', { class: 'cwb' }, h('span', { class: 'm' }, 'Content warning: ' + it.cw), btn('Show', { class: 'btn sm' }, function (e) { e.stopPropagation(); wrap.replaceWith(content); })));
+    return wrap;
+  }
+  function noteCard(it) {
     var p = prof(it.pubkey);
     var body = [];
     var long = (it.content || '').length > 700;
@@ -238,18 +243,13 @@
     if (!it.media.length) it.links.slice(0, 1).forEach(function (l) { body.push(linkCard(l)); });
     (it.quotes || []).forEach(function (id) { var q = S.quoted[id]; if (q) body.push(quoteCard(q)); });
     var content = h('div', {}, body);
-    if (it.cw) {
-      var wrap = h('div', { class: 'cw' }, h('div', { class: 'cwc' }, content));
-      wrap.appendChild(h('div', { class: 'cwb' }, h('span', { class: 'm' }, 'Content warning: ' + it.cw), btn('Show', { class: 'btn sm' }, function (e) { e.stopPropagation(); wrap.replaceWith(content); })));
-      content = wrap;
-    }
+    content = cover(it, content);
     var art = h('article', { class: 'glass n1' + (S.sel && S.sel.id === it.id ? ' sel' : ''), 'data-id': it.id, tabindex: '0' },
       it.repostedBy && it.repostedBy.length ? h('div', { class: 'rpb' }, '\u21BB ' + prof(it.repostedBy[0]).name + (it.repostedBy.length > 1 ? ' and ' + (it.repostedBy.length - 1) + ' more' : '') + ' reposted') : null,
       h('div', { class: 'nh' }, avatar(it.pubkey), h('div', { class: 'nm' }, who(it.pubkey), h('span', { class: 'm' }, (p.nip05 ? p.nip05.replace(/^_@/, '') + ' \u00B7 ' : '') + ago(it.created_at))),
         btn(h('i'), { class: 'glint', 'aria-label': 'Why am I seeing this?', title: 'Why this?' }, function (e) { e.stopPropagation(); why(it, e.currentTarget); })),
       content,
-      actsRow(it, function () { replyTo(it); }, viaLine(it)),
-      opts.peek !== false && it.peek && it.peek.length ? h('div', { class: 'peek' }, it.peek.map(function (r) { return replyRow(r); }), btn(it.replies > it.peek.length ? 'View all ' + fmt(it.replies) + ' replies' : 'Open conversation', { class: 'more', style: 'text-align:left' }, function (e) { e.stopPropagation(); select(it, 'replies'); })) : null);
+      actsRow(it, function () { replyTo(it); }, viaLine(it)));
     art.addEventListener('click', function () { select(it); });
     art.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === art) select(it); });
     return art;
@@ -315,19 +315,17 @@
     if (document.querySelector('.zs') || (e.target.tagName === 'INPUT' && e.target.value)) return;
     if (e.target.classList.contains('srch')) return e.target.blur(); // empty: back to the posts
     if (!panelOpen() && !modalEl) return;
-    if (panelOpen() && held(V.panel)) return;
-    var el = S.sel && V.pg.querySelector('[data-id="' + S.sel.id + '"]');
-    if (modalEl) closeModal(); else closePanel();
+    var el = S.sel && V.pg.querySelector('[data-id="' + S.sel.id + '"]'), stay = !modalEl && V.panel._post, pick = stay && V.panel.querySelector('.eb[aria-expanded=true]');
+    if (pick) return pick.click();
+    if (!stay && panelOpen() && held(V.panel)) return;
+    if (modalEl) closeModal(); else if (!stay || innerWidth < 861) closePanel(); // Circle keeps the post, and its half-written reply, beside the list
     if (el) el.focus({ preventScroll: true }); // back to where you were
   });
   // Escape closes one thing at a time, and never loses what you typed.
   function held(box) {
     var pick = box.querySelector('.eb[aria-expanded=true]');
     if (pick) { pick.click(); return true; }
-    return draft(box);
-  }
-  function draft(box) {
-    if (!box || ![].some.call(box.querySelectorAll('textarea'), function (t) { return t.value.trim(); })) return false;
+    if (![].some.call(box.querySelectorAll('textarea'), function (t) { return t.value.trim(); })) return false;
     toast('Not sent yet. Clear the text first, or use the close button.'); return true;
   }
   // Keys for a computer (ADR-0017). None of them publishes or pays.
@@ -338,15 +336,16 @@
     if (k === '/' && box) { e.preventDefault(); box.focus(); return; }
     if (k === '?') return keysHelp();
     if (!V.pg || (k !== 'j' && k !== 'k' && k !== 'r')) return;
-    var cards = [].slice.call(V.pg.querySelectorAll('.n1,.card[tabindex]')), top = 80;
+    var cards = [].slice.call(V.pg.querySelectorAll('.n1,.card[tabindex],.cr')), top = 80;
     function seen(c) { var b = c.getBoundingClientRect(); return b.bottom > top && b.top < innerHeight; }
     var at = cards.findIndex(function (c) { return c.contains(document.activeElement) && seen(c); });
     if (at < 0) at = cards.findIndex(function (c) { return c.classList.contains('sel') && seen(c); });
+    if (k === 'r' && V.panel && V.panel._post) { if (S.sel) { e.preventDefault(); replyTo(S.sel); } return; }
     if (k === 'r') { var b = at >= 0 && cards[at].querySelector('.acts [aria-label=Reply]'); if (b) { e.preventDefault(); b.click(); } return; }
     var to = at >= 0 ? cards[at + (k === 'j' ? 1 : -1)] : cards.find(function (c) { return c.getBoundingClientRect().top >= top - 10; });
     if (!to) return;
-    to.focus({ preventScroll: true }); to.scrollIntoView({ block: 'start' });
-    if (panelOpen() && !held(V.panel)) to.click(); // the open side panel follows along
+    to.focus({ preventScroll: true }); to.scrollIntoView({ block: to.classList.contains('cr') ? 'nearest' : 'start' });
+    if (panelOpen() && (V.panel._post || !held(V.panel))) to.click(); // the open side panel follows along
   }
   function keysHelp() {
     var sh = sheet('Keyboard shortcuts');
@@ -397,12 +396,13 @@
   // scroll position stay put.
   function patch(it) {
     document.querySelectorAll('.n1[data-id="' + it.id + '"]').forEach(function (el) {
-      var fresh = noteCard(it, el.querySelector('.peek') ? {} : { peek: false });
+      var fresh = noteCard(it);
       if (el.classList.contains('sel')) fresh.classList.add('sel');
       var on = el.contains(document.activeElement);
       el.replaceWith(fresh); if (on) fresh.focus({ preventScroll: true });
     });
     document.querySelectorAll('.vc[data-id="' + it.id + '"]').forEach(function (el) { var m = el.querySelector('.mini'); if (m) m.replaceWith(miniActs(it, el._open)); });
+    document.querySelectorAll('.cr[data-id="' + it.id + '"] .rn').forEach(function (el) { el.hidden = !it.replies; el.lastChild.textContent = fmt(it.replies); });
     var pa = V.panel && S.sel === it && V.panel.querySelector('.pacts');
     if (pa) pa.replaceWith(panelActs(it));
   }
@@ -415,10 +415,9 @@
   // One scrolling column: the post's photos or link summary on top, then every
   // reply lined up underneath (people you know first, then the most popular).
   function select(it, focus, idx) {
-    if (panelOpen() && draft(V.panel)) return; // a new post would redraw the panel over your words
     S.sel = it; S.focus = focus || null; S.idx = idx || 0;
     if (!inModal && !(S.section === 'circle' || S.section === 'person' || (it.story && S.section === 'news'))) { openModal(it); return; }
-    document.querySelectorAll('.n1.sel,.card.sel').forEach(function (n) { n.classList.remove('sel'); });
+    unsel();
     var el = document.querySelector('[data-id="' + it.id + '"]'); if (el) el.classList.add('sel');
     renderPanel();
   }
@@ -429,17 +428,19 @@
     var t = S.sel === it && panelOpen() && V.panel.querySelector('.cmp:not(.inl) textarea');
     if (t) t.focus(); else select(it, 'reply');
   }
-  function closePanel() { if (inModal) return closeModal(); S.sel = null; document.querySelectorAll('.n1.sel,.card.sel').forEach(function (n) { n.classList.remove('sel'); }); renderPanel(); }
+  function unsel() { document.querySelectorAll('.n1.sel,.card.sel,.cr.sel').forEach(function (n) { n.classList.remove('sel'); n.removeAttribute('aria-current'); }); }
+  function closePanel() { if (inModal) return closeModal(); S.sel = null; unsel(); renderPanel(); }
   function renderPanel() {
     if (!V.panel) return;
-    clear(V.panel);
     var it = S.sel;
+    clear(V.panel);
     if (!it) {
       V.panel.classList.remove('open');
       add(V.panel, V.panel._empty ? V.panel._empty() : h('div', { class: 'pempty' }, mark(), h('p', {}, 'Pick a post to see its photos, link and every reply here.')));
       return;
     }
     V.panel.classList.add('open');
+    if (V.panel._post) { var full = h('div', { class: 'pb' }); add(V.panel, [V.panel._head(it), full]); V.panel._post(full, it); return repliesPanel(full, it); }
     add(V.panel, h('div', { class: 'ptabs' }, avatar(it.pubkey, 'xs'), it.story ? h('b', { style: 'font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, it.sharers.length > 1 ? 'Shared by ' + it.sharers.length + ' people' : 'Shared by ' + prof(it.pubkey).name) : who(it.pubkey, 'font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'),
       h('span', { class: 'm', style: 'margin-left:6px;white-space:nowrap' }, ago(it.created_at)),
       btn('\u2715', { class: 'more', 'aria-label': 'Close panel', style: 'margin-left:auto;color:var(--tx3)' }, closePanel)));
@@ -503,7 +504,7 @@
   // Replies: every reply under the post, threaded. "Reply" under a comment
   // opens a composer right there; the box at the bottom replies to the post.
   // Your own replies show at once, before the relays echo them back.
-  var myReplies = {};
+  var myReplies = {}, drafts = {};
   // The emoji button for a text box, and what it adds to a post. The picker loads on first use (ADR-0014).
   function emoji(ta) {
     var x = { ta: ta, box: h('div', { class: 'ekb' }), st: null, used: {}, set: function () {} }, on = 0;
@@ -524,7 +525,9 @@
   }
   function composer(root, parent, after, inline) {
     var ta = h('textarea', { rows: inline ? '2' : '1', placeholder: 'Reply to ' + prof((parent || root).pubkey).name + '\u2026', 'aria-label': 'Reply to ' + prof((parent || root).pubkey).name });
-    var box, em = emoji(ta);
+    // A half-written reply waits for you to come back to its post: the box's own words are the draft.
+    var box, em = emoji(ta), k = (parent || root).id, was = drafts[k] && drafts[k].out();
+    drafts[k] = em; if (was && was.text) em.back(was);
     var send = btn('Reply', { class: 'btn p sm' }, function () {
       var o = em.out(); if (!o.text) { ta.focus(); return; }
       em.back();
@@ -535,7 +538,7 @@
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send.click(); }
       if (e.key === 'Escape' && inline && !ta.value) { e.stopPropagation(); box.remove(); }
     });
-    box = h('div', { class: inline ? 'cmp inl' : 'cmp' }, avatar(S.me && S.me.owner, 'sm'), ta, em.btn, h('div', { class: 'cmpb' }, send, inline ? btn('Cancel', { class: 'more' }, function () { box.remove(); }) : null), em.box);
+    box = h('div', { class: inline ? 'cmp inl' : 'cmp' }, avatar(S.me && S.me.owner, 'sm'), ta, em.btn, h('div', { class: 'cmpb' }, send, inline ? btn('Cancel', { class: 'more' }, function () { em.back(); box.remove(); }) : null), em.box);
     box._ta = ta; box._em = em;
     return box;
   }
@@ -625,7 +628,7 @@
   function openModal(it) {
     if (it.kind === 30023) return openReader(it);
     var p = h('aside', { class: 'glass panel open', style: 'position:static;height:70vh;display:flex' });
-    var wrap = it.story ? h('div', { class: 'smod' }, p) : h('div', { class: 'lay', style: 'grid-template-columns:minmax(0,1fr) 380px' }, h('div', {}, noteCard(it, { peek: false })), p);
+    var wrap = it.story ? h('div', { class: 'smod' }, p) : h('div', { class: 'lay', style: 'grid-template-columns:minmax(0,1fr) 380px' }, h('div', {}, noteCard(it)), p);
     modal(wrap, it.story);
     pagePanel = V.panel; V.panel = p; inModal = true; S.sel = it; renderPanel();
   }
@@ -690,7 +693,7 @@
   function shellUI() {
     clear(root);
     var search = h('input', { class: 'srch', type: 'search', placeholder: 'Search what\u2019s loaded\u2026', 'aria-label': 'Search', value: S.q });
-    search.addEventListener('input', function () { if (panelOpen() && draft(V.panel)) { search.value = S.q; return; } S.q = search.value.trim().toLowerCase(); if (S.section === 'circle' || S.q) { if (S.section !== 'circle') S.section = 'circle'; render(); var n = document.querySelector('.srch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } });
+    search.addEventListener('input', function () { S.q = search.value.trim().toLowerCase(); if (S.section === 'circle' && V.find) return V.find(); if (S.section === 'circle' || S.q) { if (S.section !== 'circle') S.section = 'circle'; render(); var n = document.querySelector('.srch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } });
     var meBtn = btn(S.me && S.me.profile && S.me.profile.pic ? h('img', { class: 'av sm', src: S.me.profile.pic, alt: '' }) : h('span', { class: 'av sm', style: 'background:' + hue(S.me && S.me.owner) }), { class: 'me', 'aria-label': 'Your menu', 'aria-haspopup': 'true' }, meMenu);
     root.appendChild(h('header', { class: 'glass top' },
       btn([mark(), h('span', {}, 'Hibiki')], { class: 'logo', 'aria-label': 'Hibiki, Today' }, function () { go('today'); }),
@@ -711,7 +714,7 @@
     });
   }
   function render() {
-    shellUI();
+    V.find = null; shellUI();
     var s = S.section;
     if (s === 'signal' || s === 'person') {
       return need(s).then(function (m) { if (S.section === s) (s === 'signal' ? m.signalPage : m.personPage)(); }, failed);
@@ -728,24 +731,26 @@
   }
   function ranked(items) { return R.rerank(items || [], S.weights); }
   // Two columns with a draggable, remembered divider (hidden on phones).
-  function setSplit(px) { S.split = px; if (px) document.documentElement.style.setProperty('--pw', px + 'px'); else document.documentElement.style.removeProperty('--pw'); }
-  function lay(a, b) {
+  // k names the saved width: Circle keeps its own ('csplit').
+  function setSplit(px, k) { k = k || 'split'; S[k] = px; document.documentElement.style.setProperty(k === 'split' ? '--pw' : '--cw', px ? px + 'px' : ''); }
+  function lay(a, b, k) {
+    k = k || 'split';
     var sp = h('div', { class: 'split', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize columns', tabindex: '0', title: 'Drag to resize. Double-click to reset.' }, h('i'));
     var el = h('div', { class: 'lay' }, a, b, sp);
-    var save = function () { tell('feed.pref', { split: S.split }); };
-    var set = function (px) { var w = el.getBoundingClientRect().width; setSplit(Math.round(Math.max(300, Math.min(px, w - 400)))); sp.setAttribute('aria-valuenow', String(S.split)); };
+    var save = function () { var d = {}; d[k] = S[k]; tell('feed.pref', d); };
+    var set = function (px) { var w = el.getBoundingClientRect().width; setSplit(Math.round(Math.max(300, Math.min(px, w - 400))), k); sp.setAttribute('aria-valuenow', String(S[k])); };
     sp.addEventListener('pointerdown', function (e) {
       e.preventDefault(); sp.setPointerCapture(e.pointerId); el.classList.add('drag');
       var mv = function (ev) { set(el.getBoundingClientRect().right - ev.clientX - 9); };
       var up = function () { sp.removeEventListener('pointermove', mv); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up); el.classList.remove('drag'); save(); };
       sp.addEventListener('pointermove', mv); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
     });
-    sp.addEventListener('dblclick', function () { setSplit(0); save(); });
+    sp.addEventListener('dblclick', function () { setSplit(0, k); save(); });
     sp.addEventListener('keydown', function (e) {
-      var cur = b.getBoundingClientRect().width, k = e.key;
-      if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); set(cur + (k === 'ArrowLeft' ? 32 : -32)); save(); }
-      else if (k === 'Home' || k === 'End') { e.preventDefault(); set(k === 'Home' ? 1e4 : 0); save(); }
-      else if (k === 'Enter') { e.preventDefault(); setSplit(0); save(); }
+      var cur = b.getBoundingClientRect().width, y = e.key;
+      if (y === 'ArrowLeft' || y === 'ArrowRight') { e.preventDefault(); set(cur + (y === 'ArrowLeft' ? 32 : -32)); save(); }
+      else if (y === 'Home' || y === 'End') { e.preventDefault(); set(y === 'Home' ? 1e4 : 0); save(); }
+      else if (y === 'Enter') { e.preventDefault(); setSplit(0, k); save(); }
     });
     return el;
   }
@@ -857,7 +862,7 @@
 
   var started = false;
   function init(d) {
-    if (d.news) Object.assign(S.news, d.news); S.me = d.me; if (d.me && d.me.profile) S.profiles[d.me.owner] = d.me.profile; S.weights = R.weights(d.tune || R.DEFAULTS); S.version = d.version || (d.me && d.me.version); S.ask = d.ask; if (d.wallet) S.wallet = d.wallet; setSplit(d.split || 0); S.recent = d.recent || [];
+    if (d.news) Object.assign(S.news, d.news); S.me = d.me; if (d.me && d.me.profile) S.profiles[d.me.owner] = d.me.profile; S.weights = R.weights(d.tune || R.DEFAULTS); S.version = d.version || (d.me && d.me.version); S.ask = d.ask; if (d.wallet) S.wallet = d.wallet; setSplit(d.split || 0); setSplit(d.csplit || 0, 'csplit'); S.recent = d.recent || [];
     document.documentElement.dataset.theme = d.theme || 'light';
     if (!d.me || !d.me.signedIn) return;
     if (S.me.profile) S.profiles[S.me.owner] = S.me.profile;
@@ -865,6 +870,6 @@
       setTimeout(function () { need('share').catch(function () {}); }, 3000); } // so the first Repost or Quote does not wait for its file
   }
   // The kit the section files use.
-  var K = { V: V, oneTap: oneTap, need: need, newsSave: newsSave, storyPrefs: storyPrefs, toggleSite: toggleSite, zapSheet: zapSheet, openReader: openReader, NS: NS, R: R, S: S, act: act, add: add, cActs: cActs, copy: copy, emoji: emoji, menu: menu, mine: mine, quiet: quiet, quoteCard: quoteCard, closePanel: closePanel, select: select, shareActs: shareActs, sheet: sheet, ago: ago, articleCard: articleCard, avatar: avatar, btn: btn, clear: clear, fmt: fmt, go: go, h: h, icon: icon, lay: lay, like: like, linkCard: linkCard, liveCard: liveCard, load: load, modal: modal, noteCard: noteCard, openModal: openModal, patch: patch, prof: prof, ranked: ranked, render: render, renderPanel: renderPanel, richText: richText, root: root, rpc: rpc, sec: sec, sharedLine: sharedLine, signalPill: signalPill, siteHue: siteHue, story: story, storyCard: storyCard, tell: tell, toast: toast, viaLine: viaLine, videoCard: videoCard, who: who };
+  var K = { V, oneTap, need, newsSave, storyPrefs, toggleSite, zapSheet, openReader, NS, R, S, act, add, cActs, copy, cover, linkSummary, mediaBlock, mediaPanel, panelActs, plain, host, why, emoji, menu, mine, quiet, quoteCard, closePanel, select, shareActs, sheet, ago, articleCard, avatar, btn, clear, fmt, go, h, icon, lay, like, linkCard, liveCard, load, modal, noteCard, openModal, patch, prof, ranked, render, renderPanel, richText, root, rpc, sec, sharedLine, signalPill, siteHue, story, storyCard, tell, toast, viaLine, videoCard, who };
   tell('feed.ready');
 })();

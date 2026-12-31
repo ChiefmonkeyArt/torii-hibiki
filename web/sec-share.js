@@ -1,7 +1,7 @@
 /* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('share', function (K) {
   'use strict';
-  var S = K.S, add = K.add, btn = K.btn, copy = K.copy, h = K.h, prof = K.prof, quiet = K.quiet, rpc = K.rpc, toast = K.toast;
+  const { S, add, btn, copy, h, prof, quiet, rpc, toast } = K;
   // The node knows where the post lives and builds its link, quote tags and repost.
   function info(it) { return rpc('feed.share', { id: it.id }); }
   function get(it, f) { info(it).then(f, function (e) { toast('Could not share: ' + e.message); }); }

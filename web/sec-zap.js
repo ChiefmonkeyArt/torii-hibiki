@@ -1,7 +1,7 @@
 /* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('zap', function (K) {
   'use strict';
-  var NS = K.NS, S = K.S, add = K.add, avatar = K.avatar, btn = K.btn, clear = K.clear, fmt = K.fmt, go = K.go, h = K.h, icon = K.icon, patch = K.patch, prof = K.prof, rpc = K.rpc, tell = K.tell, toast = K.toast;
+  const { NS, S, add, avatar, btn, clear, fmt, go, h, icon, patch, prof, rpc, tell, toast } = K;
   var AMOUNTS = [21, 100, 500, 1000, 5000, 10000];
   function qrSvg(rows) {
     var n = rows.length, d = '', q = 4;

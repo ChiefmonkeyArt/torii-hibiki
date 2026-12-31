@@ -6,7 +6,8 @@
 
 - **HIBIKI-WARM-LOOK (v0.2.27, on Kobo since 31 December):** the owner checks the new look on their computer.
 - **HIBIKI-DESKTOP-KEYS (v0.2.29):** once installed, the owner tries J, K, R, `?` and Escape, and opens the wallet box.
-- **HIBIKI-WIDE-LAYOUT:** mockups first, then the owner chooses. Lead pictures fill a 1366 by 680 screen; at 1920 the bar is full width but the content stops at about 1,320; the Circle panel is empty until a post is picked; pictures open at about 360 pixels, never full size; a profile shows its details twice and stacks its Zap and Copy buttons.
+- **HIBIKI-CIRCLE-LIST (v0.2.30):** once installed, the owner tries the groups, the list and a reply in Circle.
+- **HIBIKI-WIDE-LAYOUT:** mockups first, then the owner chooses. Circle is done in v0.2.30. Lead pictures fill a 1366 by 680 screen; at 1920 the bar is full width but the content stops at about 1,320; pictures open at about 360 pixels, never full size; a profile shows its details twice and stacks its Zap and Copy buttons.
 - **HIBIKI-PRESS-ACCEPT (v0.2.21):** the owner checks one-press repost, like, reply and quote, with the signer set to always allow each kind for Hibiki.
 - **HIBIKI-EMOJI-INSTALL (v0.2.24, installed 17:25 GMT on 30 December):** the owner tries one emoji, one sticker and one added pack.
 - **HIBIKI-ZAP-ACCEPT (v0.2.5):** the owner zaps a real post with a small amount, once with a WebLN wallet (Alby) and once by scanning the QR, and checks the bolt total updates. v0.2.6 accepts wallets that ignore the NIP-57 description hash (Primal) with the amount still checked; such zaps may not show as paid automatically. Note any wallet that fails, with the message shown.
@@ -35,6 +36,7 @@
 - HIBIKI-EMOJI-UPLOAD: the 184 pictures are on five Blossom servers (2 missing on nostr.download, not linked there), 2026-12-30.
 - HIBIKI-FOOTPRINT-INSTALL: v0.2.23 is running on Kobo, 2026-12-30.
 
+- v0.2.30: Circle as groups, a list and the whole post.
 - v0.2.29: keys, readable text and a clearer wallet box.
 - HIBIKI-LANGUAGE: v0.2.28 installed on Kobo 2026-12-31; the service is TypeScript.
 - HIBIKI-WALLET-WAIT: the owner's Cashu wallet is connected and zaps are "pretty instant", 2026-12-31.

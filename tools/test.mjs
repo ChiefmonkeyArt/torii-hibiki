@@ -38,6 +38,8 @@ const metaCsp = (s) => s.match(/Content-Security-Policy" content="([^"]+)"/)?.[1
 // <meta> CSP cannot carry frame-ancestors or sandbox; the header adds them.
 const headerOnly = (csp) => csp.split('; ').filter((d) => !/^(frame-ancestors|sandbox)/.test(d)).join('; ');
 
+// Pulls one top-level function out of a source file so its real behaviour can be run here.
+const fnSrc = (src, name) => { const i = src.indexOf(`function ${name}(`); assert.ok(i >= 0, `${name} exists`); let d = 0, j = src.indexOf('{', i); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) break; } return src.slice(i, j + 1); };
 t('VERSION is semver', () => assert.match(VERSION, /^\d+\.\d+\.\d+$/));
 t('every version marker matches VERSION', () => {
   assert.equal(pkg.version, VERSION, 'package.json');
@@ -256,10 +258,28 @@ t('columns: draggable, remembered divider, hidden on phones', () => {
   const nap = readNap(), css = read('web/napplet.css'), shell = read('web/shell.js');
   assert.match(nap, /role: 'separator', 'aria-orientation': 'vertical'/);
   assert.match(nap, /ArrowLeft/); assert.match(nap, /dblclick/);
-  assert.match(nap, /tell\('feed\.pref', \{ split: S\.split \}\)/);
-  assert.match(shell, /d\.split >= 280 && d\.split <= 1600/, 'shell bounds the stored width');
+  assert.match(nap, /d\[k\] = S\[k\]; tell\('feed\.pref', d\)/);
+  assert.match(shell, /\['split', 'csplit'\]\.forEach\(function \(k\) \{ if \(d\[k\] === 0 \|\| \(d\[k\] >= 280 && d\[k\] <= 1600\)\)/, 'shell bounds both stored widths');
+  assert.match(shell, /csplit: store\.get\('csplit', 0\)/, 'Circle keeps its own width (ADR-0018)');
   assert.match(css, /calc\(100% - 400px\)/, 'the feed column keeps at least 400px');
   assert.match(css, /max-width:860px\)\{\.split\{display:none\}/);
+});
+t('Circle: compact rows, the whole post beside them, nothing hidden shows in a row (ADR-0018)', () => {
+  const c = read('web/sec-circle.js'), core = read('web/napplet.js'), css = read('web/napplet.css');
+  assert.ok(!/noteCard/.test(c), 'the list has rows, not cards');
+  const gist = new Function('plain', 'host', fnSrc(c, 'gist') + '; return gist;')((t) => (t || '').trim(), () => 'a.com');
+  const it = (x) => ({ content: '', media: [], links: [], ...x });
+  assert.equal(gist(it({ cw: 'spoiler', content: 'the butler' })), 'Content warning: spoiler', 'a warned post keeps its words to itself');
+  assert.equal(gist(it({ content: 'hi' })), 'hi');
+  assert.equal(gist(it({ media: [{ type: 'image' }, { type: 'image' }] })), '2 photos');
+  assert.equal(gist(it({ media: [{ type: 'audio' }] })), 'Audio');
+  assert.equal(gist(it({ links: [{ url: 'x' }] })), 'Link to a.com');
+  assert.match(fnSrc(c, 'row'), /avatar\(it\.pubkey[\s\S]*prof\(it\.pubkey\)\.name/, 'every row shows who posted it');
+  for (const f of ['mediaPanel', 'mediaBlock', 'linkSummary', 'quoteCard', 'cover', 'panelActs']) assert.ok(new RegExp(`${f}\\(`).test(fnSrc(c, 'post')), `the open post uses ${f}`);
+  assert.match(core, /\.card\[tabindex\],\.cr'/, 'J and K walk the rows too');
+  assert.match(c, /ArrowDown/); assert.match(c, /min-width:861px/, 'phones start on the list');
+  assert.match(core, /was = drafts\[k\]/, 'a half-written reply is kept');
+  assert.match(css, /\.cr\{[^}]*height:48px/);
 });
 t('conversation: names open profiles, Reply opens a form under that comment', () => {
   const nap = readNap();
@@ -366,10 +386,10 @@ t('napplet parts: fixed names, same-origin only, every name they use is defined 
   for (const f of PART_FILES) {
     const src = read(f), name = f.slice(8, -3);
     assert.match(src, new RegExp(`^HibikiNap\\.def\\('${name}', function \\(K\\) \\{`, 'm'), `${f} registers as ${name}`);
-    const hdr = src.split('\n').find((l) => /^  var .* = K\./.test(l)) || '';
-    const fromK = [...hdr.matchAll(/(\w+) = K\.(\w+)/g)];
-    for (const [, a, b] of fromK) { assert.equal(a, b); assert.ok(new RegExp(`\\b${b}: ${b}\\b`).test(kit), `${f}: K.${b} is in the kit`); }
-    const known = new Set([...fromK.map((m) => m[1]), ...[...src.matchAll(/\bfunction (\w+)|\bvar (\w+)|, (\w+) = /g)].map((m) => m[1] || m[2] || m[3])].concat([...src.matchAll(/\bfunction \w*\s*\(([^)]*)\)/g)].flatMap((m) => m[1].split(/\s*,\s*/))));
+    const hdr = src.split('\n').find((l) => /^  const \{ .* \} = K;/.test(l)) || '';
+    const fromK = hdr.slice(0, -5).match(/\w+/g).slice(1), has = new Set(kit.match(/\w+/g));
+    for (const n of fromK) assert.ok(has.has(n), `${f}: ${n} is in the kit`);
+    const known = new Set([...fromK, ...[...src.matchAll(/\bfunction (\w+)|\bvar (\w+)|, (\w+) = /g)].map((m) => m[1] || m[2] || m[3])].concat([...src.matchAll(/\bfunction \w*\s*\(([^)]*)\)/g)].flatMap((m) => m[1].split(/\s*,\s*/))));
     const code = src.replace(/'(?:[^'\\\n]|\\.)*'/g, "''").replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/([=(,:!&|?]\s*)\/(?:[^/\\\n[]|\\.|\[(?:[^\]\\]|\\.)*\])+\/[gimsuy]*/g, '$1RE');
     for (const m of code.matchAll(/(?<![\w.$])([A-Za-z_]\w*)\s*\(/g))
@@ -377,8 +397,6 @@ t('napplet parts: fixed names, same-origin only, every name they use is defined 
   }
 });
 
-// Pulls one top-level function out of a source file so its real behaviour can be run here.
-const fnSrc = (src, name) => { const i = src.indexOf(`function ${name}(`); assert.ok(i >= 0, `${name} exists`); let d = 0, j = src.indexOf('{', i); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) break; } return src.slice(i, j + 1); };
 t('news preferences: the shell keeps only well-formed, bounded values (v0.2.13)', () => {
   const shell = read('web/shell.js');
   assert.match(shell, /case 'feed\.news':[^\n]*store\.set\('news', newsPrefs\(/, 'saved through newsPrefs');
@@ -459,8 +477,8 @@ t('keys never publish or pay, and stay out of the way while you type (ADR-0017)'
   const core = read('web/napplet.js'), keys = fnSrc(core, 'keys');
   assert.doesNotMatch(keys, /zap|like|propose|rpc\(/i);
   assert.match(keys, /e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey/); assert.match(keys, /TEXTAREA\|INPUT/); assert.match(keys, /querySelector\('\.modal'\)/);
-  assert.match(core, /if \(panelOpen\(\) && held\(V\.panel\)\) return;/, 'Escape never closes over a half-written reply');
-  assert.match(fnSrc(core, 'select'), /^[^\n]*\n\s*if \(panelOpen\(\) && draft\(V\.panel\)\) return;/, 'another post never replaces a half-written reply');
+  assert.match(core, /if \(!stay && panelOpen\(\) && held\(V\.panel\)\) return;/, 'Escape never closes over a half-written reply');
+  assert.match(core, /drafts\[k\] = em; if \(was && was\.text\) em\.back\(was\);/, 'moving to another post keeps the words, by key or by mouse (ADR-0018)');
   assert.doesNotMatch(readNap(), /['> ][Tt]ap (to|the|a|any)\b/, 'the words fit a computer');
 });
 
