@@ -27,7 +27,7 @@ HibikiNap.def('zap', function (K) {
       note.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
       add(box, [head('Zap ' + name, it.id ? 'For this post' : 'Straight to them'), h('div', { class: 'seg zam', role: 'group', 'aria-label': 'Amount in sats' }, chips), h('div', { class: 'zrow' }, custom, h('span', { class: 'm' }, 'sats')), note, go,
         h('p', { class: 'm' }, S.wallet && S.wallet.connected ? 'Paid at once from your connected wallet, up to ' + fmt(S.wallet.cap) + ' sats. Above that you are asked first.' : 'Paid from your own Lightning wallet.'),
-        S.wallet && S.wallet.connected ? null : btn('Connect a wallet for one-tap zaps', { class: 'more', style: 'text-align:left' }, function () { close(); tell('feed.wallet'); })]);
+        S.wallet && S.wallet.connected ? null : btn('Connect a wallet for one-press zaps', { class: 'more', style: 'text-align:left' }, function () { close(); tell('feed.wallet'); })]);
       sync();
     }
     function send(sats, comment) {

@@ -68,13 +68,13 @@
     }
 
     // One NIP-47 request: signed and encrypted here, relayed by the node.
-    function request(method, params) {
+    function request(method, params, check) {
       return x.lib().then(function (L) {
         var scheme = W.scheme === 'nip44_v2' ? 'nip44_v2' : 'nip04', now = Math.floor(Date.now() / 1000);
         var tags = [['p', W.pk], ['expiration', String(now + 60)]];
         if (scheme === 'nip44_v2') tags.push(['encryption', 'nip44_v2']);
         var ev = L.sign({ kind: 23194, created_at: now, tags: tags, content: L.enc(scheme, W.secret, W.pk, JSON.stringify({ method: method, params: params || {} })) }, W.secret);
-        return x.call('nwc/request', { method: 'POST', body: JSON.stringify({ relays: W.relays, ev: ev }) }).then(function (r) {
+        return x.call('nwc/request', { method: 'POST', body: JSON.stringify({ relays: W.relays, ev: ev, check: check }) }).then(function (r) {
           var a = r.event;
           if (!a || a.pubkey !== W.pk || !L.verify(a) || !a.tags.some(function (t) { return t[0] === 'e' && t[1] === ev.id; })) throw new Error('the wallet answer did not check out');
           var txt; try { txt = L.dec(scheme, W.secret, W.pk, a.content); } catch (e) { txt = L.dec(scheme === 'nip04' ? 'nip44_v2' : 'nip04', W.secret, W.pk, a.content); }
@@ -86,19 +86,29 @@
     }
     function pay(pr) { return unlock().then(function () { return request('pay_invoice', { invoice: pr }); }); }
 
-    function connect(uri, l) {
+    // Tries the link before keeping it; a link that fails leaves the wallet you had.
+    function connect(uri, l, say) {
       var c = parse(uri);
       if (!c) return Promise.reject(new Error('That is not a Nostr Wallet Connect link. It starts with nostr+walletconnect://'));
-      var o = Object.assign({ v: 1, uri: String(uri).trim() }, limits(l));
+      var o = Object.assign({ v: 1, uri: String(uri).trim() }, limits(l)), old = [W, has, where], was = x.store.get('walletlimits', null), kept = null;
+      try { kept = sessionStorage.getItem(KEY); } catch (e) { /* ok */ }
+      say('Looking for your wallet\u2026');
       return x.call('nwc/info', { method: 'POST', body: JSON.stringify({ relays: c.relays, pk: c.pk }) }).then(function (info) {
         o.scheme = (info.encryption || []).indexOf('nip44_v2') >= 0 ? 'nip44_v2' : 'nip04';
         if (info.found && info.methods.indexOf('pay_invoice') < 0) throw new Error('this connection is not allowed to pay invoices');
         use(o, 'npub');
-        return request('get_info', {}).catch(function (e) { if (e.code === 'NOT_IMPLEMENTED' || e.code === 'RESTRICTED') return {}; throw e; });
+        say('Waiting for your wallet to answer. Keep it open\u2026');
+        return request('get_info', {}, true).catch(function (e) { if (e.code === 'NOT_IMPLEMENTED' || e.code === 'RESTRICTED') return {}; throw e; });
       }).then(function (gi) {
         o.alias = String(gi.alias || '').slice(0, 60);
+        say('Your wallet answered. Saving; approve it in your signer if it asks\u2026');
         return save(o);
-      }, function (e) { W = null; has = false; try { sessionStorage.removeItem(KEY); } catch (e2) { /* ok */ } throw e; });
+      }).catch(function (e) {
+        W = old[0]; has = old[1]; where = old[2]; x.store.set('walletlimits', was);
+        try { if (kept) sessionStorage.setItem(KEY, kept); else sessionStorage.removeItem(KEY); } catch (e2) { /* ok */ }
+        if (e.status === 504) throw new Error('your wallet did not answer. Open it, check that Nostr Wallet Connect is on, leave it open and try again.');
+        throw e;
+      });
     }
     // Saved encrypted to the owner's key; signers without NIP-44 keep it in this browser only.
     function save(o) {
@@ -138,7 +148,7 @@
           tell('Zapped ' + what, 'ok'); push();
           return { paid: true, sats: sats, req: inv.req };
         }, function (e) {
-          if (/did not answer/.test(e.message)) { tell('Your wallet did not answer. Check it before zapping again.', 'bad'); throw new Error('cancelled'); } // may still have paid
+          if (/did not answer/.test(e.message)) { tell('Your wallet did not answer. It may still pay when you open it, so check it before zapping again.', 'bad'); throw new Error('cancelled'); } // may still have paid
           if (d.one) return fail(e);
           spend(-sats); push(); tell('Zap not sent: ' + e.message, 'bad');
           return { pr: inv.pr, qr: inv.qr, sats: sats, req: inv.req, bound: inv.bound, walletError: e.message };
@@ -154,8 +164,8 @@
       var el = function (tag, props, kids) { var e = document.createElement(tag); Object.assign(e, props || {}); (kids || []).forEach(function (k) { e.appendChild(typeof k === 'string' ? document.createTextNode(k) : k); }); return e; };
       var num = function (label, v, max) { var i = el('input', { type: 'number', min: '1', max: String(max), step: '1', value: String(v), inputMode: 'numeric', className: 'zin' }); return [el('label', { className: 'wl' }, [el('span', {}, [label]), i]), i]; };
       var msg = el('p', { className: 'm', role: 'status' });
-      var tap = num('Sats per tap', s.tap, 100000), cap = num('Ask above, per zap', s.cap, 100000), day = num('Ask above, per day', s.daily, 1000000);
-      var ta = el('textarea', { rows: 3, className: 'zin', placeholder: 'nostr+walletconnect://\u2026', spellcheck: false, autocomplete: 'off' });
+      var tap = num('Sats per press', s.tap, 100000), cap = num('Ask above, per zap', s.cap, 100000), day = num('Ask above, per day', s.daily, 1000000);
+      var ta = el('textarea', { rows: 3, className: 'zin zlink', placeholder: 'nostr+walletconnect://\u2026', spellcheck: false, autocomplete: 'off' });
       ta.setAttribute('aria-label', 'Wallet Connect link');
       var close = el('button', { type: 'button', className: 'btn', textContent: 'Close' }); close.onclick = function () { dlg.close(); };
       var go = el('button', { type: 'button', className: 'btn p', textContent: s.connected ? 'Save' : 'Connect wallet' });
@@ -163,16 +173,16 @@
       go.onclick = function () {
         var l = { tap: tap[1].value, cap: cap[1].value, daily: day[1].value };
         if (ta.value.trim()) {
-          busy(true, 'Checking the connection with your wallet\u2026');
-          connect(ta.value, l).then(function (w) { busy(false, w === 'npub' ? 'Connected. Saved encrypted to your npub, so it follows you to other devices.' : 'Connected in this browser only (your signer cannot encrypt to your npub).'); ta.value = ''; }, function (e) { busy(false, 'Not connected: ' + e.message); });
+          busy(true);
+          connect(ta.value, l, function (t) { busy(true, t); }).then(function (w) { busy(false, w === 'npub' ? 'Connected. Saved encrypted to your npub, so it follows you to other devices.' : 'Connected in this browser only (your signer cannot encrypt to your npub).'); ta.value = ''; }, function (e) { busy(false, 'Not connected: ' + e.message); });
         } else if (s.connected) {
           busy(true, 'Saving\u2026');
           unlock().then(function () { return save(Object.assign({ v: 1, uri: W.uri, scheme: W.scheme }, limits(l))); }).then(function () { busy(false, 'Saved.'); }, function (e) { busy(false, 'Not saved: ' + e.message); });
         } else busy(false, 'Paste the Wallet Connect link from your wallet first.');
       };
-      var kids = [el('h2', {}, ['Wallet for one-tap zaps']),
-        el('p', { className: 'm' }, [s.connected ? (s.where === 'browser' ? 'Connected in this browser.' : 'Connected, saved encrypted to your npub.') + ' Today: ' + s.spent.toLocaleString() + ' of ' + s.daily.toLocaleString() + ' sats.' : 'Tap the bolt to zap at once, with no question and no undo, from your own wallet. Works with wallets that offer Nostr Wallet Connect: Primal Wallet, Alby Hub and Alby Go, Zeus, Coinos and others. Wallet of Satoshi does not support it.']),
-        el('p', { className: 'm' }, ['In your wallet, create a connection for Hibiki (set a budget there too), then paste its link here. ' + (s.connected ? 'Paste a new link to replace the current one.' : '')]),
+      var kids = [el('h2', {}, ['Wallet for one-press zaps']),
+        el('p', { className: 'm' }, [s.connected ? (s.where === 'browser' ? 'Connected in this browser.' : 'Connected, saved encrypted to your npub.') + ' Today: ' + s.spent.toLocaleString() + ' of ' + s.daily.toLocaleString() + ' sats.' : 'Press the bolt to zap at once, with no question and no undo, from your own wallet. Works with wallets that offer Nostr Wallet Connect: Alby Hub, Coinos, Cashu.me, Zeus, Primal Wallet and others. Wallet of Satoshi does not support it.']),
+        el('ol', { className: 'm' }, ['In your wallet, turn on Nostr Wallet Connect and create a connection for Hibiki. Set a budget there too.', 'Leave the wallet open. One that runs in a browser tab, such as Cashu.me, only answers while its tab is open.', 'Paste its link here' + (s.connected ? ' to replace the current wallet' : '') + '. The link can spend your sats, so it is hidden and should never be shared.'].map(function (t) { return el('li', {}, [t]); })),
         ta, el('div', { className: 'wlg' }, [tap[0], cap[0], day[0]]), el('p', { className: 'm' }, ['Hold the bolt to choose an amount. Zaps within these limits are paid at once and cannot be undone. Bigger zaps, and zaps past the daily total, ask you first. Allow Hibiki to sign zap requests (kind 9734) in your signer, or it will ask every time.']), msg];
       var row = el('div', { className: 'row' }, [s.connected ? el('button', { type: 'button', className: 'btn', textContent: 'Disconnect', onclick: function () { forget().then(function () { msg.textContent = 'Disconnected.'; open(); }, function (e) { msg.textContent = 'Removed here; could not clear the saved record: ' + e.message; }); } }) : el('span'), el('span', {}, [close, document.createTextNode(' '), go])]);
       kids.push(row);
@@ -180,6 +190,6 @@
       if (!dlg.open) dlg.showModal();
     }
 
-    return { init: init, state: state, open: open, pay: pay, quick: quick, room: room, spend: function (n) { spend(n); push(); }, unlock: unlock, ready: function () { return !!(W || has); }, _parse: parse, _limits: limits };
+    return { init: init, state: state, open: open, pay: pay, quick: quick, room: room, spend: function (n) { spend(n); push(); }, unlock: unlock, ready: function () { return !!(W || has); }, _parse: parse, _connect: connect, _limits: limits };
   };
 })();

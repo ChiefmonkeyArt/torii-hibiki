@@ -5,11 +5,10 @@
 ### Active tasks
 
 - **HIBIKI-WARM-LOOK (v0.2.27, on Kobo since 31 December):** the owner checks the new look on their computer.
-- **HIBIKI-LANGUAGE (ADR-0015):** Release B (v0.2.28) is ready. Install it on Kobo once the owner says yes, then check pictures and the store clean-up line in the install log, as both now run from built files.
-- **HIBIKI-WALLET-WAIT (v0.2.26, on Kobo since 30 December):** the owner sends one small zap from their own wallet and checks it starts sooner.
+- **HIBIKI-DESKTOP-KEYS (v0.2.29):** once installed, the owner tries J, K, R, `?` and Escape, and opens the wallet box.
+- **HIBIKI-WIDE-LAYOUT:** mockups first, then the owner chooses. Lead pictures fill a 1366 by 680 screen; at 1920 the bar is full width but the content stops at about 1,320; the Circle panel is empty until a post is picked; pictures open at about 360 pixels, never full size; a profile shows its details twice and stacks its Zap and Copy buttons.
 - **HIBIKI-PRESS-ACCEPT (v0.2.21):** the owner checks one-press repost, like, reply and quote, with the signer set to always allow each kind for Hibiki.
 - **HIBIKI-EMOJI-INSTALL (v0.2.24, installed 17:25 GMT on 30 December):** the owner tries one emoji, one sticker and one added pack.
-- **HIBIKI-MEMORY-CHECK:** read the service memory on 31 December, 13:00 GMT, on v0.2.27. Target: peak below 150 MB (147.7 MB after a night on v0.2.26).
 - **HIBIKI-ZAP-ACCEPT (v0.2.5):** the owner zaps a real post with a small amount, once with a WebLN wallet (Alby) and once by scanning the QR, and checks the bolt total updates. v0.2.6 accepts wallets that ignore the NIP-57 description hash (Primal) with the amount still checked; such zaps may not show as paid automatically. Note any wallet that fails, with the message shown.
 - **HIBIKI-ONETAP-ACCEPT (v0.2.7):** connect an NWC wallet (Primal Wallet, Alby Hub or Alby Go, Zeus or Coinos; Wallet of Satoshi has no NWC) on Your signal, with the signer set to auto-sign kind 9734. Check: a tap zaps 21 sats at once (v0.2.21), a second device sees the wallet after sign-in, comment like and zap work, a zap past the daily total asks first, and the divider width survives a reload.
 - **HIBIKI-STORE-ACCEPT (v0.2.11, migration done):** the v0.2.11 deploy moved the tag table (446.6 MB to 208.4 MB, 282,457 rows dropped); the v0.2.12 deploy compacted again after the engagement prune (208.5 MB to 134.1 MB, 75,654 events, 203,384 tag rows, 6,551.9 MB free). The v0.2.13 deploy found nothing to compact (140.1 MB, 75,479 events, 202,887 tag rows). After a restart the service log shows `store: N deletions replayed` once any are stored. Feed, replies, highlights and zap totals still fill. Later options in ADR-0004: index only the tag names Hibiki queries, integer event ids in `event_tags`.
@@ -36,6 +35,10 @@
 - HIBIKI-EMOJI-UPLOAD: the 184 pictures are on five Blossom servers (2 missing on nostr.download, not linked there), 2026-12-30.
 - HIBIKI-FOOTPRINT-INSTALL: v0.2.23 is running on Kobo, 2026-12-30.
 
+- v0.2.29: keys, readable text and a clearer wallet box.
+- HIBIKI-LANGUAGE: v0.2.28 installed on Kobo 2026-12-31; the service is TypeScript.
+- HIBIKI-WALLET-WAIT: the owner's Cashu wallet is connected and zaps are "pretty instant", 2026-12-31.
+- HIBIKI-MEMORY-CHECK: 146 MB, peak 175, own memory 64 MB on v0.2.28, 2026-12-31. New target in ADR-0017.
 - v0.2.28: the service is TypeScript, checked in strict mode; all that runs on a server is built.
 - HIBIKI-WARM-INSTALL: v0.2.27 installed on Kobo 2026-12-31.
 - HIBIKI-WALLET-INSTALL: v0.2.26 installed on Kobo 2026-12-30.

@@ -225,7 +225,7 @@
     call('me').then(function (j) {
       me = j;
       if (!j.signedIn) return showGate();
-      gate.hidden = true; frame.hidden = false;
+      gate.hidden = true; frame.hidden = false; frame.focus(); // so the keys work at once
       if (wallet) wallet.init();
       if (ready) init();
     }).catch(function (e) { gate.hidden = false; note('Your node did not answer (' + e.message + '). Try again in a moment.'); });
