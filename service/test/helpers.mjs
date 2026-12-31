@@ -1,4 +1,4 @@
-import { bech32Encode, convertBits } from '../src/zap.mjs';
+import { bech32Encode, convertBits } from '../src/zap.ts';
 
 /** Builds a structurally valid BOLT11 invoice (dummy signature) with the given hrp and description hash. */
 export function fakeInvoice(hrp, hashHex) {

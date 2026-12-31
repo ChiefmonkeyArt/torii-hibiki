@@ -46,8 +46,8 @@ t('every version marker matches VERSION', () => {
   assert.ok(html.includes(`v${VERSION}`), 'web/index.html footer');
   assert.ok(read('README.md').includes(`v${VERSION}`), 'README');
 });
-t('Node engine floor is 22.13 (built-in sqlite and WebSocket)', () => {
-  assert.match(pkg.engines.node, /22\.13/); assert.match(svcPkg.engines.node, /22\.13/);
+t('Node floor: 22.13 on a server (built-in sqlite and WebSocket), 22.18 to run the source (ADR-0015)', () => {
+  assert.match(pkg.engines.node, /22\.18/); assert.match(svcPkg.engines.node, /22\.13/);
   assert.match(sh, /a<22\|\|\(a===22&&b<13\)/);
 });
 t('service dependencies are pinned exactly and locked', () => {
@@ -242,7 +242,7 @@ t('the service passes the type check, which stays off the server (ADR-0015)', ()
   assert.equal(r.status, 0, r.stdout || r.stderr);
 });
 t('sign-in: any NIP-46 signer, no signer relay, the browser talks only to Hibiki (ADR-0008)', () => {
-  const s = read('web/signer.js'), shell = read('web/shell.js'), cfg = read('service/src/config.mjs');
+  const s = read('web/signer.js'), shell = read('web/shell.js'), cfg = read('service/src/config.ts');
   assert.ok(!/WebSocket|fetch\(|XMLHttp/.test(s + shell.replace(/return fetch\(API/, '')), 'no direct connections');
   assert.ok(!/powr\.build|clave|amber|nsec\.app|primal/i.test(s + shell + cfg), 'no signer or signer relay is named');
   assert.match(cfg, /signerRelays: list\(.*'wss:\/\/relay\.ditto\.pub wss:\/\/offchain\.pub wss:\/\/relay\.nostr\.net'/);
@@ -290,15 +290,15 @@ t('installer: a private Node only when needed, pinned and checksum-checked', () 
   assert.ok(sh.indexOf('sha256sum -c') < sh.indexOf('tar -xzf'), 'checked before unpacking');
 });
 t('installer: compacts the event store with the service stopped, before the flip (ADR-0003)', () => {
-  const test = sh.indexOf('Caddy rejected the site file'), stop = sh.indexOf('systemctl stop "$UNIT"'), run = sh.indexOf('service/src/compact.mjs" "${DATA_DIR}/events.db"');
+  const test = sh.indexOf('Caddy rejected the site file'), stop = sh.indexOf('systemctl stop "$UNIT"'), run = sh.indexOf('service/dist/compact.mjs" "${DATA_DIR}/events.db"');
   assert.ok(test > 0 && stop > test && run > stop && FLIP > run, 'validate, stop, compact, then flip');
   assert.match(sh, /runuser -u "\$SVC_USER" -- env SQLITE_TMPDIR="\$DATA_DIR"/, 'runs as the service user, temp files on the data disk');
   assert.match(sh, /warning: event store compaction failed; continuing/, 'a failed compaction does not break the deploy');
-  for (const f of ['service/src/eventdb.mjs', 'service/src/schema.mjs', 'service/src/compact.mjs', 'service/src/links.mjs']) assert.ok(sh.includes(f), `preflight lists ${f}`);
-  assert.ok(!/VACUUM INTO|backups/.test(read('service/src/compact.mjs')), 'no backup code: the store is a relay cache (ADR-0003)');
+  for (const f of ['service/src/eventdb.ts', 'service/src/schema.ts', 'service/src/compact.ts', 'service/src/links.ts']) assert.ok(sh.includes(f), `preflight lists ${f}`);
+  assert.ok(!/VACUUM INTO|backups/.test(read('service/src/compact.ts')), 'no backup code: the store is a relay cache (ADR-0003)');
 });
 t('feed service keeps one version per replaceable slot (ADR-0003)', () => {
-  const srv = read('service/src/server.mjs');
+  const srv = read('service/src/server.ts');
   assert.match(srv, /new HibikiEventDatabase\(/); assert.ok(!/new NativeSqliteEventDatabase\(/.test(srv));
   assert.ok(fs.existsSync(path.join(ROOT, 'docs/adr/0003-event-store-replacement.md')), 'ADR-0003');
 });
@@ -334,22 +334,22 @@ t('node_modules and local data are never committed', () => {
 });
 t('lean event store: one tag copy, deletions honoured, engagement window (ADR-0004)', () => {
   assert.ok(fs.existsSync(path.join(ROOT, 'docs/adr/0004-lean-event-store.md')), 'ADR-0004');
-  const schema = read('service/src/schema.mjs');
+  const schema = read('service/src/schema.ts');
   assert.match(schema, /WITHOUT ROWID/); assert.match(schema, /WHERE 0/, 'placeholder index');
-  const server = read('service/src/server.mjs');
+  const server = read('service/src/server.ts');
   assert.match(server, /withDeletions\(store\)/, 'the live store honours NIP-09');
-  assert.match(read('service/src/config.mjs'), /HIBIKI_ENGAGE_DAYS/);
+  assert.match(read('service/src/config.ts'), /HIBIKI_ENGAGE_DAYS/);
   // Follow lists have no tag rows, so nothing may query them by tag.
   for (const f of fs.readdirSync(path.join(ROOT, 'service/src')))
     assert.ok(!/kinds:\s*\[[^\]]*\b3\b[^\]]*\][^}]*'#/.test(read('service/src/' + f)), `${f} queries kind 3 by tag`);
 });
 t('news link quality: links read in the background, articles only, lead card (ADR-0005)', () => {
   assert.ok(fs.existsSync(path.join(ROOT, 'docs/adr/0005-news-link-quality.md')), 'ADR-0005');
-  const server = read('service/src/server.mjs'), links = read('service/src/links.mjs'), proxy = read('service/src/proxy.mjs');
+  const server = read('service/src/server.ts'), links = read('service/src/links.ts'), proxy = read('service/src/proxy.ts');
   assert.match(server, /makeLinks\(/, 'the server reads shared links'); assert.match(server, /warmLinks\(\)/);
   assert.match(server, /\.unref\(\)/, 'background timers do not hold the process');
   assert.match(links, /fetchMeta/, 'links go through the link proxy (safefetch), never a new fetch path');
-  assert.ok(!/\bfetch\(/.test(links), 'links.mjs makes no direct requests');
+  assert.ok(!/\bfetch\(/.test(links), 'links.ts makes no direct requests');
   assert.match(proxy, /function signed\(/, 'previews are cached raw and signed when read');
   assert.match(readNap(), /storyCard\(list\[0\], true\)/, 'News opens with a lead card');
 });

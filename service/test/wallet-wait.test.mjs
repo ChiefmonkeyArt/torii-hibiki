@@ -24,9 +24,9 @@ globalThis.WebSocket = class extends EventTarget {
   close() { this.readyState = 3; }
 };
 const { EventStore } = await import('applesauce-core');
-const { HibikiEventDatabase } = await import('../src/eventdb.mjs');
-const { makeIngest } = await import('../src/ingest.mjs');
-const { makeNwc } = await import('../src/nwc.mjs');
+const { HibikiEventDatabase } = await import('../src/eventdb.ts');
+const { makeIngest } = await import('../src/ingest.ts');
+const { makeNwc } = await import('../src/nwc.ts');
 
 const conn = generateSecretKey(), walletSk = generateSecretKey(), wallet = getPublicKey(walletSk), now = () => Math.floor(Date.now() / 1000);
 const request = () => finalizeEvent({ kind: 23194, created_at: now(), tags: [['p', wallet]], content: 'sealed' + Math.random() }, conn);

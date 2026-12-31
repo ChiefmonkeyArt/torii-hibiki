@@ -6,7 +6,7 @@ import * as nip04 from 'nostr-tools/nip04';
 import { verifyEvent } from 'nostr-tools/pure';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { relayOk, cleanRelays, checkNwcRequest, makeNwc } from '../src/nwc.mjs';
+import { relayOk, cleanRelays, checkNwcRequest, makeNwc } from '../src/nwc.ts';
 
 const now = () => Math.floor(Date.now() / 1000);
 const conn = generateSecretKey(), walletSk = generateSecretKey(), wallet = getPublicKey(walletSk);

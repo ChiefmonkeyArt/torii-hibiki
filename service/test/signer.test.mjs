@@ -9,10 +9,10 @@ import vm from 'node:vm';
 import { generateSecretKey, getPublicKey, finalizeEvent } from 'nostr-tools/pure';
 import { v2 } from 'nostr-tools/nip44';
 import { EventStore } from 'applesauce-core';
-import { HibikiEventDatabase } from '../src/eventdb.mjs';
-import { createApp } from '../src/server.mjs';
-import { loadConfig } from '../src/config.mjs';
-import { makeSignerHop, checkSignerEvent, visitor } from '../src/signerhop.mjs';
+import { HibikiEventDatabase } from '../src/eventdb.ts';
+import { createApp } from '../src/server.ts';
+import { loadConfig } from '../src/config.ts';
+import { makeSignerHop, checkSignerEvent, visitor } from '../src/signerhop.ts';
 import { encodeQR } from '../../web/qr.mjs';
 
 const now = () => Math.floor(Date.now() / 1000), R = ['wss://a.example.com', 'wss://b.example.com'];

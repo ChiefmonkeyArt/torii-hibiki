@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { generateSecretKey, getPublicKey, finalizeEvent } from 'nostr-tools/pure';
-import { getJson, bech32Encode, bech32Decode, convertBits, encodeLnurl, parseBolt11, lnurlEndpoint, payInfo, checkZapRequest, zapInvoice, isReceiptFor, MAX_SATS } from '../src/zap.mjs';
+import { getJson, bech32Encode, bech32Decode, convertBits, encodeLnurl, parseBolt11, lnurlEndpoint, payInfo, checkZapRequest, zapInvoice, isReceiptFor, MAX_SATS } from '../src/zap.ts';
 import { encodeQR } from '../../web/qr.mjs';
-import { firstAccepted } from '../src/ingest.mjs';
+import { firstAccepted } from '../src/ingest.ts';
 
 const now = () => Math.floor(Date.now() / 1000);
 const ownerSk = generateSecretKey(), owner = getPublicKey(ownerSk);

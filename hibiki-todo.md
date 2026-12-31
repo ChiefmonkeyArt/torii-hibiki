@@ -4,24 +4,25 @@
 
 ### Active tasks
 
-- **HIBIKI-WARM-LOOK (v0.2.27, ADR-0016):** the owner approved publishing and installing on Kobo on 31 December. Install it, then the owner checks the new look on a phone.
-- **HIBIKI-LANGUAGE (ADR-0015):** Release A (v0.2.25) is published. Release B renames the service files to `.ts` and goes strict; it starts after the 31 December memory reading.
-- **HIBIKI-WALLET-WAIT (v0.2.26):** install on Kobo once the owner says yes, then the owner zaps once and checks it starts sooner.
+- **HIBIKI-WARM-LOOK (v0.2.27, on Kobo since 31 December):** the owner checks the new look on their computer.
+- **HIBIKI-LANGUAGE (ADR-0015):** Release B (v0.2.28) is ready. Install it on Kobo once the owner says yes, then check pictures and the store clean-up line in the install log, as both now run from built files.
+- **HIBIKI-WALLET-WAIT (v0.2.26, on Kobo since 30 December):** the owner sends one small zap from their own wallet and checks it starts sooner.
 - **HIBIKI-PRESS-ACCEPT (v0.2.21):** the owner checks one-press repost, like, reply and quote, with the signer set to always allow each kind for Hibiki.
 - **HIBIKI-EMOJI-INSTALL (v0.2.24, installed 17:25 GMT on 30 December):** the owner tries one emoji, one sticker and one added pack.
-- **HIBIKI-MEMORY-CHECK (v0.2.19):** read the service memory on 31 December, 13:00 GMT (137 MiB peak just after the first sync, limit 320 MiB).
+- **HIBIKI-MEMORY-CHECK:** read the service memory on 31 December, 13:00 GMT, on v0.2.27. Target: peak below 150 MB (147.7 MB after a night on v0.2.26).
 - **HIBIKI-ZAP-ACCEPT (v0.2.5):** the owner zaps a real post with a small amount, once with a WebLN wallet (Alby) and once by scanning the QR, and checks the bolt total updates. v0.2.6 accepts wallets that ignore the NIP-57 description hash (Primal) with the amount still checked; such zaps may not show as paid automatically. Note any wallet that fails, with the message shown.
 - **HIBIKI-ONETAP-ACCEPT (v0.2.7):** connect an NWC wallet (Primal Wallet, Alby Hub or Alby Go, Zeus or Coinos; Wallet of Satoshi has no NWC) on Your signal, with the signer set to auto-sign kind 9734. Check: a tap zaps 21 sats at once (v0.2.21), a second device sees the wallet after sign-in, comment like and zap work, a zap past the daily total asks first, and the divider width survives a reload.
 - **HIBIKI-STORE-ACCEPT (v0.2.11, migration done):** the v0.2.11 deploy moved the tag table (446.6 MB to 208.4 MB, 282,457 rows dropped); the v0.2.12 deploy compacted again after the engagement prune (208.5 MB to 134.1 MB, 75,654 events, 203,384 tag rows, 6,551.9 MB free). The v0.2.13 deploy found nothing to compact (140.1 MB, 75,479 events, 202,887 tag rows). After a restart the service log shows `store: N deletions replayed` once any are stored. Feed, replies, highlights and zap totals still fill. Later options in ADR-0004: index only the tag names Hibiki queries, integer event ids in `event_tags`.
-- **HIBIKI-NEWS-ACCEPT (v0.2.12):** after the deploy, News shows real articles only (no videos, repositories, shops or sign-up pages), one card per article, a lead card with a picture, and "N in your circle" with the best comment; Watch shows "Shared videos" with real titles; the Dev strip lists code links. The service log shows `links <site>: ...` lines only for failures. If a non-article gets through or a real one is missing, add its host to the lists in `service/src/links.mjs`.
-- **HIBIKI-NEWS-2-ACCEPT (v0.2.13):** after the deploy, check on desktop and phone: stories from several outlets show "N outlets" and list the others in the panel (and no unrelated stories are folded together); Top, Latest, Most discussed and Follows only change the list; topic chips filter; "Hide <site>" removes a site and Undo under Your sites brings it back; "Trust <site>" lifts it; "+N more" opens all comments; opened stories dim; "N new since your last visit" appears on the next visit; titles show accents (no `&ouml;`) and no site name tail such as " - Apollo News" (v0.2.14); shop pages such as Proof of Ink no longer appear (v0.2.14). Each section's file loads once on first open with no errors.
-- **HIBIKI-P1-ACCEPT:** phone acceptance (warm load under 2 s, panel sheet, tap-to-play) and a week of real use to tune the default weights and spam features.
+- **HIBIKI-NEWS-ACCEPT (v0.2.12):** after the deploy, News shows real articles only (no videos, repositories, shops or sign-up pages), one card per article, a lead card with a picture, and "N in your circle" with the best comment; Watch shows "Shared videos" with real titles; the Dev strip lists code links. The service log shows `links <site>: ...` lines only for failures. If a non-article gets through or a real one is missing, add its host to the lists in `service/src/links.ts`.
+- **HIBIKI-NEWS-2-ACCEPT (v0.2.13):** after the deploy, check on a computer: stories from several outlets show "N outlets" and list the others in the panel (and no unrelated stories are folded together); Top, Latest, Most discussed and Follows only change the list; topic chips filter; "Hide <site>" removes a site and Undo under Your sites brings it back; "Trust <site>" lifts it; "+N more" opens all comments; opened stories dim; "N new since your last visit" appears on the next visit; titles show accents (no `&ouml;`) and no site name tail such as " - Apollo News" (v0.2.14); shop pages such as Proof of Ink no longer appear (v0.2.14). Each section's file loads once on first open with no errors.
+- **HIBIKI-P1-ACCEPT:** a week of real use on a computer to tune the default weights and spam features.
 - **HIBIKI-P4-RELAY-ADR (later):** a Torii Suite ADR for the additive relay write rule (accept 30382/30383 from bound service keys) before P4.
 
 ### Next (P1 polish, v0.2.x)
 
 - Live streams (kind 30311) in Watch with a "live" badge.
 - Search box: search loaded posts; later node-side search.
+- A wallet request that every relay refuses (`OK` false) waits the full 45 seconds. `nwcTransport.send` already has the refusal and could say so at once.
 - Quarantine bucket for low spam-score posts (visible on request).
 
 ### Backlog
@@ -35,6 +36,9 @@
 - HIBIKI-EMOJI-UPLOAD: the 184 pictures are on five Blossom servers (2 missing on nostr.download, not linked there), 2026-12-30.
 - HIBIKI-FOOTPRINT-INSTALL: v0.2.23 is running on Kobo, 2026-12-30.
 
+- v0.2.28: the service is TypeScript, checked in strict mode; all that runs on a server is built.
+- HIBIKI-WARM-INSTALL: v0.2.27 installed on Kobo 2026-12-31.
+- HIBIKI-WALLET-INSTALL: v0.2.26 installed on Kobo 2026-12-30.
 - v0.2.26: a wallet request is sent once its relays are listening, not after a fixed 2.5 seconds.
 - v0.2.25: ADR-0015 accepted; the tests include a type check of the service, no change to what runs.
 - v0.2.24: ADR-0014 accepted; emoji picker, stickers, emoji packs from Nostr, update notice for open tabs.

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, fork, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 test('the service starts and every page file is there in the installed layout', { timeout: 30000 }, async (t) => {
@@ -35,4 +35,13 @@ test('the service starts and every page file is there in the installed layout', 
   }
   assert.ok(j, 'the service stopped at startup: ' + err.slice(0, 400));
   assert.equal(j.version, fs.readFileSync(path.join(repo, 'VERSION'), 'utf8').trim());
+  // The two helpers are built beside the service and run on their own (ADR-0015).
+  const out = execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'dist/compact.mjs', path.join(dir, 'data/events.db')], { cwd: path.join(rel, 'service'), encoding: 'utf8' });
+  assert.match(out, /^compact: /m);
+  const file = path.join(dir, 'picture'), stickers = path.join(repo, 'web/stickers');
+  fs.copyFileSync(path.join(stickers, fs.readdirSync(stickers)[0]), file);
+  const w = fork(path.join(rel, 'service/dist/imgworker.mjs'), { env: { ...process.env, SHARP_IGNORE_GLOBAL_LIBVIPS: '1' } });
+  const m = await new Promise((r) => { w.on('message', r); w.on('exit', () => r({ error: 'the worker stopped' })); w.send({ id: 7, file, w: 96 }); });
+  w.kill();
+  assert.deepEqual([m.id, m.error], [7, undefined]);
 });

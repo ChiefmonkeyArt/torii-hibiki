@@ -2,7 +2,7 @@
 
 **What resonates with you.** Hibiki is a personal Nostr discovery feed. It's a standalone Torii napplet that finds people and posts beyond your circle, tuned to your own taste and humour. Torii nodes cooperate to score spam, and their scores are signed and advisory.
 
-Status: **v0.2.27, first working feed.** Your circle's original posts, news, video, audio and long reads, gathered by your own node and ranked in your browser. Replies from everyone line up under each post (people you know first, then the most popular), videos show preview frames and play in a big player with the post, actions and replies beside them, and News shows only real articles your circle shares: one story per article, a lead card, then a tight list with the site, a one-line TL;DR picked from the article by your node (no AI, no sats), who in your circle shared it and their best comment. One event covered by several outlets is one story, and you can sort, filter by topic or follows only, hide or trust a site, and see what is new since your last visit, all kept in your browser. Shared videos go to Watch and code links to a small Dev strip. Connect a Nostr Wallet Connect wallet and a tap on the bolt zaps 21 sats at once, within limits you set. Images and links come through your node, so outside hosts never see you reading.
+Status: **v0.2.28, first working feed.** Your circle's original posts, news, video, audio and long reads, gathered by your own node and ranked in your browser. Replies from everyone line up under each post (people you know first, then the most popular), videos show preview frames and play in a big player with the post, actions and replies beside them, and News shows only real articles your circle shares: one story per article, a lead card, then a tight list with the site, a one-line TL;DR picked from the article by your node (no AI, no sats), who in your circle shared it and their best comment. One event covered by several outlets is one story, and you can sort, filter by topic or follows only, hide or trust a site, and see what is new since your last visit, all kept in your browser. Shared videos go to Watch and code links to a small Dev strip. Connect a Nostr Wallet Connect wallet and a tap on the bolt zaps 21 sats at once, within limits you set. Images and links come through your node, so outside hosts never see you reading.
 
 ## Documents
 
@@ -39,13 +39,13 @@ Status: **v0.2.27, first working feed.** Your circle's original posts, news, vid
 You need: Caddy running from `/etc/caddy/Caddyfile` with an `import sites/*.caddy` line, a DNS record for Hibiki's own address, 500 MB of free memory and 2 GB of free disk. If the server has no Node 22.13+, the installer keeps a private copy for Hibiki and leaves the server's Node alone. First install, with your address and npub:
 
 ```bash
-git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.27 && sudo ./install.sh hibiki.example.com npub1...
+git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.28 && sudo ./install.sh hibiki.example.com npub1...
 ```
 
 Updates keep those settings:
 
 ```bash
-cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.27 && sudo ./install.sh
+cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.28 && sudo ./install.sh
 ```
 
 Hibiki is then at `https://<address>/hibiki/`. The installer writes `/apps/hibiki/`, `/etc/hibiki/hibiki.env`, `/var/lib/hibiki`, the sandboxed `hibiki-feed` service and `/etc/caddy/sites/hibiki.caddy`. It checks the whole Caddy setup before anything goes live and puts everything back if a step fails. v0.2.14 is the last version for Torii Base with nginx.
@@ -62,7 +62,7 @@ sudo systemctl disable --now hibiki-feed; sudo rm -rf /etc/systemd/system/hibiki
 
 ```bash
 cd service && npm ci && cd ..
-HIBIKI_DEV=1 HIBIKI_OWNER=npub1... HIBIKI_SECRET=$(openssl rand -hex 32) HIBIKI_DATA=/tmp/hibiki HIBIKI_ORIGIN=http://127.0.0.1:8790 HIBIKI_PRIMARY_RELAY=wss://relay.example node service/src/server.mjs &
+HIBIKI_DEV=1 HIBIKI_OWNER=npub1... HIBIKI_SECRET=$(openssl rand -hex 32) HIBIKI_DATA=/tmp/hibiki HIBIKI_ORIGIN=http://127.0.0.1:8790 HIBIKI_PRIMARY_RELAY=wss://relay.example node service/src/server.ts &
 node tools/dev-server.mjs   # http://127.0.0.1:8790/hibiki/
 ```
 
@@ -73,7 +73,7 @@ Storage windows: `HIBIKI_RETAIN_DAYS` (default 14) for posts and engagement, and
 ## Test
 
 ```bash
-npm test   # repo checks + service tests (Node 22.13+, after npm ci in service/)
+npm test   # repo checks + service tests (Node 22.18+, after npm ci in service/)
 ```
 
 ## Licence

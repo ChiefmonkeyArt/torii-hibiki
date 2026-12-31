@@ -1,4 +1,4 @@
-// compact.mjs — one-off (and safe to re-run) cleanup of the node's event store
+// compact.ts — one-off (and safe to re-run) cleanup of the node's event store
 // (ADR-0003, ADR-0004). Moves the tag table to the lean layout (one copy per
 // row, no follow-list rows), removes replaced versions of replaceable and
 // addressable events and any tag rows whose event is gone, then VACUUMs.
@@ -6,13 +6,13 @@
 // delete in one transaction -> VACUUM -> report. No backup: the store is a
 // cache of relay events and refills itself (ADR-0003).
 // Run with the service stopped (install.sh does this):
-//   node src/compact.mjs /var/lib/hibiki/events.db
+//   node dist/compact.mjs /var/lib/hibiki/events.db
 // GPL-3.0-or-later.
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isLean, prepareSchema } from './schema.mjs';
+import { isLean, prepareSchema } from './schema.ts';
 
 const MB = 1024 * 1024;
 const BETTER = 'w.kind = e.kind AND w.pubkey = e.pubkey AND (w.created_at > e.created_at OR (w.created_at = e.created_at AND w.id < e.id))';
@@ -26,13 +26,13 @@ export const STALE_SQL = `
      AND EXISTS (SELECT 1 FROM events w WHERE ${BETTER} AND w.identifier = e.identifier)`;
 const ORPHANS = 'FROM event_tags WHERE NOT EXISTS (SELECT 1 FROM events WHERE events.id = event_tags.event_id)';
 
-const one = (db, sql, ...a) => Object.values(db.prepare(sql).get(...a) || {})[0];
-const size = (f) => { let n = 0; for (const s of ['', '-wal', '-journal']) { try { n += fs.statSync(f + s).size; } catch { /* none */ } } return n; };
-const freeBytes = (dir) => { const s = fs.statfsSync(dir); return s.bavail * s.bsize; };
-const fmt = (b) => `${(b / MB).toFixed(1)} MB`;
+const one = (db: DatabaseSync, sql: string, ...a: SQLInputValue[]) => Object.values(db.prepare(sql).get(...a) || {})[0] as number;
+const size = (f: string) => { let n = 0; for (const s of ['', '-wal', '-journal']) { try { n += fs.statSync(f + s).size; } catch { /* none */ } } return n; };
+const freeBytes = (dir: string) => { const s = fs.statfsSync(dir); return s.bavail * s.bsize; };
+const fmt = (b: number) => `${(b / MB).toFixed(1)} MB`;
 
 /** Count what would be removed, without changing anything. */
-export function measure(db) {
+export function measure(db: DatabaseSync) {
   db.exec('DROP TABLE IF EXISTS temp.stale; CREATE TEMP TABLE stale (id TEXT PRIMARY KEY, kind INTEGER)');
   db.exec(`INSERT INTO temp.stale ${STALE_SQL}`);
   const byKind = Object.fromEntries(db.prepare('SELECT kind, count(*) n FROM temp.stale GROUP BY kind ORDER BY n DESC').all().map((r) => [r.kind, r.n]));
@@ -51,9 +51,9 @@ export function measure(db) {
  * Compact the event store at `file`. Returns a report; throws only on a real
  * failure (the delete is one transaction; VACUUM is atomic).
  */
-export function compact(file, { log = console.log, minFreeSlack = 256 * MB, freeSpace = freeBytes } = {}) {
+export function compact(file: string, { log = console.log, minFreeSlack = 256 * MB, freeSpace = freeBytes } = {}) {
   if (!fs.existsSync(file)) { log('compact: no event store yet, nothing to do'); return { done: false, reason: 'missing' }; }
-  const before = { bytes: size(file), free: freeSpace(path.dirname(file)) };
+  const before: { bytes: number; free: number; events?: number; tags?: number } = { bytes: size(file), free: freeSpace(path.dirname(file)) };
   const db = new DatabaseSync(file);
   try {
     db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 10000');
@@ -67,7 +67,7 @@ export function compact(file, { log = console.log, minFreeSlack = 256 * MB, free
       log(`compact: skipped, needs ${fmt(need)} free and only ${fmt(before.free)} is available; nothing changed`);
       return { done: false, reason: 'disk', before, need };
     }
-    let migration = {};
+    let migration: ReturnType<typeof prepareSchema> = {};
     if (!lean) {
       migration = prepareSchema(db);
       log(`compact: tag table moved to one copy per row; kept ${migration.kept} tag rows, dropped ${migration.dropped} (follow lists and orphans)`);
