@@ -15,7 +15,7 @@ The default theme was mint and blue and looked cold. The 響 mark was hard to re
 3. **Text is Plus Jakarta Sans** (OFL 1.1), one variable file cut to Latin letters. It replaces both Noto files and the 響 file.
 4. **Headlines are Plebeian Console** by Chiefmonkey (OFL 1.1). `--hd`, `--hw` and `--hs` in `web/hibiki.css` set the headline font, weight and thickening. Characters it lacks fall back to Plus Jakarta Sans. Its licence is `web/fonts/OFL-plebeian-console.txt`.
 5. **Content first:** the lead photo shows on phones too, Today has three columns on a wide screen, a post's actions stay on one row, and the main controls are 44 pixels tall.
-6. **The slogan is "Be your own algorithm"**, chosen by the owner. It sits under the name on the sign-in page. Inside the app the content still comes first, as in ADR-0001.
+6. **The slogan is "Be your own algorithm"**, chosen by the owner. It sits under the name on the sign-in page. One sentence and four short phrases replace the three boxes there. Hibiki does not learn by itself, so the page says it improves as you tune it. Inside the app the content still comes first, as in ADR-0001.
 
 ## Checks
 
