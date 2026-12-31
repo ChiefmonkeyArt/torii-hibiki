@@ -8,7 +8,10 @@ import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:
 import type { Cache, Imager, Log, Preview, Signer } from './types.ts';
 
 const RASTER = /^image\/(jpeg|png|gif|webp|avif)/;
-const MEDIA = /^(video\/(mp4|webm|quicktime|x-m4v)|audio\/(mpeg|mp4|ogg|opus|wav|x-wav|flac|aac|webm|x-m4a))/;
+const MEDIA = /^(video\/(mp4|webm|quicktime|x-m4v|mp2t)|audio\/(mpeg|mp3|mp4|ogg|opus|wav|x-wav|flac|aac|webm|x-m4a))/;
+// Some podcast hosts send a plain "file" type; the address then says what it is.
+const BY_NAME: Record<string, string> = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', mp4: 'video/mp4', m4v: 'video/mp4', ts: 'video/mp2t', m4s: 'video/mp4' };
+const HLS = /mpegurl/;
 const IMMUTABLE = 'public, max-age=604800, immutable';
 
 /** Runs at most `n` jobs at once; the rest wait their turn. */
@@ -56,17 +59,31 @@ export function makeProxies({ signer, cache, imager, log = () => {} }: { signer:
   async function media(req: IncomingMessage, res: ServerResponse, sig: string, u: string) {
     const url = signer.verifyMedia(sig, u);
     if (!url) return send(res, 403, 'bad signature');
-    const range = /^bytes=\d*-\d*$/.test(req.headers.range || '') ? req.headers.range : undefined;
+    // A list of pieces is rewritten here, so it is always read whole.
+    const range = !/\.m3u8(\?|$)/i.test(url) && /^bytes=\d*-\d*$/.test(req.headers.range || '') ? req.headers.range : undefined;
     let up: Awaited<ReturnType<typeof open>>;
-    try { up = await open(url, { accept: 'video/*,audio/*', timeout: 15000, headers: range ? { range } : {} }); }
+    try { up = await open(url, { accept: 'video/*,audio/*,application/vnd.apple.mpegurl,*/*;q=0.5', timeout: 15000, maxRedirects: 8, headers: range ? { range } : {} }); }
     catch (e) { return send(res, e.status || 502, 'media unavailable'); }
-    const r = up.res, type = String(r.headers['content-type'] || '').toLowerCase();
+    const r = up.res;
+    let type = String(r.headers['content-type'] || '').toLowerCase();
+    if (/^(application|binary)\/octet-stream|^$/.test(type)) type = BY_NAME[/\.(\w{2,4})(?:\?|$)/.exec(up.url)?.[1].toLowerCase() || /\.(\w{2,4})(?:\?|$)/.exec(url)?.[1].toLowerCase() || ''] || type;
+    if (r.statusCode === 200 && HLS.test(type)) return playlist(r, up.url, res);
+    r.setTimeout(30 * 60000); // a paused episode is not a dead one
     if (![200, 206].includes(r.statusCode!) || !MEDIA.test(type)) { r.destroy(); return send(res, 415, 'not playable media'); }
     const h: OutgoingHttpHeaders = { 'content-type': type.split(';')[0], 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" };
     for (const k of ['content-length', 'content-range']) if (r.headers[k]) h[k] = r.headers[k];
     res.writeHead(r.statusCode!, h);
     r.pipe(res);
     res.on('close', () => r.destroy());
+  }
+
+  /** A streamed video's list of pieces, with every address pointing back at this node. */
+  async function playlist(r: IncomingMessage, base: string, res: ServerResponse) {
+    let text = '';
+    try { for await (const c of r) { text += c; if (text.length > 2 * 1024 * 1024) throw new FetchError('too large', 413); } }
+    catch { r.destroy(); return send(res, 502, 'media unavailable'); }
+    res.writeHead(200, { 'content-type': 'application/vnd.apple.mpegurl', 'cache-control': 'private, max-age=60', 'x-content-type-options': 'nosniff' });
+    res.end(rewriteHls(text, base, signer.media));
   }
 
   /** Link preview: title, description, site, image (signed), from OpenGraph. */
@@ -104,6 +121,21 @@ export function makeProxies({ signer, cache, imager, log = () => {} }: { signer:
   }
 
   return { img, media, link };
+}
+
+/** Keeps one size of a streamed video (720p, else the nearest below, else the smallest) and signs every address in it (ADR-0019). */
+export function rewriteHls(text: string, base: string, sign: (u: string) => string | null) {
+  const to = (u: string) => { try { return sign(new URL(u, base).toString()) || ''; } catch { return ''; } };
+  const lines = text.split(/\r?\n/), out: string[] = [];
+  const sizes = lines.flatMap((l, i) => { const h = /^#EXT-X-STREAM-INF:.*RESOLUTION=\d+x(\d+)/.exec(l); return h ? [{ i, h: Number(h[1]) }] : []; }).sort((a, b) => a.h - b.h);
+  const pick = sizes.filter((s) => s.h <= 720).at(-1) || sizes[0];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trim();
+    if (!l || l.startsWith('#EXT-X-I-FRAME-STREAM-INF')) continue;
+    if (l.startsWith('#EXT-X-STREAM-INF') && pick && i !== pick.i) { i++; continue; }
+    out.push(l[0] === '#' ? l.replace(/URI="([^"]+)"/g, (_, u) => `URI="${to(u)}"`) : to(l));
+  }
+  return out.join('\n') + '\n';
 }
 
 /** The video id of a YouTube address (watch, youtu.be, shorts, live, music), or null. */

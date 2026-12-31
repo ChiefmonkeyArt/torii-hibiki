@@ -7,6 +7,8 @@
 - **HIBIKI-WARM-LOOK (v0.2.27, on Kobo since 31 December):** the owner checks the new look on their computer.
 - **HIBIKI-DESKTOP-KEYS (v0.2.29):** once installed, the owner tries J, K, R, `?` and Escape, and opens the wallet box.
 - **HIBIKI-CIRCLE-LIST (v0.2.30):** once installed, the owner tries the groups, the list and a reply in Circle.
+- **HIBIKI-PODCASTS-ACCEPT (v0.2.31):** once installed, the owner follows a show, plays it, switches to Video and moves between tabs. Read the service's memory a day later (limit 320 MB).
+- **HIBIKI-PODCASTS-SATS (next):** episode comments, zap with comment, splits, then streaming sats (ADR-0019).
 - **HIBIKI-WIDE-LAYOUT:** mockups first, then the owner chooses. Circle is done in v0.2.30. Lead pictures fill a 1366 by 680 screen; at 1920 the bar is full width but the content stops at about 1,320; pictures open at about 360 pixels, never full size; a profile shows its details twice and stacks its Zap and Copy buttons.
 - **HIBIKI-PRESS-ACCEPT (v0.2.21):** the owner checks one-press repost, like, reply and quote, with the signer set to always allow each kind for Hibiki.
 - **HIBIKI-EMOJI-INSTALL (v0.2.24, installed 17:25 GMT on 30 December):** the owner tries one emoji, one sticker and one added pack.
@@ -27,7 +29,7 @@
 
 ### Backlog
 
-- Layout and branding (mockups first), podcasts, private messages and group chat, in Hibiki's own project.
+- Layout and branding (mockups first), private messages and group chat, in Hibiki's own project.
 - Hibiki as an optional app in the Plebeian installer, for nodes such as chiefmonkey.art (needs its own ADR).
 - P2 private taste (sealed signals) · P3 optional embeddings · P4 publish assertions · P5 peer cooperation + FIPS · P6 mounts/interop (see `docs/roadmap.md`).
 - Align the owner→node binding with the node-relay binding if it is finalised first.

@@ -195,6 +195,7 @@
         if (INVOICE.test(d.text || '') || /^(n(pub|event|addr)1[02-9ac-hj-np-z]{58,1500}|https:\/\/[^\s]{4,2000})$/.test(d.text || '')) reply(m.id, navigator.clipboard.writeText(d.text).then(function () { return { ok: true }; }));
         break;
       case 'feed.emoji': reply(m.id, d.a ? call('emoji', { method: 'POST', body: JSON.stringify({ a: String(d.a), on: d.on === true }) }) : call('emoji' + (d.q == null ? '' : '?q=' + encodeURIComponent(d.q)))); break;
+      case 'feed.pod': reply(m.id, d.op ? call('pod', { method: 'POST', body: JSON.stringify(d) }) : call('pod?' + new URLSearchParams(d))); break;
       case 'feed.reload': location.reload(); break;
       case 'feed.signal': reply(m.id, call('signal')); break;
       case 'feed.status': reply(m.id, call('health')); break;

@@ -94,7 +94,7 @@
   function stack(pks) { return h('span', { class: 'stk' }, pks.slice(0, 3).map(function (p) { var x = prof(p); return x.pic ? h('img', { src: x.pic, alt: '' }) : h('img', { alt: '', style: 'background:' + hue(p) }); })); }
   // The node was updated while this tab was open: load the new version, but never over someone's work.
   function updated() {
-    var busy = [].some.call(document.querySelectorAll('textarea'), function (t) { return t.value; }) || document.querySelector('video,audio,.modal') || Object.keys(pending).length;
+    var busy = [].some.call(document.querySelectorAll('textarea'), function (t) { return t.value; }) || document.querySelector('.modal,.pg :is(video,audio)') || (V.pod && V.pod.want) || Object.keys(pending).length;
     if (document.hidden && !busy) return tell('feed.reload');
     document.body.appendChild(h('div', { class: 'glass toast upd', role: 'status' }, 'Hibiki was updated', btn('Reload', { class: 'btn p sm' }, function () { tell('feed.reload'); })));
   }
@@ -636,7 +636,7 @@
 
   // ---------- parts loaded on first use (ADR-0006) ----------
   // Only these same-origin files, by fixed name; script-src 'self' allows nothing else.
-  var PARTS = { today: 1, circle: 1, news: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, zap: 1, share: 1, emoji: 1 };
+  var PARTS = { today: 1, circle: 1, news: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, pod: 1, zap: 1, share: 1, emoji: 1 };
   var M = {}, got = {};
   function need(n) {
     if (!PARTS[n]) return Promise.reject(new Error('unknown part'));
@@ -691,9 +691,9 @@
   var NAV = [['today', 'Today'], ['circle', 'Circle'], ['news', 'News'], ['watch', 'Watch'], ['listen', 'Listen'], ['read', 'Read']];
   var root = document.getElementById('root');
   function shellUI() {
-    clear(root);
+    clear(root); if (V.pod) V.pod.place();
     var search = h('input', { class: 'srch', type: 'search', placeholder: 'Search what\u2019s loaded\u2026', 'aria-label': 'Search', value: S.q });
-    search.addEventListener('input', function () { S.q = search.value.trim().toLowerCase(); if (S.section === 'circle' && V.find) return V.find(); if (S.section === 'circle' || S.q) { if (S.section !== 'circle') S.section = 'circle'; render(); var n = document.querySelector('.srch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } });
+    search.addEventListener('input', function () { S.q = search.value.trim().toLowerCase(); if (V.find) return V.find(); if (S.section === 'circle' || S.q) { if (S.section !== 'circle') S.section = 'circle'; render(); var n = document.querySelector('.srch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } });
     var meBtn = btn(S.me && S.me.profile && S.me.profile.pic ? h('img', { class: 'av sm', src: S.me.profile.pic, alt: '' }) : h('span', { class: 'av sm', style: 'background:' + hue(S.me && S.me.owner) }), { class: 'me', 'aria-label': 'Your menu', 'aria-haspopup': 'true' }, meMenu);
     root.appendChild(h('header', { class: 'glass top' },
       btn([mark(), h('span', {}, 'Hibiki')], { class: 'logo', 'aria-label': 'Hibiki, Today' }, function () { go('today'); }),
@@ -867,9 +867,9 @@
     if (!d.me || !d.me.signedIn) return;
     if (S.me.profile) S.profiles[S.me.owner] = S.me.profile;
     if (!started) { started = true; render(); if (!d.onboarded) need('signal').then(function (m) { m.onboarding(); }, failed);
-      setTimeout(function () { need('share').catch(function () {}); }, 3000); } // so the first Repost or Quote does not wait for its file
+      setTimeout(function () { need('share').catch(function () {}); need('pod').catch(function () {}); }, 3000); } // so the first Repost or Quote does not wait for its file
   }
   // The kit the section files use.
-  var K = { V, oneTap, need, newsSave, storyPrefs, toggleSite, zapSheet, openReader, NS, R, S, act, add, cActs, copy, cover, linkSummary, mediaBlock, mediaPanel, panelActs, plain, host, why, emoji, menu, mine, quiet, quoteCard, closePanel, select, shareActs, sheet, ago, articleCard, avatar, btn, clear, fmt, go, h, icon, lay, like, linkCard, liveCard, load, modal, noteCard, openModal, patch, prof, ranked, render, renderPanel, richText, root, rpc, sec, sharedLine, signalPill, siteHue, story, storyCard, tell, toast, viaLine, videoCard, who };
+  var K = { ICONS, PROXY, V, oneTap, need, newsSave, storyPrefs, toggleSite, zapSheet, openReader, NS, R, S, act, add, cActs, copy, cover, linkSummary, mediaBlock, mediaPanel, panelActs, plain, host, why, emoji, menu, mine, quiet, quoteCard, closePanel, select, shareActs, sheet, ago, articleCard, avatar, btn, clear, fmt, go, h, icon, lay, like, linkCard, liveCard, load, modal, noteCard, openModal, patch, prof, ranked, render, renderPanel, richText, root, rpc, sec, sharedLine, signalPill, siteHue, story, storyCard, tell, toast, viaLine, videoCard, who };
   tell('feed.ready');
 })();
