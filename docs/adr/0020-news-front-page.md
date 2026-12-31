@@ -1,0 +1,60 @@
+# ADR-0020: News becomes a front page made from your own sources
+
+- **Status:** Accepted. The owner approved the layout and the build on 2026-12-31
+- **Date:** 2026-12-31
+- **Ships in:** v0.2.32
+- **Extends:** ADR-0005 (circle news). Its rules stay for stories the circle shares
+- **Depends on:** ADR-0019 (podcasts) for the player
+
+## The problem
+
+News showed only articles the circle shared in the last 72 hours. The owner wants a real, personal news site: Bitcoin and Nostr first, plus mainstream and alternative outlets from any country, chosen by each person.
+
+## The decision
+
+1. **The front page is built from sources you follow.** Bitcoin and Nostr sit beside the main story. Every section can be moved or switched off. Sport and culture is off until switched on.
+2. **News settings is at the bottom of the left navigation:** Find sources, Following, Front page, and words to hide.
+3. **Sources are RSS or Atom feeds,** or a news sitemap where a site has no working feed (CNN).
+4. **Anyone can add a source** by pasting a site, feed or podcast address, or importing an OPML list. It is marked "Added by you".
+5. **The first visit starts with a spread of 22 sources,** so the page is never empty. Podcasts are left to the owner, because following one also puts it in Listen.
+6. **Your country has its own section.** It starts as the United Kingdom.
+7. **News podcasts use the Listen player.** They are not a second podcast system.
+8. **Stories open at the publisher.** Hibiki shows the headline, short description and picture the feed supplies. It does not copy the article.
+9. **Your sources stay on your node.** Nothing about them is posted to Nostr.
+10. **Circle news stays,** as its own page, as a front page section, and on any story the circle shared.
+
+## What counts as genuine
+
+The owner's words: "not spammy sites, AI driven news sites, but real human being powered sites".
+
+- The built-in list is picked by hand: newsrooms and writers that report. Politics is never a reason to be in or out, and there are no left, right or trust scores.
+- A story whose byline says a machine wrote it is dropped, such as "AI Editorial Desk" or "Decrypt Agent".
+- TFTC's articles are not listed, because 28 of the 30 in its feed were signed by "TFTC Newsdesk" rather than a person. Its podcast is.
+- **Limit:** machine text that does not say so cannot be spotted reliably. The about pages of 14 smaller outlets were opened; the larger ones were not checked one by one.
+
+## Sorting stories
+
+1. Bitcoin or Nostr in the headline puts a story in that section.
+2. Otherwise the publisher's own topic feed decides, then the story's address, then its labels. A story with none of these is national news.
+3. Each source can be set to everything, only Bitcoin and Nostr, or only chosen words. Words match whole words in the headline, description and labels.
+4. The Financial Times, Yahoo Finance, Bloomberg, Protos and similar start on Bitcoin and Nostr only. Where a publisher has a Bitcoin feed it is read as well. For Yahoo Finance only its own newsroom's articles count, not partner sites.
+
+## One story, several outlets
+
+Headlines are compared by their rarer words. A headline joins a group only when it shares at least three with the first one there; two groups join only when two pairs of headlines match. Bitcoin stories never join others. When unsure, two stories. Only outlets you follow appear, because no others are fetched.
+
+## How the node fetches news
+
+- Through the existing safe fetcher: https only, public addresses only, 8 MB at most.
+- Pictures go through the signed image proxy. Publishers do not see the reader until a story is opened.
+- Every 14 minutes, or every 3 hours for a source that has failed for a day, and only when changed where the publisher supports that check. Sources nobody follows are not fetched.
+- 7 days of headlines are kept; 60 days for Bitcoin, Nostr and filtered sources, which publish less. Saved stories stay until removed.
+- `/var/lib/hibiki/news.db` holds sources, order and saved stories. It is not a cache.
+
+## Sizes
+
+The page is two parts, each under 8 KB. The limit for all page files goes from 72 to 80 KB (ADR-0006); the first load is unchanged. With every listed source on, the first read took about 4 seconds and gave about 2,150 stories. The whole service, built and limited as on a node, peaked at 182 MB and settled at 136 MB (limit 320).
+
+## Left out
+
+Reuters, AP, France 24, NHK, Politico Europe, The Register, The Spectator, CBC, ITV and The Independent gave no usable feed from our test server. They can be added when one works.

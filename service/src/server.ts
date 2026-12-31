@@ -22,6 +22,7 @@ import { makeSignerHop, visitor } from './signerhop.ts';
 import { makeZaps } from './zap.ts';
 import { makeEmoji } from './emoji.ts';
 import { makePodcasts } from './podcasts.ts';
+import { makeNews } from './news.ts';
 import { encodeQR } from '../../web/qr.mjs';
 import type { Config, Imager, Ingest, Links, Log, Store } from './types.ts';
 
@@ -53,6 +54,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   const emoji = makeEmoji({ cfg, ingest, store: db, signer, profile: feed.profile, log });
   const zaps = makeZaps({ cfg, ingest, store: db, get: deps.zapGet });
   const pods = makePodcasts({ file: path.join(cfg.dataDir, 'podcasts.db'), signer, cache, log });
+  const news = makeNews({ file: path.join(cfg.dataDir, 'news.db'), signer, pods, log });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
   const hop = makeSignerHop({ connect: deps.signerConnect });
   const seen = new Map<string, number>();
@@ -171,6 +173,15 @@ export function createApp(cfg: Config, deps: Deps = {}) {
       try { return json(res, 200, post ? await pods.act(await body(req, 1024 * 1024)) : await pods.view(q)); }
       catch (e) { log('podcast', e.message); return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
     }
+    // News (ADR-0020): the front page, sections, sources and settings. The list of sources also comes as a file.
+    if (route === 'news') {
+      try {
+        if (post) return json(res, 200, await news.act(await body(req, 1024 * 1024)));
+        const r = news.view(q);
+        if (typeof r !== 'string') return json(res, 200, r);
+        res.writeHead(200, { 'content-type': 'text/x-opml; charset=utf-8', 'content-disposition': 'attachment; filename="hibiki-news.opml"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); return res.end(r);
+      } catch (e) { log('news', e.message); return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
+    }
     // Zaps (NIP-57): look up, then fetch and check an invoice for an owner-signed request.
     if ((m = /^zap\/info\/([0-9a-f]{64})$/.exec(route))) {
       try { return json(res, 200, await zaps.describe(m[1])); }
@@ -220,7 +231,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   }
 
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 10000 }, handle);
-  return { server, store, ingest, feed, signer, pods, handle, close() { ingest.stop(); try { pods.close(); } catch {} hop.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
+  return { server, store, ingest, feed, signer, pods, news, handle, close() { ingest.stop(); try { pods.close(); news.close(); } catch {} hop.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -234,6 +245,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   setInterval(warm, cfg.syncMinutes * 60000).unref();
   // Podcast feeds, one at a time, hourly; an unchanged feed is not downloaded.
   const feeds = () => { app.pods.tick().catch((e) => console.log('podcasts', e.message)); };
+  // News feeds of the sources the owner follows; nothing is read before News is first opened.
+  const papers = () => { app.news.tick().catch((e) => console.log('news', e.message)); };
+  setTimeout(papers, 20000).unref();
+  setInterval(papers, 5 * 60000).unref();
   setTimeout(feeds, 60000).unref();
   setInterval(feeds, 15 * 60000).unref();
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { app.close(); process.exit(0); });
