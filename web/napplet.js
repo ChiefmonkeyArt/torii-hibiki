@@ -313,6 +313,7 @@
     if (e.key !== 'Escape') return keys(e);
     if (popEl) return closePop();
     if (document.querySelector('.zs') || (e.target.tagName === 'INPUT' && e.target.value)) return;
+    if (e.target.classList.contains('srch')) return e.target.blur(); // empty: back to the posts
     if (!panelOpen() && !modalEl) return;
     if (panelOpen() && held(V.panel)) return;
     var el = S.sel && V.pg.querySelector('[data-id="' + S.sel.id + '"]');
@@ -323,7 +324,10 @@
   function held(box) {
     var pick = box.querySelector('.eb[aria-expanded=true]');
     if (pick) { pick.click(); return true; }
-    if (![].some.call(box.querySelectorAll('textarea'), function (t) { return t.value.trim(); })) return false;
+    return draft(box);
+  }
+  function draft(box) {
+    if (!box || ![].some.call(box.querySelectorAll('textarea'), function (t) { return t.value.trim(); })) return false;
     toast('Not sent yet. Clear the text first, or use the close button.'); return true;
   }
   // Keys for a computer (ADR-0017). None of them publishes or pays.
@@ -411,6 +415,7 @@
   // One scrolling column: the post's photos or link summary on top, then every
   // reply lined up underneath (people you know first, then the most popular).
   function select(it, focus, idx) {
+    if (panelOpen() && draft(V.panel)) return; // a new post would redraw the panel over your words
     S.sel = it; S.focus = focus || null; S.idx = idx || 0;
     if (!inModal && !(S.section === 'circle' || S.section === 'person' || (it.story && S.section === 'news'))) { openModal(it); return; }
     document.querySelectorAll('.n1.sel,.card.sel').forEach(function (n) { n.classList.remove('sel'); });
@@ -685,7 +690,7 @@
   function shellUI() {
     clear(root);
     var search = h('input', { class: 'srch', type: 'search', placeholder: 'Search what\u2019s loaded\u2026', 'aria-label': 'Search', value: S.q });
-    search.addEventListener('input', function () { S.q = search.value.trim().toLowerCase(); if (S.section === 'circle' || S.q) { if (S.section !== 'circle') S.section = 'circle'; render(); var n = document.querySelector('.srch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } });
+    search.addEventListener('input', function () { if (panelOpen() && draft(V.panel)) { search.value = S.q; return; } S.q = search.value.trim().toLowerCase(); if (S.section === 'circle' || S.q) { if (S.section !== 'circle') S.section = 'circle'; render(); var n = document.querySelector('.srch'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } });
     var meBtn = btn(S.me && S.me.profile && S.me.profile.pic ? h('img', { class: 'av sm', src: S.me.profile.pic, alt: '' }) : h('span', { class: 'av sm', style: 'background:' + hue(S.me && S.me.owner) }), { class: 'me', 'aria-label': 'Your menu', 'aria-haspopup': 'true' }, meMenu);
     root.appendChild(h('header', { class: 'glass top' },
       btn([mark(), h('span', {}, 'Hibiki')], { class: 'logo', 'aria-label': 'Hibiki, Today' }, function () { go('today'); }),

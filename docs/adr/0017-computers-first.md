@@ -11,9 +11,9 @@ Hibiki is designed and judged on laptops and desktops first. Reply opened a post
 ## The decision
 
 1. **Keys:** J and K move between posts, Enter opens, R replies, `/` searches, `?` lists them, Escape closes one thing at a time. They do nothing while you type or while a box is open. **Zap and like have no key:** a zap spends sats and a like publishes at once (ADR-0012), so a slip on the keyboard must not do either.
-2. **Words you typed are never lost to a key.** Escape leaves a panel with a half-written reply open and says so.
+2. **An unsent reply keeps its panel.** Escape, opening another post by key or click, and searching all leave a panel with a half-written reply as it is, and say so. The close button and the section names still leave it.
 3. **No text is smaller than 13 pixels.** A test checks it.
-4. **The wallet box says what it is waiting for** and gives up on the first check after 20 seconds. Payments still wait 45 seconds, because a payment that looks failed too early could be paid twice. A new link is tried before it is kept: if it fails, the wallet you had stays. The pasted link is hidden, because it can spend sats.
+4. **The wallet box says what it is waiting for** and gives up when the wallet has not answered within 20 seconds; finding the wallet first can take up to 5 more. Payments still wait 45 seconds, because a payment that looks failed too early could be paid twice. A new link is tried before it is kept: if it fails, the wallet you had stays. The pasted link is hidden, because it can spend sats.
 5. **Phones keep working** with the same page. They do not get the keyboard list, and Reply does not open their keyboard over the conversation.
 
 ## Memory target

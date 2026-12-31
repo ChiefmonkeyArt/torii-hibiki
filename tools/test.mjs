@@ -460,6 +460,7 @@ t('keys never publish or pay, and stay out of the way while you type (ADR-0017)'
   assert.doesNotMatch(keys, /zap|like|propose|rpc\(/i);
   assert.match(keys, /e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey/); assert.match(keys, /TEXTAREA\|INPUT/); assert.match(keys, /querySelector\('\.modal'\)/);
   assert.match(core, /if \(panelOpen\(\) && held\(V\.panel\)\) return;/, 'Escape never closes over a half-written reply');
+  assert.match(fnSrc(core, 'select'), /^[^\n]*\n\s*if \(panelOpen\(\) && draft\(V\.panel\)\) return;/, 'another post never replaces a half-written reply');
   assert.doesNotMatch(readNap(), /['> ][Tt]ap (to|the|a|any)\b/, 'the words fit a computer');
 });
 
