@@ -1,7 +1,7 @@
 /* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('today', function (K) {
   'use strict';
-  var S = K.S, ago = K.ago, articleCard = K.articleCard, avatar = K.avatar, btn = K.btn, fmt = K.fmt, h = K.h, liveCard = K.liveCard, noteCard = K.noteCard, openModal = K.openModal, prof = K.prof, ranked = K.ranked, sec = K.sec, signalPill = K.signalPill, storyCard = K.storyCard, storyPrefs = K.storyPrefs, videoCard = K.videoCard, V = K.V;
+  const { S, ago, articleCard, avatar, btn, fmt, h, liveCard, noteCard, openModal, prof, ranked, sec, signalPill, storyCard, storyPrefs, videoCard, V } = K;
   function today(d) {
     var hero = d.hero;
     if (hero) {
@@ -13,7 +13,7 @@ HibikiNap.def('today', function (K) {
     }
     V.pg.appendChild(h('div', { class: 'row', style: 'margin-top:18px' }, h('span', { class: 'm' }, 'Hand-picked from ' + fmt(d.graph.follows) + ' people you follow and the people they follow'), signalPill()));
     var items = ranked(d.items).filter(function (x) { return x !== hero; }).slice(0, 6);
-    if (items.length) { V.pg.appendChild(sec('From your circle', 'Original posts')); V.pg.appendChild(h('div', { class: 'grid' }, items.map(function (it) { return noteCard(it, { peek: false }); }))); }
+    if (items.length) { V.pg.appendChild(sec('From your circle', 'Original posts')); V.pg.appendChild(h('div', { class: 'grid' }, items.map(function (it) { return noteCard(it); }))); }
     if ((d.live || []).length || (d.watch || []).length) { V.pg.appendChild(sec('Watch', d.live.length ? d.live.length + ' live now' : null)); V.pg.appendChild(h('div', { class: 'grid sm' }, d.live.map(liveCard).concat(d.watch.map(videoCard)))); }
     if ((d.read || []).length) { V.pg.appendChild(sec('Worth reading')); V.pg.appendChild(h('div', { class: 'grid' }, d.read.map(articleCard))); }
     var nw = storyPrefs(d.news);

@@ -1,7 +1,7 @@
 /* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('signal', function (K) {
   'use strict';
-  var R = K.R, S = K.S, add = K.add, avatar = K.avatar, btn = K.btn, clear = K.clear, fmt = K.fmt, go = K.go, h = K.h, load = K.load, noteCard = K.noteCard, ranked = K.ranked, render = K.render, rpc = K.rpc, sec = K.sec, tell = K.tell, who = K.who, V = K.V;
+  const { R, S, add, avatar, btn, clear, fmt, go, h, load, noteCard, ranked, render, rpc, sec, tell, who, V } = K;
   var PRESETS = {
     Calm: { circle: 1.2, explore: 0.2, social: 0.6, popular: 0.1, zaps: 0.1, fresh: 0.15, media: 0 },
     Balanced: R.DEFAULTS,
@@ -16,7 +16,7 @@ HibikiNap.def('signal', function (K) {
       clear(preview);
       var d = S.data.circle;
       if (!d) { preview.appendChild(h('p', { class: 'm' }, 'Open Circle once to preview changes here.')); return; }
-      ranked(d.items).slice(0, 4).forEach(function (it) { preview.appendChild(noteCard(it, { peek: false })); });
+      ranked(d.items).slice(0, 4).forEach(function (it) { preview.appendChild(noteCard(it)); });
     }
     var sliders = h('div', {});
     Object.keys(R.DEFAULTS).forEach(function (k) {

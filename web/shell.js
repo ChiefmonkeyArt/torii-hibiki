@@ -164,7 +164,7 @@
   }
   var INVOICE = /^lnbc[0-9a-z]{20,2000}$/;
 
-  function init() { send('feed.init', { me: me, theme: theme(), tune: store.get('tune', null), news: store.get('news', null), onboarded: store.get('onboarded', false), ask: store.get('ask', false), split: store.get('split', 0), recent: store.get('recent', []), wallet: wallet && wallet.state(), version: me && me.version }); }
+  function init() { send('feed.init', { me: me, theme: theme(), tune: store.get('tune', null), news: store.get('news', null), onboarded: store.get('onboarded', false), ask: store.get('ask', false), split: store.get('split', 0), csplit: store.get('csplit', 0), recent: store.get('recent', []), wallet: wallet && wallet.state(), version: me && me.version }); }
   // News preferences from the napplet: only known fields, bounded lists, plain values.
   function newsPrefs(d) {
     var list = function (a, re, n) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string' && re.test(x); }).slice(-n) : []; };
@@ -203,7 +203,7 @@
       case 'feed.news': store.set('news', newsPrefs(d)); break;
       case 'feed.pref':
         if (typeof d.ask === 'boolean') store.set('ask', d.ask);
-        if (d.split === 0 || (d.split >= 280 && d.split <= 1600)) store.set('split', Math.round(d.split));
+        ['split', 'csplit'].forEach(function (k) { if (d[k] === 0 || (d[k] >= 280 && d[k] <= 1600)) store.set(k, Math.round(d[k])); });
         if (Array.isArray(d.recent)) store.set('recent', d.recent.filter(function (x) { return typeof x === 'string' && x.length < 90; }).slice(0, 24));
         break;
       case 'feed.wallet': if (wallet) wallet.open(); break;

@@ -1,7 +1,7 @@
 /* Hibiki napplet part (ADR-0006): emoji and sticker picker (ADR-0014). GPL-3.0-or-later. */
 HibikiNap.def('emoji', function (K) {
   'use strict';
-  var S = K.S, add = K.add, btn = K.btn, clear = K.clear, h = K.h, rpc = K.rpc, tell = K.tell, toast = K.toast;
+  const { S, add, btn, clear, h, rpc, tell, toast } = K;
   var TABS = ['Recent', 'Standard', 'Bitcoin', 'Nostr', 'Stickers'], got = null, D = null;
   // Everything to choose from, asked for once per visit.
   function data() { return got || (got = rpc('feed.emoji').then(function (d) { D = d; }, function (e) { got = null; throw e; })); }

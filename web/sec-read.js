@@ -1,7 +1,7 @@
 /* Hibiki napplet part (ADR-0006). GPL-3.0-or-later. */
 HibikiNap.def('read', function (K) {
   'use strict';
-  var S = K.S, add = K.add, ago = K.ago, articleCard = K.articleCard, avatar = K.avatar, btn = K.btn, clear = K.clear, h = K.h, modal = K.modal, prof = K.prof, ranked = K.ranked, richText = K.richText, root = K.root, rpc = K.rpc, sec = K.sec, tell = K.tell, viaLine = K.viaLine, who = K.who, V = K.V;
+  const { S, add, ago, articleCard, avatar, btn, clear, h, modal, prof, ranked, richText, root, rpc, sec, tell, viaLine, who, V } = K;
   function read(d) {
     var items = ranked(d.items);
     var main = h('div', {}, sec('Read', 'Long-form from your circle'), items.length ? h('div', { class: 'grid' }, items.map(articleCard)) : h('div', { class: 'glass empty' }, 'No articles from your circle this month.'));
