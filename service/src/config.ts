@@ -44,7 +44,7 @@ export function loadConfig(env = process.env) {
     signerRelays: list(env.HIBIKI_SIGNER_RELAYS || undefined, 'wss://relay.ditto.pub wss://offchain.pub wss://relay.nostr.net').slice(0, 4),
     // Private groups (ADR-0022): the coordinator that keeps their sealed messages,
     // and where it listens. No key, no private groups.
-    cordn: { key: decodePubkey(env.HIBIKI_CORDN) || '', relays: list(env.HIBIKI_CORDN_RELAYS || undefined, 'wss://relay.contextvm.org wss://relay2.contextvm.org').slice(0, 4) },
+    cordn: { key: decodePubkey(env.HIBIKI_CORDN) || '', relays: list(env.HIBIKI_CORDN_RELAYS || undefined, 'wss://relay.contextvm.org wss://nos.lol').slice(0, 4) },
     origin: (env.HIBIKI_ORIGIN || '').replace(/\/+$/, ''), // e.g. https://hibiki.example.com
     basePath: '/hibiki',
     imgBackend: ['auto', 'sharp', 'vips', 'copy'].includes(env.HIBIKI_IMG_BACKEND!) ? env.HIBIKI_IMG_BACKEND : 'auto',

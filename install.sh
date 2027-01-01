@@ -13,8 +13,12 @@
 # Then it compacts the event store with the service stopped (ADR-0003), flips
 # /apps/hibiki/current, health-checks the service and reloads Caddy, rolling
 # everything back on failure. Keeps the current release plus one spare. It
-# touches nothing outside /apps/hibiki, /etc/hibiki, /var/lib/hibiki, its unit
+# touches nothing outside /apps/hibiki, /etc/hibiki, /var/lib/hibiki, its units
 # and its site file.
+#
+# It also runs a coordinator for private groups (ADR-0022), unless HIBIKI_CORDN
+# already names another one or is "off". It opens no port. Its key is in
+# /etc/hibiki/cordn.env, its data and seven nightly copies in /var/lib/hibiki-cordn.
 set -euo pipefail
 umask 022
 
@@ -32,6 +36,13 @@ UNIT="hibiki-feed"
 UNIT_FILE="/etc/systemd/system/${UNIT}.service"
 PORT=8795
 KEEP_RELEASES=2
+# Private groups (ADR-0022): the Cordn coordinator, in its own locked-down unit.
+CORDN_VERSION="v0.6.3"
+CORDN_SHA_x86_64="f9569bba49bb56e9a58fcbcc42b811ed1b5336b1120c18c6dad93b80be217296"
+CORDN_SHA_aarch64="c719270f63b836c5aaa61ab1c3574e37db770296430bb928a7a9b09da8036175"
+CORDN_RELAYS="wss://relay.contextvm.org,wss://nos.lol" # as in service/src/config.ts
+CORDN_UNIT="hibiki-cordn"
+CORDN_ENV="${ENV_DIR}/cordn.env"
 # Used only when the server has no Node 22.13+; never replaces the system's Node.
 NODE_VERSION="v22.24.0"
 NODE_SHA_x64="041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463"
@@ -147,6 +158,124 @@ log "release ${RELEASE_DIR} (v${VERSION})"
 id -u "$SVC_USER" >/dev/null 2>&1 || useradd --system --home-dir "$DATA_DIR" --no-create-home --shell /usr/sbin/nologin "$SVC_USER"
 install -d -m 0700 -o "$SVC_USER" -g "$SVC_USER" "$DATA_DIR"
 install -d -m 0750 -o root -g "$SVC_USER" "$ENV_DIR"
+# ---- private groups coordinator (ADR-0022) -----------------------------------
+# Never stops a Hibiki install: if it does not start, private groups stay off.
+# systemd reads the key as root and gives the unit a user of its own.
+cordn_setup() {
+  local m sha bin="${APP_ROOT}/cordn-${CORDN_VERSION}" unit="/etc/systemd/system/${CORDN_UNIT}" tmp old=""
+  m="$(uname -m)"; sha="CORDN_SHA_$m"
+  [[ -n "${!sha:-}" ]] || { log "no coordinator build for $m"; return 1; }
+  if [[ ! -x "$bin/cordn-server" ]]; then
+    log "downloading the private groups coordinator ${CORDN_VERSION}"
+    tmp="$(mktemp -d)"
+    curl -fsSL --proto '=https' --max-time 180 -o "$tmp/c.tar.gz" "https://github.com/Cordn-msg/cordn-rs/releases/download/${CORDN_VERSION}/cordn-server-${m}-unknown-linux-gnu.tar.gz" \
+      && echo "${!sha}  $tmp/c.tar.gz" | sha256sum -c --quiet && tar -xzf "$tmp/c.tar.gz" -C "$tmp" --no-same-owner cordn-server \
+      && install -d -m 0755 "$bin" && install -m 0755 "$tmp/cordn-server" "$bin/cordn-server" || { rm -rf "$tmp"; return 1; }
+    rm -rf "$tmp"
+  fi
+  cat > "$bin/backup.mjs" <<'JS' || return 1
+// One copy a night, seven kept. Safe while the coordinator is running.
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+process.chdir(process.env.STATE_DIRECTORY);
+fs.mkdirSync('backup', { recursive: true }); fs.rmSync('backup/new', { force: true });
+new DatabaseSync('cordn.sqlite').exec("PRAGMA busy_timeout = 10000; VACUUM INTO 'backup/new'");
+fs.renameSync('backup/new', `backup/${new Date().toISOString().slice(0, 10)}.sqlite`);
+for (const f of fs.readdirSync('backup').sort().slice(0, -7)) fs.rmSync('backup/' + f);
+JS
+  # Keeps the saved key for ever; makes one only when there is no file at all.
+  CORDN_PUB="$("$NODE" -e '
+    const fs=require("fs"),e=require("crypto").createECDH("secp256k1"),[f,relays]=process.argv.slice(1);let k;
+    if(fs.existsSync(f)){k=/^CORDN_SERVER_PRIVATE_KEY=([0-9a-f]{64})$/m.exec(fs.readFileSync(f,"utf8"))[1];e.setPrivateKey(k,"hex")}
+    else{e.generateKeys();k=e.getPrivateKey("hex").padStart(64,"0")}
+    const pub=e.getPublicKey("hex","compressed").slice(2);
+    fs.writeFileSync(f+".new","# Private groups coordinator. Keep a copy of this file in a password manager.\n# PUBLIC="+pub+"\nCORDN_SERVER_PRIVATE_KEY="+k+"\nCORDN_RELAY_URLS="+relays+"\n",{mode:0o600,flush:true});
+    fs.renameSync(f+".new",f);console.log(pub)' "$CORDN_ENV" "$1" 2>/dev/null)" && [[ "$CORDN_PUB" =~ ^[0-9a-f]{64}$ ]] || { log "could not read ${CORDN_ENV}"; return 1; }
+  local locks="DynamicUser=yes
+User=${CORDN_UNIT}
+StateDirectory=${CORDN_UNIT}
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/${CORDN_UNIT}
+UMask=0077
+TasksMax=64
+PrivateDevices=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native"
+  if [[ -f "$unit.service" ]]; then old="$(mktemp)"; cp -p "$unit.service" "$old"; fi
+  cat > "$unit.service" <<UNITEOF
+# Private groups coordinator for Hibiki. Written by install.sh; do not edit.
+[Unit]
+Description=Hibiki private groups coordinator (stores locked messages, holds no chat keys)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=${CORDN_ENV}
+Environment=CORDN_STORAGE_BACKEND=sqlite CORDN_SQLITE_PATH=cordn.sqlite CORDN_ANNOUNCED=false
+ExecStart=${bin}/cordn-server
+Restart=always
+RestartSec=5
+MemoryMax=64M
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+${locks}
+
+[Install]
+WantedBy=multi-user.target
+UNITEOF
+  cat > "$unit-backup.service" <<UNITEOF
+# Nightly copy of the coordinator's database. Written by install.sh; do not edit.
+[Unit]
+Description=Hibiki private groups nightly copy
+
+[Service]
+Type=oneshot
+ExecStart=${NODE} --disable-warning=ExperimentalWarning ${bin}/backup.mjs
+MemoryMax=128M
+PrivateNetwork=yes
+${locks}
+UNITEOF
+  cat > "$unit-backup.timer" <<UNITEOF
+[Unit]
+Description=Hibiki private groups nightly copy
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNITEOF
+  systemctl daemon-reload
+  systemctl enable "$CORDN_UNIT" >/dev/null 2>&1; systemctl restart "$CORDN_UNIT" || true
+  sleep 4 # a bad start shows at once, as a stop or a restart
+  if systemctl is-active --quiet "$CORDN_UNIT" && [[ "$(systemctl show -p NRestarts --value "$CORDN_UNIT")" == 0 && -s "/var/lib/${CORDN_UNIT}/cordn.sqlite" ]] \
+     && systemctl start "${CORDN_UNIT}-backup" && systemctl enable --now "${CORDN_UNIT}-backup.timer" >/dev/null 2>&1; then
+    for tmp in "$APP_ROOT"/cordn-v*; do [[ "$tmp" == "$bin" ]] || rm -rf -- "$tmp"; done
+    rm -f "$old"; return 0
+  fi
+  journalctl -u "$CORDN_UNIT" -u "${CORDN_UNIT}-backup" -n 15 --no-pager || true
+  if [[ -n "$old" ]]; then install -m 0644 "$old" "$unit.service"; rm -f "$old"; systemctl daemon-reload; systemctl restart "$CORDN_UNIT" || true; return 1; fi
+  systemctl disable --now "$CORDN_UNIT" "${CORDN_UNIT}-backup.timer" >/dev/null 2>&1 || true
+  rm -f "$unit.service" "$unit-backup.service" "$unit-backup.timer"; systemctl daemon-reload
+  return 1
+}
+HIBIKI_CORDN="${HIBIKI_CORDN-$(envval HIBIKI_CORDN "$ENV_FILE")}"
+HIBIKI_CORDN_RELAYS="${HIBIKI_CORDN_RELAYS-$(envval HIBIKI_CORDN_RELAYS "$ENV_FILE")}"
+if [[ -z "$HIBIKI_CORDN" || "$HIBIKI_CORDN" == "$(envval '# PUBLIC' "$CORDN_ENV")" ]]; then
+  if cordn_setup "${HIBIKI_CORDN_RELAYS:-$CORDN_RELAYS}"; then HIBIKI_CORDN="$CORDN_PUB"; log "private groups coordinator ${CORDN_VERSION} is running"
+  else log "warning: the private groups coordinator did not start; Hibiki carries on without a new one"; fi
+else systemctl disable --now "$CORDN_UNIT" "${CORDN_UNIT}-backup.timer" >/dev/null 2>&1 || true; fi # off, or another one: data is kept
+
 ENV_NEW="$(mktemp)"
 cat > "$ENV_NEW" <<ENV
 # ${ENV_FILE} — written by install.sh. Owner and secret are kept across updates.
@@ -157,8 +286,8 @@ HIBIKI_DATA=${DATA_DIR}
 HIBIKI_ORIGIN=${ORIGIN}
 HIBIKI_PRIMARY_RELAY=${HIBIKI_PRIMARY_RELAY-$(envval HIBIKI_PRIMARY_RELAY "$ENV_FILE")}
 HIBIKI_SIGNER_RELAYS=${HIBIKI_SIGNER_RELAYS-$(envval HIBIKI_SIGNER_RELAYS "$ENV_FILE")}
-HIBIKI_CORDN=${HIBIKI_CORDN-$(envval HIBIKI_CORDN "$ENV_FILE")}
-HIBIKI_CORDN_RELAYS=${HIBIKI_CORDN_RELAYS-$(envval HIBIKI_CORDN_RELAYS "$ENV_FILE")}
+HIBIKI_CORDN=${HIBIKI_CORDN}
+HIBIKI_CORDN_RELAYS=${HIBIKI_CORDN_RELAYS}
 ENV
 ENV_BACKUP=""
 if [[ -f "$ENV_FILE" ]]; then ENV_BACKUP="$(mktemp)"; cp -p "$ENV_FILE" "$ENV_BACKUP"; fi

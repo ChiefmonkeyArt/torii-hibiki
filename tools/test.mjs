@@ -233,7 +233,9 @@ t('private groups: the bundle matches its source, loads on first use, and the se
   assert.match(read('web/cordn.js').split('\n')[0], new RegExp(`ts-mls ${svcPkg.devDependencies['ts-mls'].replace(/\./g, '\\.')} `), 'built with the pinned ts-mls');
   assert.ok(!html.includes('cordn.js') && !napHtml.includes('cordn.js'), 'never on the first load');
   assert.match(sh, /web\/cordn\.js/); assert.match(sh, /service\/src\/cordn\.ts/);
-  for (const k of ['HIBIKI_CORDN', 'HIBIKI_CORDN_RELAYS']) assert.ok(sh.includes(`\n${k}=\${${k}-$(envval ${k} "$ENV_FILE")}\n`), `${k} is kept`);
+  for (const k of ['HIBIKI_CORDN', 'HIBIKI_CORDN_RELAYS']) assert.ok(sh.includes(`\n${k}="\${${k}-$(envval ${k} "$ENV_FILE")}"\n`) && sh.includes(`\n${k}=\${${k}}\n`), `${k} is kept`);
+  // The coordinator and the node must meet on the same relays.
+  assert.ok(read('service/src/config.ts').includes(`'${/^CORDN_RELAYS="([^"]+)"/m.exec(sh)[1].replace(',', ' ')}'`), 'one list of relays');
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'tools/build-cordn.mjs'), '--check'], { encoding: 'utf8' });
   if (/Cannot find (package|module) 'esbuild'/.test(r.stderr)) { console.log('     (esbuild not installed; rebuild check skipped)'); return; }
   assert.equal(r.status, 0, r.stderr || r.stdout);

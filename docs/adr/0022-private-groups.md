@@ -1,6 +1,6 @@
 # ADR-0022: Private groups with Cordn
 
-- **Status:** Accepted. The owner approved building the text version away from Kobo, and both backups, on 2027-01-01. Putting it live needs a separate yes
+- **Status:** Accepted. The owner approved the text version, both backups, and putting it live with its coordinator, on 2027-01-01
 - **Date:** 2027-01-01
 - **Ships in:** v0.2.35
 - **Extends:** ADR-0021 (groups), ADR-0006 (page size), ADR-0008 (sealed messages through the node), ADR-0012 (one press)
@@ -17,7 +17,8 @@ Public groups can be read by anyone. The owner wants groups only the people in t
 4. **Few signer presses.** Turning on takes two signatures and one unlock, once in each browser. Making a group, inviting and chatting need none. Checking for invites takes one signature and one unlock, and happens by itself at most once an hour. A backup takes one.
 5. **Limits:** 50 people in a group, text, replies and likes, and in groups made in Hibiki only the maker is admin.
 6. **Two backups.** Each reader saves an encrypted copy of their chats, which only their own signer opens. The coordinator's database is copied every night, and the owner keeps a copy of the coordinator's own key in their password manager.
-7. **Who sees what** is a dialog, not a third column, so the chat keeps its width.
+7. **The installer runs the coordinator.** cordn-rs v0.6.3 is downloaded from its release page and checked against a fixed hash. It runs as its own user with a 64 MB limit and opens no port. Only root can read its key. If it does not start, Hibiki carries on without it, so one signed release is enough to put both live. It uses relay.contextvm.org and nos.lol: relay2.contextvm.org, in the first plan, did not answer on the day.
+8. **Who sees what** is a dialog, not a third column, so the chat keeps its width.
 
 ## Who sees what
 
@@ -41,7 +42,9 @@ Public groups can be read by anyone. The owner wants groups only the people in t
 - Three service tests run the exact file the browser gets, against a stand-in coordinator and against the real one (`CORDN_SERVER=/path/to/cordn-server`).
 - Cordn's own client, at its current source, and Hibiki invited, wrote to, read and removed each other in both directions, with Cordn's transport sealing off and on. The real coordinator used 16 MB in that short run.
 - Chromium at 1440 and 390, light and dark, with made-up people: turn on, make, invite, chat, like, remove, back up, clear the browser, restore.
-- Not checked: the cordn.net web app, a real signer app, real relays, and weeks of use.
+- The same Cordn and Hibiki run again over the two public relays. The workspace rewrites secure connections, so the coordinator reached them through a small local bridge.
+- The installer on a throwaway server with systemd and Caddy: first install, update, a coordinator that will not start, a wrong download, and off.
+- Not checked: the cordn.net web app, a real signer app, and weeks of use.
 
 ## Sizes
 
