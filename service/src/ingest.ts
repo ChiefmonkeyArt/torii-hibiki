@@ -216,7 +216,7 @@ export function makeIngest({ cfg, store, log = () => {} }: { cfg: Config; store:
   function prune() {
     const now = Math.floor(Date.now() / 1000), db = disk;
     try {
-      db.removeByFilters({ kinds: [...CONTENT_KINDS, ...ENGAGE_KINDS], until: now - cfg.retainDays * 86400 });
+      db.removeByFilters({ kinds: [...CONTENT_KINDS, ...ENGAGE_KINDS, 1111], until: now - cfg.retainDays * 86400 });
       db.pruneEngagement(now - (cfg.engageDays ?? cfg.retainDays) * 86400, cfg.owner);
       db.removeByFilters({ kinds: [5], until: now - DELETE_DAYS * 86400 });
     } catch (e) { log('prune', e.message); }

@@ -58,6 +58,7 @@
     } else if (m.type === 'feed.init') init(m.data);
     else if (m.type === 'feed.updated') updated();
     else if (m.type === 'feed.theme') document.documentElement.dataset.theme = m.data.theme;
+    else if (m.type === 'feed.streams') { S.streams = m.data; if (V.pod) V.pod.sats(); }
     else if (m.type === 'feed.walletstate') { var was = !!(S.wallet && S.wallet.connected); S.wallet = m.data; if (was !== !!m.data.connected && S.section === 'signal') render(); }
   });
 
@@ -636,7 +637,7 @@
 
   // ---------- parts loaded on first use (ADR-0006) ----------
   // Only these same-origin files, by fixed name; script-src 'self' allows nothing else.
-  var PARTS = { today: 1, circle: 1, groups: 1, room: 1, private: 1, news: 1, front: 1, sources: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, pod: 1, zap: 1, share: 1, emoji: 1 };
+  var PARTS = { today: 1, circle: 1, groups: 1, room: 1, private: 1, news: 1, front: 1, sources: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, pod: 1, zap: 1, share: 1, emoji: 1, find: 1, talk: 1 };
   var M = {}, got = {};
   function need(n) {
     if (!PARTS[n]) return Promise.reject(new Error('unknown part'));
@@ -862,7 +863,7 @@
 
   var started = false;
   function init(d) {
-    if (d.news) Object.assign(S.news, d.news); S.me = d.me; if (d.me && d.me.profile) S.profiles[d.me.owner] = d.me.profile; S.weights = R.weights(d.tune || R.DEFAULTS); S.version = d.version || (d.me && d.me.version); S.ask = d.ask; if (d.wallet) S.wallet = d.wallet; setSplit(d.split || 0); setSplit(d.csplit || 0, 'csplit'); S.recent = d.recent || [];
+    if (d.news) Object.assign(S.news, d.news); S.me = d.me; if (d.me && d.me.profile) S.profiles[d.me.owner] = d.me.profile; S.weights = R.weights(d.tune || R.DEFAULTS); S.version = d.version || (d.me && d.me.version); S.ask = d.ask; if (d.wallet) S.wallet = d.wallet; S.streams = d.streams; setSplit(d.split || 0); setSplit(d.csplit || 0, 'csplit'); S.recent = d.recent || [];
     document.documentElement.dataset.theme = d.theme || 'light';
     if (!d.me || !d.me.signedIn) return;
     if (S.me.profile) S.profiles[S.me.owner] = S.me.profile;

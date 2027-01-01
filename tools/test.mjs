@@ -13,7 +13,7 @@ import { SHELL_CSP, NAPPLET_CSP, HEADERS } from './headers.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 // What a browser downloads: install.sh drops the comment lines from these files (ADR-0010).
-const SHIPPED = /^web\/(napplet|rank|shell|signer|wallet|sec-\w+)\.js$/;
+const SHIPPED = /^web\/(napplet|rank|shell|signer|wallet|podpay|sec-\w+)\.js$/;
 const shipped = (f) => SHIPPED.test(f) ? read(f).replace(/^ *\/\/ .*\n/gm, '') : fs.readFileSync(path.join(ROOT, f));
 const gz = (f) => zlib.gzipSync(shipped(f), { level: 9 }).length;
 let passed = 0;
@@ -32,7 +32,7 @@ const FLIP = sh.lastIndexOf('mv -Tf "${CURRENT_LINK}.new" "$CURRENT_LINK"\nsyste
 const PART_FILES = fs.readdirSync(path.join(ROOT, 'web')).filter((f) => /^sec-[a-z]+\.js$/.test(f)).sort().map((f) => 'web/' + f);
 const NAP_FILES = ['web/napplet.js', ...PART_FILES];
 const readNap = () => NAP_FILES.map(read).join('\n');
-const WEB_JS = ['web/shell.js', 'web/wallet.js', 'web/signer.js', 'web/qr.mjs', ...NAP_FILES, 'web/rank.js'];
+const WEB_JS = ['web/shell.js', 'web/wallet.js', 'web/podpay.js', 'web/signer.js', 'web/qr.mjs', ...NAP_FILES, 'web/rank.js'];
 const WEB_ALL = [...WEB_JS, 'web/index.html', 'web/napplet.html', 'web/shell.css', 'web/napplet.css', 'web/hibiki.css'];
 const metaCsp = (s) => s.match(/Content-Security-Policy" content="([^"]+)"/)?.[1] || '';
 // <meta> CSP cannot carry frame-ancestors or sandbox; the header adds them.
@@ -134,10 +134,11 @@ t('warm look: every font a stylesheet names is bundled, readable colours, pictur
   }
   for (const f of ['icon.svg', 'icon-180.png', 'welcome.webp']) { assert.ok(fs.statSync(path.join(ROOT, 'web', f)).size <= 60 * 1024, f); assert.equal(sh.split('web/' + f).length, 3, `installer checks and copies ${f}`); }
 });
-t('size budgets (gzip, ADR-0006): shell <= 8.5 KB, signer <= 6 KB, QR (on use) <= 4 KB, wallet <= 6 KB + lazy crypto <= 28 KB, napplet first load <= 32 KB, each part <= 8 KB, napplet in all <= 96 KB, fonts <= 64 KB', () => {
+t('size budgets (gzip, ADR-0006): shell <= 8.5 KB, signer <= 6 KB, QR (on use) <= 4 KB, wallet <= 6 KB + lazy crypto <= 28 KB, napplet first load <= 32 KB, each part <= 8 KB, napplet in all <= 104 KB, fonts <= 64 KB', () => {
   const wal = gz('web/wallet.js'), crypto = gz('web/nwc.js');
   console.log(`     wallet ${wal} B, wallet crypto (loaded on first use) ${crypto} B`);
   assert.ok(wal <= 6 * 1024, `wallet ${wal}`); assert.ok(crypto <= 28 * 1024, `nwc ${crypto}`);
+  const pay = gz('web/podpay.js'); console.log(`     podcast payments ${pay} B`); assert.ok(pay <= 4 * 1024, `podpay ${pay}`);
   const sig = gz('web/signer.js'), qr = gz('web/qr.mjs'); console.log(`     signer ${sig} B, QR (loaded on use) ${qr} B`);
   assert.ok(sig <= 6 * 1024, `signer ${sig}`); assert.ok(qr <= 4 * 1024, `qr ${qr}`);
   const shell = ['web/index.html', 'web/shell.js', 'web/shell.css'].reduce((a, f) => a + gz(f), 0);
@@ -149,7 +150,16 @@ t('size budgets (gzip, ADR-0006): shell <= 8.5 KB, signer <= 6 KB, QR (on use) <
   console.log(`     parts: ${parts.map((p) => p.join(' ')).join(', ')}`);
   assert.ok(shell <= 8.5 * 1024, `shell ${shell}`); assert.ok(first <= 32 * 1024, `napplet first load ${first}`);
   for (const [n, b] of parts) assert.ok(b <= 8 * 1024, `part ${n} ${b}`);
-  assert.ok(all <= 96 * 1024, `napplet in all ${all}`); assert.ok(fonts <= 64 * 1024, `fonts ${fonts}`);
+  assert.ok(all <= 104 * 1024, `napplet in all ${all}`); assert.ok(fonts <= 64 * 1024, `fonts ${fonts}`);
+});
+t('podcasts: the offered shows are well formed, and only the trusted page can pay them (ADR-0019)', () => {
+  const g = JSON.parse(read('service/src/shows.json')), all = g.flatMap((x) => x[1]);
+  assert.ok(g.length >= 6 && all.length >= 60); assert.equal(new Set(all.map((s) => s.url)).size, all.length, 'each show once');
+  for (const s of all) assert.ok(/^https:/.test(s.url) && /^https:/.test(s.art) && s.title && !/primal/.test(s.url), s.title);
+  const p = read('web/podpay.js');
+  assert.match(p, /sum >= 1 && sum <= sats/, 'the node cannot raise the amount'); assert.match(p, /if \(!x\.pressed\(\)\) return Promise\.reject/, 'streaming starts with a real press');
+  assert.match(p, /skip: quick && W\.room\(r\.sum\)/); assert.match(p, /if \(!W\.room\(sats\)\)/, 'the daily limit stops streaming');
+  assert.match(sh, /service\/src\/shows\.json/); assert.match(sh, /web\/podpay\.js/);
 });
 t('emoji and stickers: every picture is on this node, named by its hash, and the lists are well formed (ADR-0014)', () => {
   const d = JSON.parse(read('service/src/emoji.json')), rows = [...d.symbols.flatMap((g) => g[1]), ...d.stickers];
@@ -178,12 +188,12 @@ t('replies and likes: no reply gating, in-place like, one press publishes (ADR-0
   assert.ok(!/outside your circle/.test(nap) && !/showOthers/.test(nap), 'every reply is shown, no Show gate');
   assert.match(nap, /function patch\(it\)/); assert.ok(!/S\.liked\[it\.id\] = 1; render\(\)/.test(nap), 'liking does not re-render the page');
   const cp = shell.slice(shell.indexOf('function confirmPublish('), shell.indexOf('var HEX ='));
-  assert.match(shell, /var QUICK = \{ 1: 1, 6: 1, 7: 1, 16: 1 \}/, 'only posts, replies, reposts and likes go without a question');
+  assert.match(shell, /var QUICK = \{ 1: 1, 6: 1, 7: 1, 16: 1, 1111: 1 \}/, 'only posts, replies, comments, reposts and likes go without a question');
   assert.match(shell, /navigator\.userActivation; return !!\(a && a\.isActive\)/, 'the browser, not the napplet, says there was a press');
   assert.match(cp, /skip: QUICK\[draft\.kind\] && pressed\(\) && !store\.get\('ask', false\)/, 'needs a real press, and the owner can turn questions on');
   assert.ok(!/skip6|skip7|askLikes|askReposts|c-skip/.test(shell + nap + read('web/index.html')), 'the two old switches and the tick box are gone');
   assert.match(nap, /tell\('feed\.pref', \{ ask: o\[0\] \}\)/);
-  assert.match(read('web/signer.js'), /27235, 1, 6, 7, 16, 9734,/, 'signer apps are asked for every kind up front');
+  assert.match(read('web/signer.js'), /27235, 1, 6, 7, 16, 1111, 9734,/, 'signer apps are asked for every kind up front');
 });
 t('watch: preview frames are lazy and capped, the player keeps everything on screen', () => {
   const nap = readNap(), css = read('web/napplet.css');
@@ -481,7 +491,7 @@ t('Caddy is reloaded only when its site file changed; served scripts lose their 
   const reloads = sh.split('\n').filter((l) => /^[^#]*systemctl reload caddy/.test(l));
   assert.equal(reloads.length, 2); for (const l of reloads) assert.match(l, /\$SITE_CHANGED/);
   const strip = sh.match(/^sed -i '([^']+)' "\$RELEASE_DIR"\/web\/\{([^}]+)\}\.js$/m);
-  assert.deepEqual([strip[1], strip[2]], ['/^ *\\/\\/ /d', 'napplet,rank,shell,signer,wallet,sec-*'], 'the size test measures the same files');
+  assert.deepEqual([strip[1], strip[2]], ['/^ *\\/\\/ /d', 'napplet,rank,shell,signer,wallet,podpay,sec-*'], 'the size test measures the same files');
   for (const f of WEB_JS.filter((x) => SHIPPED.test(x))) {
     const js = shipped(f); assert.doesNotMatch(js, /^ *\/\/ /m);
     cp.execFileSync(process.execPath, ['--check', '-'], { input: js });

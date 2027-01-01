@@ -2,7 +2,7 @@
 HibikiNap.def('pod', function (K) {
   'use strict';
   const { ICONS, PROXY, V, ago, btn, clear, copy, go, h, icon, menu, richText, rpc, toast } = K;
-  Object.assign(ICONS, { play: 'M8 5l12 7-12 7z', pause: 'M7 5h4v14H7zM13 5h4v14h-4z', plus: 'M12 5v14M5 12h14', queue: 'M4 6h12M4 12h12M4 18h7M17 15l4 2.5-4 2.5z', clock: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z', video: 'M3 6h12v12H3zM15 10l6-3v10l-6-3', fresh: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6', more: 'M5 12h.01M12 12h.01M19 12h.01', next: 'M4 6h9M4 12h9M4 18h16M17 4v9M13.5 9.5L17 13l3.5-3.5', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6L6 18' });
+  Object.assign(ICONS, { play: 'M8 5l12 7-12 7z', pause: 'M7 5h4v14H7zM13 5h4v14h-4z', plus: 'M12 5v14M5 12h14', queue: 'M4 6h12M4 12h12M4 18h7M17 15l4 2.5-4 2.5z', clock: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z', video: 'M3 6h12v12H3zM15 10l6-3v10l-6-3', fresh: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6', more: 'M5 12h.01M12 12h.01M19 12h.01', next: 'M4 6h9M4 12h9M4 18h16M17 4v9M13.5 9.5L17 13l3.5-3.5', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', search: 'M16.5 16.5L21 21M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0z', stream: 'M3 8c3-3 6 3 9 0s6-3 9 0M3 15c3-3 6 3 9 0s6-3 9 0', check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6L6 18' });
   var sheet = new CSSStyleSheet();
   sheet.replaceSync(`
 .ic-play,.ic-pause,.on>.ic-heart{fill:currentColor!important}.ic-play,.ic-pause{stroke:none}.ic-more,.ic-grip{stroke-width:2.8!important}
@@ -27,9 +27,8 @@ HibikiNap.def('pod', function (K) {
 .rt{display:flex;align-items:center;gap:8px}.rt .seg button{display:inline-flex;align-items:center;gap:6px}
 .w2{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,420px);gap:12px}.stg{border-radius:16px;overflow:hidden;background:#000;aspect-ratio:16/9;max-height:calc(100vh - 270px);width:100%}.stg video{width:100%;height:100%;display:block;object-fit:contain}.wt{display:flex;gap:14px;align-items:center;padding:12px 4px}.wt>div{flex:1;min-width:0}.wt>.art{width:48px;height:48px}.w2 .dp{position:static}
 .vcd{padding:0;overflow:hidden;text-align:left;color:inherit;font:inherit}.vcd .art{width:100%;height:auto;aspect-ratio:16/9;border-radius:0}.vcd span,.vcd b{display:block;padding:0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vcd b{padding-top:10px}.vcd span{padding-bottom:12px}
-.addp{padding:24px;display:flex;flex-direction:column;gap:16px;align-items:flex-start}.addp p{margin:0}.addp .srch{margin:0;width:100%}
 @media(max-width:1180px){.c3.pc{grid-template-columns:60px minmax(0,1fr)}.pc .cv .art{margin:0}.pbar{gap:12px}.now .m{display:none}.rt .seg button{font-size:0;padding:0 10px;gap:0}}
-@media(max-width:860px){.c3.pc,.w2{grid-template-columns:minmax(0,1fr)}.pc .cv{height:auto}.pc .cp{height:calc(100dvh - 252px)}.pc .dp.open{z-index:40;height:100dvh}.eh{padding:14px 14px 0;gap:12px}.eh .art{width:84px;height:84px}.eh .dx{display:inline-flex}.ea{padding:12px 14px 0}.tb{padding:8px 6px 0;overflow-x:auto}.er{grid-template-columns:48px minmax(0,1fr) 40px 32px}.er .art{width:48px;height:48px}.er .t{display:none}.er.qrow{grid-template-columns:20px 48px minmax(0,1fr) 40px 32px}
+@media(max-width:860px){.c3.pc,.w2{grid-template-columns:minmax(0,1fr)}.pc .cv{height:auto}.pc .cp{height:calc(100dvh - 252px)}.pc .dp.open{z-index:40;height:100dvh}.eh{padding:14px 14px 0;gap:12px}.eh .art{width:84px;height:84px}.eh .dx{display:inline-flex;align-self:flex-start;width:44px;padding:0;flex-shrink:0}.ea{padding:12px 14px 0}.tb{padding:8px 6px 0;overflow-x:auto}.er{grid-template-columns:48px minmax(0,1fr) 40px 32px}.er .art{width:48px;height:48px}.er .t{display:none}.er.qrow{grid-template-columns:20px 48px minmax(0,1fr) 40px 32px}
 .pbar{left:8px;right:8px;bottom:8px;height:auto;padding:8px 10px;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}.mid{grid-column:1/-1;grid-row:2;gap:6px}.haspod .pg{padding-bottom:150px}.w2 .dp{height:60vh}.rt .seg button{min-height:44px}}`);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
@@ -40,7 +39,7 @@ HibikiNap.def('pod', function (K) {
   function get(k, a) { return rpc('feed.pod', Object.assign({ k: k }, a)); }
   // One change on the node; every list on screen follows the answer.
   function act(op, a, said) {
-    return rpc('feed.pod', Object.assign({ op: op }, a)).then(function (r) { if (r.shows) { P.home = r; sync(); if (P.draw) P.draw(op); } if (said) toast(said); return r; }, function (e) { toast(e.message); throw e; });
+    return rpc('feed.pod', Object.assign({ op: op }, a)).then(function (r) { if (op === 'follow' && !a.on) P.talk.off(a.id); if (r.shows) { P.home = r; sync(); if (P.draw) P.draw(op); } if (said) toast(said); return r; }, function (e) { toast(e.message); throw e; });
   }
   function clock(s) { s = Math.max(0, Math.floor(s || 0)); var m = Math.floor(s / 60) % 60, z = function (n) { return (n < 10 ? '0' : '') + n; }; return (s >= 3600 ? Math.floor(s / 3600) + ':' + z(m) : m) + ':' + z(s % 60); }
   function len(s) { var m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 : ''); }
@@ -100,11 +99,11 @@ HibikiNap.def('pod', function (K) {
     bar = h('section', { class: 'glass pbar', 'aria-label': 'Player' }, U.now,
       h('div', { class: 'mid' }, btn('\u2212 15', { class: 'ib', 'aria-label': 'Back 15 seconds' }, function () { seek(pos() - 15); }), U.big, btn('+ 30', { class: 'ib', 'aria-label': 'Forward 30 seconds' }, function () { seek(pos() + 30); }), U.at,
         h('div', { class: 'sk' }, U.r, D ? P.ch.slice(1).map(function (c) { return h('u', { style: 'left:' + c[0] / D * 100 + '%' }); }) : null), U.end),
-      h('div', { class: 'rt' }, U.rate, sq('queue', 'Queue', null, function () { K.S.pod = { k: 'queue' }; go('listen'); }),
+      h('div', { class: 'rt' }, P.talk.pay(e, true), U.rate, sq('queue', 'Queue', null, function () { K.S.pod = { k: 'queue' }; go('listen'); }),
         canSee(e) ? h('div', { class: 'seg' }, [['a', 'audio', 'Audio'], ['v', 'video', 'Video']].map(function (m) { return btn([icon(m[1]), m[2]], { 'aria-label': m[2], 'aria-pressed': String(P.mode === m[0]) }, function () { if (P.mode !== m[0]) swap(m[0]); else if (m[0] === 'v') go('watch'); }); })) : null));
     document.body.appendChild(bar); sync(); tick();
   }
-  function speeds(e) { menu(e.currentTarget, 'Speed', null, [0.8, 1, 1.2, 1.5, 1.75, 2].map(function (r) { return [r + '\u00D7', function () { v.playbackRate = r; act('rate', { v: r }); }]; })); }
+  function speeds(e) { e.stopPropagation(); menu(e.currentTarget, 'Speed', null, [0.8, 1, 1.2, 1.5, 1.75, 2].map(function (r) { return [r + '\u00D7', function () { v.playbackRate = r; act('rate', { v: r }); }]; })); }
   // The one video element sits on the Watch page when it is open, else small in the bar.
   function place() {
     if (!bar) return;
@@ -151,18 +150,19 @@ HibikiNap.def('pod', function (K) {
   function follow(s, after) {
     return btn(s.follow ? [icon('check'), 'Following'] : 'Follow', { class: 'btn' + (s.follow ? ' on' : ' p'), title: s.follow ? 'Press to unfollow' : null }, function (ev) {
       ev.stopPropagation(); var b = ev.currentTarget; b.disabled = true;
-      act('follow', s.url ? { url: s.url, on: !s.follow } : { id: s.id, on: !s.follow }, s.follow ? 'Unfollowed ' + s.title : 'Following ' + s.title).then(function () { s.follow = !s.follow; if (b.isConnected) b.replaceWith(follow(s, after)); if (after) after(); }, function () { b.disabled = false; });
+      act('follow', { url: s.url, id: s.id, on: !s.follow }, s.follow ? 'Unfollowed ' + s.title : 'Following ' + s.title).then(function () { s.follow = !s.follow; if (b.isConnected) b.replaceWith(follow(s, after)); if (after) after(); }, function () { b.disabled = false; });
     });
   }
   // Chapters, transcript and notes, under the episode in Listen and beside the video in Watch.
   function tabs(e) {
-    var body = h('div', { class: 'cps' }), T = [e.ch ? ['ch', 'Chapters'] : null, ['no', 'Notes'], e.tr ? ['tr', 'Transcript'] : null].filter(Boolean);
+    var body = h('div', { class: 'cps' }), T = [e.ch ? ['ch', 'Chapters'] : null, ['co', 'Comments'], ['no', 'Notes'], e.tr ? ['tr', 'Transcript'] : null].filter(Boolean);
     var bs = T.map(function (t) { return btn(t[1], {}, function () { show(t[0]); }); });
     function jump(t) { if (P.ep && P.ep.id === e.id) { seek(t); if (v.paused) toggle(); } else { save(); load(e, t, true); act('play', { id: e.id }); } }
     function times(l) { clear(body); if (!l.length) body.appendChild(h('p', { class: 'm' }, 'Nothing here yet.')); l.forEach(function (c) { body.appendChild(btn([h('span', { class: 'm' }, clock(c[0])), h('span', {}, c[1])], { class: 'chp', 'data-t': String(c[0]), 'data-ep': e.id }, function () { jump(c[0]); })); }); U.c = null; tick(); }
     function show(k) {
       bs.forEach(function (b, i) { b.setAttribute('aria-pressed', String(T[i][0] === k)); });
       clear(body); body.scrollTop = 0;
+      if (k === 'co') return P.talk.show(P, e, body);
       if (k === 'no') return body.appendChild(h('div', { class: 'txt' }, e.about ? richText(e.about) : 'No notes for this episode.'));
       body.appendChild(h('p', { class: 'm' }, 'Loading\u2026'));
       get(k, { id: e.id }).then(function (l) { if (bs[T.findIndex(function (t) { return t[0] === k; })].getAttribute('aria-pressed') === 'true') times(l); }, function (x) { clear(body).appendChild(h('p', { class: 'm' }, 'Could not load: ' + x.message)); });
@@ -173,9 +173,9 @@ HibikiNap.def('pod', function (K) {
   function favBtn(e) { var b = sq('heart', 'Favourite', e.fav, function () { fav(e); b.classList.toggle('on', e.fav); b.setAttribute('aria-pressed', String(e.fav)); }); return b; }
 
   V.pod = P;
-  Object.assign(P, { get: get, act: act, play: play, place: place, sync: sync, row: row, art: art, len: len, clock: clock, follow: follow, tabs: tabs, favBtn: favBtn, next: next, later: later, inQ: inQ, canSee: canSee, sq: sq, stop: function () { save(); P.want = false; v.pause(); P.ep = null; build(); act('stop'); },
+  Object.assign(P, { get: get, act: act, play: play, place: place, sync: sync, row: row, art: art, len: len, clock: clock, follow: follow, tabs: tabs, favBtn: favBtn, next: next, later: later, inQ: inQ, canSee: canSee, sq: sq, sats: function () { if (P.talk) P.talk.sync(); }, stop: function () { save(); P.want = false; v.pause(); P.ep = null; build(); act('stop'); },
     // After a reload the bar comes back where it was, paused.
-    ready: get('home').then(function (r) { P.home = r; if (r.now && !P.ep) return get('ep', { id: r.now.id }).then(function (e) { if (!P.ep) load(e, e.pos, false); }, function () {}); }) });
+    ready: Promise.all([get('home'), K.need('talk')]).then(function (a) { var r = a[0]; P.home = r; P.talk = a[1]; P.talk.beat(P, v); if (r.now && !P.ep) return get('ep', { id: r.now.id }).then(function (e) { if (!P.ep) load(e, e.pos, false); }, function () {}); }) });
   P.ready.catch(function () {});
   return P;
 });
