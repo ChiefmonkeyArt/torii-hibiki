@@ -32,7 +32,7 @@ The owner's words: "not spammy sites, AI driven news sites, but real human being
 - TFTC's articles are not listed, because 28 of the 30 in its feed were signed by "TFTC Newsdesk" rather than a person. Its podcast is.
 - **Limit:** machine text that does not say so cannot be spotted reliably. The about pages of 14 smaller outlets were opened; the larger ones were not checked one by one.
 
-## The Alternative list (proposed 2027-01-01, awaiting the owner's review)
+## The Alternative list (v0.2.41, approved by the owner on 2027-01-01)
 
 The owner asked for a starter list of alternative news, health and culture, listed but switched off.
 
@@ -67,7 +67,7 @@ These facts ship in `newslist.ts` and nothing is looked up when a page opens. Th
 - Through the existing safe fetcher: https only, public addresses only, 8 MB at most.
 - Pictures go through the signed image proxy. Publishers do not see the reader until a story is opened.
 - Every 14 minutes, or every 3 hours for a source that has failed for a day, and only when changed where the publisher supports that check. A source nobody follows is fetched only when its page is opened, at most once every 14 minutes, and stays off the front page and out of search.
-- 7 days of headlines are kept; 60 days for Bitcoin, Nostr and filtered sources, which publish less. Saved stories stay until removed.
+- 7 days of headlines are kept; 60 days for Bitcoin, Nostr, slow and filtered sources, which publish less. Saved stories stay until removed.
 - `/var/lib/hibiki/news.db` holds sources, order and saved stories. It is not a cache.
 
 ## Sizes
