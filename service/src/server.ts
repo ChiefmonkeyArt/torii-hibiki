@@ -22,6 +22,7 @@ import { makeSignerHop, visitor } from './signerhop.ts';
 import { makeZaps } from './zap.ts';
 import { makeEmoji } from './emoji.ts';
 import { makePodcasts } from './podcasts.ts';
+import { makePodTalk } from './podtalk.ts';
 import { makeNews } from './news.ts';
 import { makeGroups } from './groups.ts';
 import { makeCordn } from './cordn.ts';
@@ -61,6 +62,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   const pods = makePodcasts({ file: path.join(cfg.dataDir, 'podcasts.db'), signer, cache, log });
   const news = makeNews({ file: path.join(cfg.dataDir, 'news.db'), signer, pods, log });
   const groups = makeGroups({ file: path.join(cfg.dataDir, 'groups.json'), cfg, store, ingest, signer, feed, log, ...deps.groups });
+  const talk = makePodTalk({ cfg, ingest, pods, profile: feed.profile, get: deps.zapGet });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
   const hop = makeSignerHop({ connect: deps.signerConnect }), cordn = makeCordn({ cfg, connect: deps.cordnConnect }), keep = makeKeep(cfg.dataDir);
   const seen = new Map<string, number>();
@@ -175,8 +177,12 @@ export function createApp(cfg: Config, deps: Deps = {}) {
       } catch (e) { if (!e.status) throw e; return json(res, e.status, { error: e.message }); }
     }
     // Podcasts (ADR-0019): shows, episodes, queue, favourites and places.
-    if (route === 'pod') {
-      try { return json(res, 200, post ? await pods.act(await body(req, 1024 * 1024)) : await pods.view(q)); }
+    if (route === 'pod' || (route === 'pod/pay' && post)) {
+      try {
+        if (route === 'pod/pay') return json(res, 200, await talk.invoices(await body(req, 16 * 1024)));
+        if (!post && q.get('k') === 'talk') return json(res, 200, await talk.list(q.get('id')));
+        return json(res, 200, post ? await pods.act(await body(req, 1024 * 1024)) : await pods.view(q));
+      }
       catch (e) { log('podcast', e.message); return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
     }
     // News (ADR-0020): the front page, sections, sources and settings. The list of sources also comes as a file.

@@ -1,0 +1,783 @@
+[
+ [
+  "Bitcoin",
+  [
+   {
+    "url": "https://feeds.fountain.fm/UZSKQcrOnhqYS1JopxGg",
+    "title": "What Bitcoin Did",
+    "by": "Danny Knowles",
+    "art": "https://feeds.fountain.fm/UZSKQcrOnhqYS1JopxGg/files/COVER_ART---DEFAULT---dc416d21-a5bf-465e-ba1b-1917b865368b.jpg",
+    "video": true,
+    "sats": true
+   },
+   {
+    "url": "https://feeds.fountain.fm/ZwwaDULvAj0yZvJ5kdB9",
+    "title": "TFTC: A Bitcoin Podcast",
+    "by": "Marty Bent",
+    "art": "https://feeds.fountain.fm/ZwwaDULvAj0yZvJ5kdB9/files/COVER_ART---DEFAULT---55747ff8-effb-4bbd-9e7f-431b5947e3ec.jpg",
+    "video": true,
+    "sats": true
+   },
+   {
+    "url": "https://feeds.fountain.fm/jju8hH7aXnP0afzXN7GS",
+    "title": "Bitcoin Audible",
+    "by": "Guy Swann",
+    "art": "https://feeds.fountain.fm/jju8hH7aXnP0afzXN7GS/files/COVER_ART---DEFAULT---66f9025f-5f2f-4f91-a09f-9def09641622.jpg",
+    "video": true,
+    "sats": true
+   },
+   {
+    "url": "https://feeds.fountain.fm/0EAzqUaM4qqanDr1qNuK",
+    "title": "Rabbit Hole Recap",
+    "by": "ODELL and Marty Bent",
+    "art": "https://feeds.fountain.fm/0EAzqUaM4qqanDr1qNuK/files/COVER_ART---DEFAULT---c6cae820-f5a8-4ca8-bdae-a58faa09d321.jpg",
+    "video": true,
+    "sats": true
+   },
+   {
+    "url": "https://feeds.fountain.fm/VV0f6IwusQoi5kOqvNCx",
+    "title": "THE Bitcoin Podcast",
+    "by": "Walker America",
+    "art": "https://feeds.fountain.fm/VV0f6IwusQoi5kOqvNCx/files/COVER_ART---DEFAULT---4eced655-475a-49c7-a222-997498359a53.jpg",
+    "video": true,
+    "sats": true
+   },
+   {
+    "url": "https://feeds.fountain.fm/sokYhfsuGnDIQ10FLdqm",
+    "title": "Once Bitten! A Bitcoin Podcast.",
+    "by": "Daniel Prince",
+    "art": "https://feeds.fountain.fm/sokYhfsuGnDIQ10FLdqm/files/COVER_ART---DEFAULT---8c0d7206-38bb-4d3e-ad1d-34bea4e8323b.jpg",
+    "video": true,
+    "sats": true
+   },
+   {
+    "url": "https://feeds.fountain.fm/paBeJqepFBns3bT2OAtC",
+    "title": "The Bitcoin Matrix",
+    "by": "Cedric Youngelman",
+    "art": "https://feeds.fountain.fm/paBeJqepFBns3bT2OAtC/files/COVER_ART---DEFAULT---effa9a4e-bebf-4845-9469-198037e3df43.jpg",
+    "video": true,
+    "sats": true
+   },
+   {
+    "url": "https://anchor.fm/s/7d083a4/podcast/rss",
+    "title": "Stephan Livera Podcast",
+    "by": "Stephan Livera",
+    "art": "https://d3t3ozftmdmh3i.cloudfront.net/staging/podcast_uploaded_nologo/1211057/1211057-1792054680660-8ceb1a5faeb11.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://anchor.fm/s/11e95d20/podcast/rss",
+    "title": "BTC Sessions Podcast",
+    "by": "Nathan Fitzsimmons, Ben Perrin, BTC Sessions",
+    "art": "https://d3t3ozftmdmh3i.cloudfront.net/staging/podcast_uploaded_nologo/2905064/2905064-1740701994402-5f42f4d61c249.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/760kY6cd",
+    "title": "Natalie Brunell's Coin Stories",
+    "by": "Natalie Brunell",
+    "art": "https://image.simplecastcdn.com/images/6067d2be-c909-46b3-bcf4-ea0139850762/b17aa484-30d7-4ac7-9d3e-02fd70bf4a0a/3000x3000/nb_show.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/o4qNcl_i",
+    "title": "Simply Bitcoin",
+    "by": "Simply Bitcoin",
+    "art": "https://image.simplecastcdn.com/images/87a15447-79fe-4226-9301-d46f54138a60/53304f7e-b50f-45cb-a14c-b31e98c838d8/3000x3000/18938294-1725938983167-3413cc2e2f03e.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://serve.podhome.fm/rss/7cd0202b-463c-5b2e-b252-d4845cb71466",
+    "title": "Bitcoin.Review Podcast with NVK & Guests",
+    "by": "Bitcoin.Review",
+    "art": "https://assets.podhome.fm/5e76cd85-c3e5-45b7-2cfb-08dcb0a4714c/6385802548577342803b699a.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://bitcoin-takeover.com/audio/feed.xml",
+    "title": "Bitcoin Takeover Podcast",
+    "by": "Vlad Costea",
+    "art": "https://bitcoin-takeover.com/audio/images/bitcoin_takeover_podcast_season_17_cover_art_vlad_costea_pepe_btctkvr_vampire.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://anchor.fm/s/e82b7a08/podcast/rss",
+    "title": "Bitcoin for Millennials",
+    "by": "Bram Kanstein",
+    "art": "https://d3t3ozftmdmh3i.cloudfront.net/staging/podcast_uploaded_nologo/38851634/38851634-1748981185499-c7d04dfb2a7cc.jpg",
+    "video": false,
+    "sats": false
+   }
+  ]
+ ],
+ [
+  "Nostr and freedom tech",
+  [
+   {
+    "url": "https://serve.podhome.fm/rss/c90e609a-df1e-596a-bd5e-57bcc8aad6cc",
+    "title": "Citadel Dispatch",
+    "by": "ODELL",
+    "art": "https://assets.podhome.fm/8029725b-0319-44b9-4793-08dc404e83a4/638475670208679180CITADELDISPATCH.jpeg",
+    "video": false,
+    "sats": true
+   },
+   {
+    "url": "https://feeds.fountain.fm/xRzQd3loNa0ItnvWXcOz",
+    "title": "Plebchain Radio",
+    "by": "Avi Burra and QW",
+    "art": "https://feeds.fountain.fm/xRzQd3loNa0ItnvWXcOz/files/COVER_ART---DEFAULT---72d98f3f-84d4-4e69-a04a-0ed1e26b5b00.jpg",
+    "video": false,
+    "sats": true
+   },
+   {
+    "url": "https://feeds.fountain.fm/OIYZniSDb9jd3Pb78CpF",
+    "title": "Trust Revolution",
+    "by": "Shawn Yeager",
+    "art": "https://feeds.fountain.fm/OIYZniSDb9jd3Pb78CpF/files/COVER_ART---DEFAULT---cfe5c2ea-d5ad-42ac-82c9-b634c1a30b19.jpg",
+    "video": true,
+    "sats": true
+   },
+   {
+    "url": "https://feeds.fountain.fm/ntIyDREiJKDyaKWYXbiq",
+    "title": "Thank God for Nostr",
+    "by": "TGFB Media Podcast Network",
+    "art": "https://feeds.fountain.fm/ntIyDREiJKDyaKWYXbiq/files/COVER_ART---DEFAULT---06d2d796-f457-4885-becc-110433eff386.jpg",
+    "video": false,
+    "sats": true
+   },
+   {
+    "url": "https://serve.podhome.fm/rss/23c0e268-b6a5-4ae7-b73a-1bb0cf853978",
+    "title": "UNGOVERNABLE",
+    "by": "UNGOVERNABLE",
+    "art": "https://assets.podhome.fm/df3c7f87-bdab-41fe-1438-08dbf068e250/639197666864836715Ungovernable%20new%20artwork.jpg",
+    "video": true,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.fountain.fm/BXFW5ku8MS7KtGBDSino",
+    "title": "Stacker News Live",
+    "by": "Car and Keyan",
+    "art": "https://feeds.fountain.fm/BXFW5ku8MS7KtGBDSino/files/COVER_ART---DEFAULT---850da115-ae89-4744-ba99-73ea587fb703.jpg",
+    "video": true,
+    "sats": true
+   },
+   {
+    "url": "https://serve.podhome.fm/rss/c0be02f5-0e88-59a3-84cb-b76041a83264",
+    "title": "POD256 | Bitcoin Mining, Freedom Tech, and Awesome Tangents",
+    "by": "POD256",
+    "art": "https://assets.podhome.fm/45f744d1-5b5f-4847-ed5e-08dde03e6614/638917536174118948POD256-logo-round.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.podcastindex.org/pc20.xml",
+    "title": "Podcasting 2.0",
+    "by": "Podcast Index LLC",
+    "art": "https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png",
+    "video": false,
+    "sats": true
+   },
+   {
+    "url": "https://feeds.transistor.fm/techlore-surveillance-report",
+    "title": "Surveillance Report: Weekly News For Digital Freedom",
+    "by": "Techlore",
+    "art": "https://img.transistorcdn.com/waCJIN-A7ZmqYETA1T819yiZAp6CQynDAePAEsObDRA/rs:fill:0:0:1/w:1400/h:1400/q:60/mb:500000/aHR0cHM6Ly9pbWct/dXBsb2FkLXByb2R1/Y3Rpb24udHJhbnNp/c3Rvci5mbS8zNGMz/NTljMDhmN2NmMTcw/MDk3ZGRhNTIxYjJi/YTBkZC5wbmc.jpg",
+    "video": true,
+    "sats": false
+   },
+   {
+    "url": "https://podcast.darknetdiaries.com",
+    "title": "Darknet Diaries",
+    "by": "Jack Rhysider",
+    "art": "https://f.prxu.org/7057/images/68ff605a-20f3-437f-9ba9-2d17316724b1/uploads_2F1562951997273-pdd2keiryql-99f75240ab90a579e25720d85d3057b2_2Fdarknet-diaries-rss.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.jupiterbroadcasting.com/lup",
+    "title": "LINUX Unplugged",
+    "by": "Jupiter Broadcasting",
+    "art": "https://assets.fireside.fm/file/fireside-images/podcasts/images/f/f31a453c-fa15-491f-8618-3f71f1d565e5/cover.jpg",
+    "video": true,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/techhut",
+    "title": "TechHut: Self-Hosting and Linux",
+    "by": "TechHut",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/c9fdec7c-e41f-11f1-8db9-63bc25ffba2f/image/200cfbf25e10a6306e188b948a7838ee.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.noagendaassets.com/noagenda.xml",
+    "title": "No Agenda Show",
+    "by": "Adam Curry & John C. Dvorak",
+    "art": "https://noagendaassets.com/enc/1793324563.294_na-1916-art-feed.jpg",
+    "video": false,
+    "sats": true
+   }
+  ]
+ ],
+ [
+  "Creative",
+  [
+   {
+    "url": "https://feeds.simplecast.com/BqbsxVfO",
+    "title": "99% Invisible",
+    "by": "Roman Mars",
+    "art": "https://image.simplecastcdn.com/images/8436e3c1-2479-4466-ac48-fa58259960bb/a6d5b177-ab5d-430d-b3f2-b393a09d8101/3000x3000/sxm-cover-99percentinvisible-r2025-3000x3000-final.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feed.songexploder.net/SongExploder",
+    "title": "Song Exploder",
+    "by": "Hrishikesh Hirway",
+    "art": "https://f.prxu.org/song-exploder/images/3b97a9c5-fef1-4c84-8038-3c6efa808016/songexploder-logo-2025-with-title.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feed.20k.org",
+    "title": "Twenty Thousand Hertz",
+    "by": "Dallas Taylor",
+    "art": "https://f.prxu.org/18144/images/24983ab6-e43f-4b49-8c21-f3b4d461c758/Twenty_Thousand_Hertz_-_Key_Icon_-_3000x3000.jpeg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.feedburner.com/DesignMattersWithDebbieMillman",
+    "title": "Design Matters with Debbie Millman",
+    "by": "Design Matters Media",
+    "art": "https://assets.pippa.io/shows/67572f5f7205a5bc68e9792a/show-cover.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.soundcloud.com/users/soundcloud:users:698800785/sounds.rss",
+    "title": "The Great Women Artists",
+    "by": "Katy Hessel",
+    "art": "https://i1.sndcdn.com/avatars-000691753466-006ani-original.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://rss.introcast.io/929743897/feeds.megaphone.fm/TPG2212080179",
+    "title": "Creative Pep Talk",
+    "by": "Andy J. Pizza",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/0ca137e0-bc74-11ee-a299-b739941e412c/image/a176b67f923337bf4d6913e9905a786b.png?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/Th_jdOag",
+    "title": "Imaginary Worlds",
+    "by": "Eric Molinsky | Realm",
+    "art": "https://image.simplecastcdn.com/images/2a5b2793-8836-4839-a6db-63f4ba9ac5e7/cbf159a0-ae8a-40bd-920b-ca3b7db5a962/3000x3000/596858425a08319de0ae020c489ea1f7.png?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://scriptnotes.libsyn.com/rss",
+    "title": "Scriptnotes Podcast",
+    "by": "John August and Craig Mazin",
+    "art": "https://static.libsyn.com/p/assets/1/3/e/3/13e333701a5fee02/scriptnotes-1400.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.acast.com/public/shows/f6a980f6-3f5c-482b-9da0-1b92892998da",
+    "title": "Talk Art",
+    "by": "Russell Tovey and Robert Diament",
+    "art": "https://assets.pippa.io/shows/61ba03271a8cbec6a93cf0b9/show-cover.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.acast.com/public/shows/5f243899beb8e05834e414d6",
+    "title": "A brush with...",
+    "by": "The Art Newspaper",
+    "art": "https://assets.pippa.io/shows/undefined/1596209076965-97a9da665b71ba56d48c3e7a72d9f5ec.jpeg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.acast.com/public/shows/18dcd5db-f898-42c6-ab31-3a1853c1a645",
+    "title": "THE ADAM BUXTON PODCAST",
+    "by": "ADAM BUXTON",
+    "art": "https://assets.pippa.io/shows/61b9b44142e85655b098576d/1745167450978-4178920f-ee63-4ea4-bad7-6b284fdc3065.jpeg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feed.articlesofinterest.club/",
+    "title": "Articles of Interest",
+    "by": "Avery Trufelman",
+    "art": "https://f.prxu.org/187/images/4610f1dc-cafa-4b1b-8dd0-52a384c81214/Articles_of_Interest.png",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.feedburner.com/themothpodcast",
+    "title": "The Moth",
+    "by": "The Moth",
+    "art": "https://images.castfire.com/image/661/0/0/0/0-8486082.jpg",
+    "video": false,
+    "sats": false
+   }
+  ]
+ ],
+ [
+  "Popular worldwide",
+  [
+   {
+    "url": "https://feeds.megaphone.fm/GLT1412515089",
+    "title": "The Joe Rogan Experience",
+    "by": "Joe Rogan",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/8e5bcebc-ca16-11ee-89f0-0fa0b9bdfc7c/image/8be4c98f6aff9e407c1257ce3c35beea.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/QCD2752074976",
+    "title": "Danny Jones Podcast",
+    "by": "Danny Jones | Daylight Media",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/3458dfb4-3eff-11ef-98f1-ef379edc942c/image/50c9241ef432988e46fee20837d045c7.jpeg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://rss2.flightcast.com/xmsftuzjjykcmqwolaqn6mdn",
+    "title": "The Diary Of A CEO with Steven Bartlett",
+    "by": "DOAC",
+    "art": "https://assets.flightcast.com/workspaces/edpmsc3wdznn1aa2txug5e3p/podcasts/xmsftuzjjykcmqwolaqn6mdn/cs9v0tiwz4lv6yfo3vt6q6dx.png",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://lexfridman.com/feed/podcast/",
+    "title": "Lex Fridman Podcast",
+    "by": "Lex Fridman",
+    "art": "https://lexfridman.com/wordpress/wp-content/uploads/powerpress/lex_fridman_podcast_cover_3000.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/hubermanlab",
+    "title": "Huberman Lab",
+    "by": "Scicomm Media",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/042e6144-725e-11ec-a75d-c38f702aecad/image/ee4f0b7b466ca35620792970d9bce2d2.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/modernwisdom",
+    "title": "Modern Wisdom",
+    "by": "Chris Williamson",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/a62f84c0-f8b6-11ed-a4fc-fb9e7841d45b/image/76ed638554a4be965517200d1cd5f30d.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/WWO7410387571",
+    "title": "The Shawn Ryan Show",
+    "by": "Shawn Ryan",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/c8f5c08a-65ec-11ed-9372-0ba8e8e7be01/image/6923a66e291cd9b5437c4203bea06b8f.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/thispastweekend",
+    "title": "This Past Weekend w/ Theo Von",
+    "by": "Theo Von",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/77b32ce4-b2db-11ed-9447-83efd7382a7a/image/image.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/UCwaTX1J",
+    "title": "The Mel Robbins Podcast",
+    "by": "Mel Robbins",
+    "art": "https://image.simplecastcdn.com/images/8436e3c1-2479-4466-ac48-fa58259960bb/7723b0c5-0da6-4cbc-b482-26e1e19ffddd/3000x3000/sxm-cover-melrobbins-r2025-3000x3000-final-white.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/hNaFxXpO",
+    "title": "SmartLess",
+    "by": "Jason Bateman, Sean Hayes, Will Arnett",
+    "art": "https://image.simplecastcdn.com/images/8436e3c1-2479-4466-ac48-fa58259960bb/0156216b-cc03-4f2c-9fcc-03fd38a2f4e0/3000x3000/sxm-cover-smartless-r2025-3000x3000-final.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/qm_9xx0g",
+    "title": "Crime Junkie",
+    "by": "Audiochuck",
+    "art": "https://image.simplecastcdn.com/images/a1a87b67-2865-4234-a087-b342aa30c358/ae42d51b-df99-4b19-bb3f-09f25598bcdd/3000x3000/crimejunkie-logo-registered.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/mKn_QmLS",
+    "title": "Call Her Daddy",
+    "by": "Alex Cooper",
+    "art": "https://image.simplecastcdn.com/images/ffb1e600-40db-4c22-b7e6-e6e0d86486d9/8c083905-6a18-4e91-b3d6-dacd4759b483/3000x3000/callherdaddy_coverart.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   }
+  ]
+ ],
+ [
+  "Stories and drama",
+  [
+   {
+    "url": "https://feeds.simplecast.com/byk9wCEi",
+    "title": "Welcome to Night Vale",
+    "by": "Night Vale Presents",
+    "art": "https://image.simplecastcdn.com/images/2a5b2793-8836-4839-a6db-63f4ba9ac5e7/b14cb5c4-2dc8-4ab4-82e9-ad6569d1c11b/3000x3000/d6f0573de211e3ccc3403f81c80687d3.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.acast.com/public/shows/b6085bcd-3542-4a43-b6a8-021e3fd251b8",
+    "title": "The Magnus Archives",
+    "by": "Rusty Quill",
+    "art": "https://assets.pippa.io/shows/61ba0ccb1a8cbea8343cf12c/show-cover.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/wolf359radio",
+    "title": "Wolf 359",
+    "by": "Kinda Evil Genius Productions, LLC",
+    "art": "https://content.production.cdn.art19.com/images/98/7a/18/29/987a1829-cc8b-4595-93c4-c85b5183e005/8ecc4794661f738ed9e5c1f2f11aef616a9d557dde7c37031ad279af2e32df3295fbbe80dc38318676e589ca5ef5ee7249fd44d73c84b7afb1d55619b9d14ed3.jpeg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://www.thisamericanlife.org/podcast/rss.xml",
+    "title": "This American Life",
+    "by": "This American Life",
+    "art": "https://thisamericanlife.org/sites/all/themes/thislife/img/tal-logo-3000x3000.png",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.feedburner.com/radiolab",
+    "title": "Radiolab",
+    "by": "WNYC Studios",
+    "art": "https://image.simplecastcdn.com/images/2c9187d6-9dff-4257-bc55-469cf13afd48/60a2cfed-b8ca-460b-abb8-8ab0afb3fa8c/3000x3000/radiolab-showsquare-3000x3000.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://snap.feed.snapjudgment.org",
+    "title": "Snap Judgment",
+    "by": "Snap Judgment and PRX",
+    "art": "https://f.prxu.org/320/images/5ccc1770-da95-4557-8352-5e75adf7e5c5/SnapIconKQEDPRX-3000x3000.png",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.libsyn.com/65267/rss",
+    "title": "Lore",
+    "by": "Aaron Mahnke",
+    "art": "https://static.libsyn.com/p/assets/6/0/8/9/6089c6a6a3b6312ce5bbc093207a2619/__lore-cover.jpg",
+    "video": false,
+    "sats": false
+   }
+  ]
+ ],
+ [
+  "Games and sci-fi",
+  [
+   {
+    "url": "https://feeds.simplecast.com/cYQVc__c",
+    "title": "The Adventure Zone",
+    "by": "The McElroys",
+    "art": "https://image.simplecastcdn.com/images/9ba52d4c-4e8c-4203-a3de-be89969671f2/19f0432c-ab24-49c1-946c-6c5e76f33ed8/3000x3000/cropped_1791393495062.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/LXz4Q9rJ",
+    "title": "Critical Role",
+    "by": "Critical Role",
+    "art": "https://image.simplecastcdn.com/images/a74173a8-254a-45ff-aee0-b0cd0458d7f1/b6c4a701-8e4f-402c-8cb3-691faaf1ab38/3000x3000/bfff4761a218248e.jpeg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/6WD3bDj7",
+    "title": "Triple Click",
+    "by": "Maximum Fun",
+    "art": "https://image.simplecastcdn.com/images/9398dcbc-d54a-49c2-afd6-317bdd219fdb/bbe2a03e-65aa-4a8a-918b-8e801cbca3ba/3000x3000/tripleclick3000x3000.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/ROOSTER8838278962",
+    "title": "Kinda Funny Games Daily: Video Games News Podcast",
+    "by": "Kinda Funny",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/28c2b81a-9182-11eb-9898-2fecbec465cf/image/a079a2083474219dd7c6c4c3d06e3ac9.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://clarkesworldmagazine.com/?feed=podcast",
+    "title": "Clarkesworld Magazine",
+    "by": "Clarkesworld Magazine",
+    "art": "https://clarkesworldmagazine.com/wp-content/uploads/2021/03/clarkesworld_podcast_image.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/Urk3897_",
+    "title": "The Besties",
+    "by": "Russ Frushtick, Chris Plante, Griffin McElroy, Justin McElroy",
+    "art": "https://image.simplecastcdn.com/images/c707e48c-0e5b-4dcd-a183-3a248de67b6e/7d2885c6-c8b8-4219-86b2-af9baf9846e9/3000x3000/uploads-2f1591280888546-ig2f96xefmo-c923c56fc6d3137dfa2f3f8b5ffc7a49-2fbesties-art-itunes.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/trashtaste",
+    "title": "Trash Taste Podcast",
+    "by": "Trash Taste Podcast",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/87687f22-3df1-11ed-b433-0bdd84b2f1af/image/cc5ee9bbdd1b3745cf52e9afd898f47f.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://audioboom.com/channels/5081747.rss",
+    "title": "Retronauts",
+    "by": "Retronauts",
+    "art": "https://audioboom.com/i/39383695/s=1400x1400/el=1/rt=fill.png",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://anchor.fm/s/238d77c8/podcast/rss",
+    "title": "Escape Hatch (formerly Dune Pod)",
+    "by": "Haitch Industries",
+    "art": "https://d3t3ozftmdmh3i.cloudfront.net/staging/podcast_uploaded_nologo/5864738/5864738-1757634182709-04f24b8a3f515.jpg",
+    "video": false,
+    "sats": false
+   }
+  ]
+ ],
+ [
+  "Science and ideas",
+  [
+   {
+    "url": "https://rss.libsyn.com/shows/604590/destinations/5264190.xml",
+    "title": "Sean Carroll's Mindscape: Science, Society, Philosophy, Culture, Arts, and Ideas",
+    "by": "Sean Carroll",
+    "art": "https://static.libsyn.com/p/assets/b/0/6/d/b06d098337897af116c3140a3186d450/21d641ef836c48dff270cbede4360d187bdd6c56cb126be7d6f51078db34d4675527fa72e13c86bb573ec42c5d4fc493e18e7d95fec734ec77168fc379baefcf.jpeg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/4T39_jAj",
+    "title": "StarTalk with Neil deGrasse Tyson",
+    "by": "Neil deGrasse Tyson",
+    "art": "https://image.simplecastcdn.com/images/5b7d8c77-15ba-4eff-a999-2e725db21db5/2b201827-3634-43a1-aa2d-394a4304280f/3000x3000/ii-lpimppkh1.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://podcasts.files.bbci.co.uk/b00snr0w.rss",
+    "title": "The Infinite Monkey Cage",
+    "by": "BBC Radio 4",
+    "art": "https://ichef.bbci.co.uk/images/ic/3000x3000/p0pfwmbx.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/FO6kxYGj",
+    "title": "Ologies with Alie Ward",
+    "by": "Alie Ward",
+    "art": "https://image.simplecastcdn.com/images/89060b63-e603-4297-b6e8-5a654e50244e/f9713c33-7eca-4512-8d96-7a668e274cb2/3000x3000/image.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/kwWc0lhf",
+    "title": "Hidden Brain",
+    "by": "Hidden Brain, Shankar Vedantam",
+    "art": "https://image.simplecastcdn.com/images/5982e1b7-239c-4b89-81f9-49df1f33fdae/dd71b17c-82bb-441d-a979-e16975aebc1c/3000x3000/hbtilewshankarfinal_rgbsimplecast.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/sciencevs",
+    "title": "Science Vs",
+    "by": "Spotify Studios",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/f521b120-2c30-11e6-b5f3-63ee984ee1a4/image/e7470287efbfa0aff068175bb6c31805.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://podcasts.files.bbci.co.uk/b006qykl.rss",
+    "title": "In Our Time",
+    "by": "BBC Radio 4",
+    "art": "https://ichef.bbci.co.uk/images/ic/3000x3000/p0p8dsw0.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/QCD6036500916",
+    "title": "Philosophize This!",
+    "by": "Stephen West",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/24779146-88be-11ee-95a6-7b19628c6840/image/e231c2472d3da5c7bb06ad6651cdf3ea.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://api.substack.com/feed/podcast/69345.rss",
+    "title": "Dwarkesh Podcast",
+    "by": "Dwarkesh Patel",
+    "art": "https://substackcdn.com/feed/podcast/69345/ea794fae1ba918a3ca2c0c2867bf5457.jpg",
+    "video": false,
+    "sats": false
+   }
+  ]
+ ],
+ [
+  "History",
+  [
+   {
+    "url": "https://feeds.megaphone.fm/GLT4787413333",
+    "title": "The Rest Is History",
+    "by": "Goalhanger",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/00c0a118-2426-11ee-b258-73d331d0123b/image/b30bd883a55da6c523468d4cfd96fa42.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.feedburner.com/dancarlin/history?format=xml",
+    "title": "Dan Carlin's Hardcore History",
+    "by": "Dan Carlin",
+    "art": "https://www.dancarlin.com/graphics/DC_HH_iTunes.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://anchor.fm/s/101adcf44/podcast/rss",
+    "title": "Fall of Civilizations Podcast",
+    "by": "Fall of Civilizations Podcast",
+    "art": "https://d3t3ozftmdmh3i.cloudfront.net/staging/podcast_uploaded_nologo/43131353/5bf8fedc5204badc.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://podcasts.files.bbci.co.uk/p07mdbhg.rss",
+    "title": "You're Dead to Me",
+    "by": "BBC Radio 4",
+    "art": "https://ichef.bbci.co.uk/images/ic/3000x3000/p0nr577g.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://revolutionspodcast.libsyn.com/rss",
+    "title": "Revolutions",
+    "by": "Mike Duncan",
+    "art": "https://static.libsyn.com/p/assets/3/4/5/f/345fbd6a253649c0/RevolutionsLogo_V2.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://access.acast.com/rss/c939f8d1-c4bc-478e-8bb9-e5343f9a7ab5",
+    "title": "Dan Snow's History Hit",
+    "by": "History Hit",
+    "art": "https://assets.pippa.io/shows/6215f67d4b795a40fffd3b2c/1723125486275-6a1ef96b-9474-4be2-bb87-7a9532f54a02.jpeg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://access.acast.com/rss/f2925f7a-eb08-471a-9958-387cb5ee6353/default",
+    "title": "The Ancients",
+    "by": "History Hit",
+    "art": "https://assets.pippa.io/shows/6215f9e74b795a6299fd3b58/1688118301033-5d81dbbb93ddec91bc01fee4bb292511.jpeg",
+    "video": false,
+    "sats": false
+   }
+  ]
+ ],
+ [
+  "Mainstream news",
+  [
+   {
+    "url": "https://podcasts.files.bbci.co.uk/p02nq0gn.rss",
+    "title": "Global News Podcast",
+    "by": "BBC World Service",
+    "art": "https://ichef.bbci.co.uk/images/ic/3000x3000/p0pc2j9y.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://www.theguardian.com/news/series/todayinfocus/podcast.xml",
+    "title": "Today in Focus",
+    "by": "The Guardian",
+    "art": "https://uploads.guim.co.uk/2022/02/10/TiF_FINAL_3000x3000.jpg",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/WMHY2007701094",
+    "title": "CNN 5 Things",
+    "by": "CNN Podcasts",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/0db83e9e-4758-11ee-9491-57121f88514e/image/1ff583f9440cb17434b6dcbadaf8a075.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/ESP8447327256",
+    "title": "Start Here",
+    "by": "ABC News",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/333d3c8c-a409-11ea-aef9-c3c641e3f9f0/image/8955693946701f15d9b5c7115251dfca.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://podcastfeeds.nbcnews.com/msnbc-rachel-maddow",
+    "title": "The Rachel Maddow Show",
+    "by": "Rachel Maddow, MS NOW",
+    "art": "https://image.simplecastcdn.com/images/6849796f-ae40-4c61-8e06-138baa787cd1/5e771443-5214-4065-9650-0daad3c1908c/3000x3000/ms-20now-20rebrand-rachelmaddowshow-update-3000x3000.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.simplecast.com/54nAGcIl",
+    "title": "The Daily",
+    "by": "The New York Times",
+    "art": "https://image.simplecastcdn.com/images/7f2f4c05-9c2f-4deb-82b7-b538062bc22d/73549bf1-94b3-40ff-8aeb-b4054848ec1b/3000x3000/the-daily-album-art-original.jpg?aid=rss_feed",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://feeds.npr.org/510318/podcast.xml",
+    "title": "Up First from NPR",
+    "by": "NPR",
+    "art": "https://npr.brightspotcdn.com/dims3/default/strip/false/crop/3000x3000+0+0/resize/1400/quality/66/format/jpg/?url=http%3A%2F%2Fnpr-brightspot.s3.amazonaws.com%2Fe0%2F7a%2Ffe9d16a44fbf9dd2d9932ffe799b%2F510318.png",
+    "video": false,
+    "sats": false
+   },
+   {
+    "url": "https://podcasts.files.bbci.co.uk/p05299nl.rss",
+    "title": "Newscast",
+    "by": "BBC News",
+    "art": "https://ichef.bbci.co.uk/images/ic/3000x3000/p0l7jnc6.jpg",
+    "video": false,
+    "sats": false
+   }
+  ]
+ ]
+]

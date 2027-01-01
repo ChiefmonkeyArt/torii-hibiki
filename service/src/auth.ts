@@ -26,7 +26,7 @@ export function verifyNip98(header: string | undefined, { url, method, owner, se
 }
 
 /** Kinds the owner may publish through the node, once the owner presses the button (ADR-0012). */
-export const PUBLISH_KINDS = new Set([1, 6, 7, 16, 10000, 30004, 30078]);
+export const PUBLISH_KINDS = new Set([1, 6, 7, 16, 1111, 10000, 30004, 30078]);
 
 export function checkPublish(ev: NostrEvent | null, owner: string) {
   if (!ev || typeof ev !== 'object') return 'not an event';
