@@ -24,13 +24,14 @@ HibikiNap.def('room', function (K) {
     var box = h('div', { class: 'rms', tabindex: '0', 'aria-label': 'Messages' }, h('p', { class: 'm rdy' }, 'Opening the group\u2026')), view = h('div', { style: 'display:contents' }, box), foot = h('div');
     var tabs = h('div', { class: 'seg' }, [['chat', 'Chat'], ['media', 'Media']].map(function (t) { return btn(t[1], { 'aria-pressed': t[0] === tab ? 'true' : 'false' }, function (e) { tab = t[0]; e.currentTarget.parentNode.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b === e.currentTarget ? 'true' : 'false'); }); show(); }); }));
     el.classList.toggle('sm', !c.full);
-    var num = h('span', { class: 'm' }); function tally() { num.textContent = c.members(g) + ' \u00B7 ' + (P ? 'on your node' : g.host); } tally();
+    var num = h('span', { class: 'm' }); function tally() { num.textContent = c.members(g) + (g.net ? '' : ' \u00B7 ' + (P ? 'on your node' : g.host)); } tally();
     if (c.full) add(el, h('div', { class: 'rhd' }, h('div', { class: 'gti' }, c.pic(g), h('div', {}, h('h2', {}, g.name), num)), P ? P.tag() : tabs,
       P && g.admin ? btn([icon('plus'), 'Invite'], { class: 'btn ivt', title: 'Invite people' }, function () { got(function (r) { P.invite(r.g, r.people.concat(r.g.wait)); }); }) : null,
       btn(icon('people'), { class: 'btn', 'aria-label': 'Who is here', title: 'Who is here' }, function () { P ? got(function (r) { P.people(r.g, r); }) : people(); }), btn(icon('dots'), { class: 'btn', 'aria-label': 'More', title: 'More' }, more), btn('\u2715', { class: 'btn dx', 'aria-label': 'Back to the list' }, c.back)));
     else add(el, h('div', { class: 'rti' }, g.mine ? 'Inside this group' : 'Look inside first', tabs));
     add(el, [view, foot]);
     if (c.full) writer();
+    if (P && P.side) P.side(el, g, null);
 
     function got(fn) { last ? fn(last) : ask({ k: 'group' }).then(fn, function (e) { toast(e.message); }); }
     function ask(d) { if (P) return P.ask('room', { gid: g.id, n: many, see: !!d.see, still: !!d.before }).then(function (r) { g.n = r.g.n; g.admin = r.g.admin; tally(); if (r.g.last && (!g.last || g.last.text !== r.g.last.text || g.last.at !== r.g.last.at)) { g.last = r.g.last; c.seen(true); } if (g.on !== r.g.on) { g.on = r.g.on; clear(foot); writer(); } return r; }); return rpc('feed.grp', Object.assign({ g: g.k }, d)).then(function (r) { Object.assign(S.profiles, r.profiles); return r; }); }
@@ -42,7 +43,7 @@ HibikiNap.def('room', function (K) {
     function load() {
       if (!on || busy) return; busy = true;
       var q = { k: 'group' }; if (from) q.from = from; if (c.full && !document.hidden) q.see = 1;
-      ask(q).then(function (r) { busy = false; if (!on) return; last = r; if (r.need) return wall(r.need); if (c.full) c.seen(); if (tab === 'chat') paint(); }, function (e) { busy = false; if (on && !last) { clear(box); add(box, h('p', { class: 'gem' }, e.message)); } });
+      ask(q).then(function (r) { busy = false; if (!on) return; last = r; if (r.need) return wall(r.need); if (P && P.side) P.side(el, g, r); if (c.full) c.seen(); if (tab === 'chat') paint(); }, function (e) { busy = false; if (on && !last) { clear(box); add(box, h('p', { class: 'gem' }, e.message)); } });
     }
     function show() {
       clear(view); foot.hidden = tab === 'media';
@@ -114,7 +115,7 @@ HibikiNap.def('room', function (K) {
       var em = emoji(ta), was = drafts[g.k] && drafts[g.k].out(); drafts[g.k] = em; if (was && was.text) em.back(was);
       var send = btn('Send', { class: 'btn p' }, function () {
         var o = em.out(), re = to; if (!o.text) return ta.focus();
-        var tags = [['h', g.id]].concat(last && last.prev && last.prev.length ? [['previous'].concat(last.prev)] : [], re ? [['q', re.id, g.r, re.pubkey], ['p', re.pubkey]] : [], o.tags);
+        var tags = [['h', g.id]].concat(last && last.prev && last.prev.length ? [['previous'].concat(last.prev)] : [], re ? [['q', re.id, g.r || '', re.pubkey], ['p', re.pubkey]] : [], o.tags);
         send.disabled = true; send.textContent = 'Sending\u2026';
         c.sign(g, [{ kind: 9, tags: tags, content: o.text }]).then(function () { em.back(); aim(null); box.scrollTop = box.scrollHeight; load(); }, function (e) { toast(e.message); }).then(function () { send.disabled = false; send.textContent = 'Send'; });
       });
@@ -136,7 +137,7 @@ HibikiNap.def('room', function (K) {
       }]]);
     }
     load(); timer = setInterval(function () { if (!el.isConnected) return stop(); if (!document.hidden && tab === 'chat' && !(last && last.need)) load(); }, c.full ? 5000 : 15000);
-    function stop() { on = false; clearInterval(timer); }
+    function stop() { on = false; clearInterval(timer); if (P && P.side) P.side(el); }
     return { stop: stop };
   }
   return { open: open };

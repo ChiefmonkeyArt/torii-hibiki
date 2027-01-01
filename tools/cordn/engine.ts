@@ -16,12 +16,11 @@ import { addMembersToGroup, createCordnMetadataCapabilities, createCredential, e
 import { decryptGroupPayloadBase64, decryptGroupPayloadWithKeyBase64, deriveGroupPayloadKeyBase64, encryptGroupPayloadBase64 } from './upstream/seal.ts';
 import { encodeGroupRef } from './upstream/groupref.ts';
 import type { Disk } from './disk.ts';
+import { shown, type Row } from './shown.ts';
 import { makeLink, rand, Refused, type Call, type Signer } from './link.ts';
 
 /** What lets others invite this person; the private half never leaves the browser. */
 interface Card { ref: string; pub: string; priv: string; born: number; dies: number; live: boolean }
-/** One line in a chat. kind -1 is a note about the group itself. */
-interface Row { c: number; at: number; pk: string; id: string; kind: number; tags: string[][]; content: string; who?: string }
 interface Welcome { target_pk: string; kp_ref: string; welcome_64: string; after?: number }
 /** A change to the group that was sent and has not come back yet. */
 interface Change { sealed: string; state: string; epoch: string; to: Omit<Welcome, 'after'>[] }
@@ -231,27 +230,8 @@ export function makeEngine(x: { owner: string; coord: string; relays?: string[];
   }
   async function ready(pks: string[]) { const out = new Set<string>(); for (let i = 0; i < pks.length; i += 200) { let q: any = { search: pks.slice(i, i + 200), limit: 500 }; while (q) { const r = await ask('kp_list', q); for (const k of r.keyPackages) out.add(k.pk); q = r.next; } } return pks.filter((p) => out.has(p)); }
 
-  const REPLY = (r: Row) => (r.kind === 1111 ? r.tags.find((t) => t[0] === 'e')?.[1] : r.tags.find((t) => t[0] === 'q')?.[1]) || '';
-  /** What a person sees: edits, deletions and likes folded into the messages they belong to. */
-  function shown(list: Row[]) {
-    const out = new Map<string, any>();
-    for (const r of list) {
-      const t = out.get(r.tags.find((y) => y[0] === 'e')?.[1] || '');
-      if (r.kind === -1) out.set(r.id, { id: r.id, pubkey: r.pk, created_at: r.at, note: r.content, who: r.who });
-      else if (r.kind === 9 || r.kind === 1111) out.set(r.id, { id: r.id, pubkey: r.pk, created_at: r.at, kind: r.kind, content: r.content, re: REPLY(r), rx: [], media: [], links: [] });
-      else if (r.kind === 1010) { if (t && t.pubkey === r.pk && r.content.trim()) t.content = r.content; }
-      else if (r.kind === 5) { if (t && t.pubkey === r.pk) out.delete(t.id); }
-      else if (r.kind === 7) {
-        const k = !r.content.trim() || r.content === '+' ? '\u2665' : Array.from(r.content.trim()).slice(0, 24).join('');
-        if (!t?.rx) continue;
-        const o = t.rx.find((v: any) => v[0] === k) || (t.rx.push([k, 0, false, []]), t.rx[t.rx.length - 1]);
-        if (!o[3].includes(r.pk)) { o[3].push(r.pk); o[1]++; if (r.pk === me) o[2] = true; }
-      } else out.set(r.id, { id: r.id, pubkey: r.pk, created_at: r.at, kind: r.kind, content: '', rx: [], media: [], links: [], odd: true });
-    }
-    return [...out.values()];
-  }
   async function view(g: Group) {
-    const s = state(g.state), d = getCordnGroupMetadataExtension(s), list = shown(await rows(g.gid)), said = list.filter((i) => !i.note), last = said[said.length - 1];
+    const s = state(g.state), d = getCordnGroupMetadataExtension(s), list = shown(await rows(g.gid), me), said = list.filter((i) => !i.note), last = said[said.length - 1];
     return { k: 'p/' + g.gid, id: g.gid, priv: true, mine: true, name: d?.name || 'Private group', about: d?.description || '', n: members(s).length, on: g.on,
       admin: g.on === 'yes' && isGroupAdmin({ metadata: d, stablePubkey: me }), un: said.filter((i) => i.pubkey !== me && i.created_at > g.seen).length, lost: g.lost > 0 && g.on === 'yes', wait: (g.wait || []).filter((p) => !members(s).includes(p)), asks: (g.asks || []).map((a) => a.pk),
       last: last ? { at: last.created_at, pk: last.pubkey, text: last.content.slice(0, 120) || 'A message Hibiki cannot show yet' } : { at: g.made, pk: '', text: 'Private group' } };
@@ -385,7 +365,7 @@ export function makeEngine(x: { owner: string; coord: string; relays?: string[];
     forget: (gid: string) => lock(() => disk.put({ ['g/' + gid]: undefined, ['m/' + gid]: undefined })),
     send: (gid: string, kind: number, content: string, tags: string[][]) => lock(() => send(gid, kind, content, tags)),
     async room(gid: string, n = 80, see = false) {
-      const g = await group(gid), s = state(g.state), list = shown(await rows(gid)), d = getCordnGroupMetadataExtension(s);
+      const g = await group(gid), s = state(g.state), list = shown(await rows(gid), me), d = getCordnGroupMetadataExtension(s);
       if (see && !pulling) await lock(async () => { const y = await group(gid); y.seen = sec(); await disk.put({ ['g/' + gid]: y }); });
       return { g: await view(g), items: list.slice(-n), more: list.length > n, people: members(s), admins: d?.adminPubkeys || [], unsure: [...getUnconfirmedAccountPubkeys(s)] };
     },

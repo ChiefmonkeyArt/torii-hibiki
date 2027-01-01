@@ -2,7 +2,7 @@
 
 **What resonates with you.** Hibiki is a personal Nostr discovery feed. It's a standalone Torii napplet that finds people and posts beyond your circle, tuned to your own taste and humour. Torii nodes cooperate to score spam, and their scores are signed and advisory.
 
-Status: **v0.2.39, first working feed.** Your circle's original posts, news, video, audio and long reads, gathered by your own node and ranked in your browser. Replies from everyone line up under each post (people you know first, then the most popular), videos show preview frames and play in a big player with the post, actions and replies beside them, and News opens on a front page made from sources you choose (Bitcoin and Nostr first, plus mainstream and alternative outlets from any country, each set to everything or only the subjects you want). Its From your circle page shows only real articles your circle shares: one story per article, a lead card, then a tight list with the site, a one-line TL;DR picked from the article by your node (no AI, no sats), who in your circle shared it and their best comment. One event covered by several outlets is one story, and you can sort, filter by topic or follows only, hide or trust a site, and see what is new since your last visit, all kept in your browser. Shared videos go to Watch and code links to a small Dev strip. Connect a Nostr Wallet Connect wallet and a press on the bolt zaps 21 sats at once, within limits you set. Listen and Watch follow podcasts: search, queue, chapters, transcripts and video, in one player that stays with you. Groups finds public groups to read and join, with their chat, photos and video. Images and links come through your node, so outside hosts never see you reading.
+Status: **v0.2.40, first working feed.** Your circle's original posts, news, video, audio and long reads, gathered by your own node and ranked in your browser. Replies from everyone line up under each post (people you know first, then the most popular), videos show preview frames and play in a big player with the post, actions and replies beside them, and News opens on a front page made from sources you choose (Bitcoin and Nostr first, plus mainstream and alternative outlets from any country, each set to everything or only the subjects you want). Its From your circle page shows only real articles your circle shares: one story per article, a lead card, then a tight list with the site, a one-line TL;DR picked from the article by your node (no AI, no sats), who in your circle shared it and their best comment. One event covered by several outlets is one story, and you can sort, filter by topic or follows only, hide or trust a site, and see what is new since your last visit, all kept in your browser. Shared videos go to Watch and code links to a small Dev strip. Connect a Nostr Wallet Connect wallet and a press on the bolt zaps 21 sats at once, within limits you set. Listen and Watch follow podcasts: search, queue, chapters, transcripts and video, in one player that stays with you. Groups finds public groups to read and join, with their chat, photos and video, and holds your private chats: Cordn groups, and White Noise groups you were invited to. Images and links come through your node, so outside hosts never see you reading.
 
 ## Documents
 
@@ -20,6 +20,11 @@ Status: **v0.2.39, first working feed.** Your circle's original posts, news, vid
 - [ADR-0019: podcasts in Listen and Watch](docs/adr/0019-podcasts.md) — Accepted
 - [ADR-0020: a news front page from your own sources](docs/adr/0020-news-front-page.md) — Accepted
 - [ADR-0021: groups, starting with public ones](docs/adr/0021-groups.md) — Accepted
+- [ADR-0022: Private groups with Cordn](docs/adr/0022-private-groups.md) — Accepted
+- [ADR-0023: Automatic backups for private groups](docs/adr/0023-private-group-backups.md) — Accepted
+- [ADR-0024: Inviting people who are not here yet](docs/adr/0024-inviting-people.md) — Accepted
+- [ADR-0025: Telling people apart when you invite them](docs/adr/0025-who-is-who.md) — Accepted
+- [ADR-0026: White Noise groups](docs/adr/0026-white-noise-groups.md) — Accepted
 - [Implementation roadmap](docs/roadmap.md) — P0 preview → P6 mount anywhere
 - Continuity: [strategy](hibiki-strategy.md), [todo](hibiki-todo.md), [progress](hibiki-progress.md), [handoff](hibiki-handoff.md)
 
@@ -42,13 +47,13 @@ Status: **v0.2.39, first working feed.** Your circle's original posts, news, vid
 You need: Caddy running from `/etc/caddy/Caddyfile` with an `import sites/*.caddy` line, a DNS record for Hibiki's own address, 500 MB of free memory and 2 GB of free disk. If the server has no Node 22.13+, the installer keeps a private copy for Hibiki and leaves the server's Node alone. First install, with your address and npub:
 
 ```bash
-git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.39 && sudo ./install.sh hibiki.example.com npub1...
+git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.40 && sudo ./install.sh hibiki.example.com npub1...
 ```
 
 Updates keep those settings:
 
 ```bash
-cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.39 && sudo ./install.sh
+cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.40 && sudo ./install.sh
 ```
 
 Hibiki is then at `https://<address>/hibiki/`. The installer writes `/apps/hibiki/`, `/etc/hibiki/hibiki.env`, `/var/lib/hibiki`, the sandboxed `hibiki-feed` service and `/etc/caddy/sites/hibiki.caddy`. It checks the whole Caddy setup before anything goes live and puts everything back if a step fails. v0.2.14 is the last version for Torii Base with nginx.
@@ -56,6 +61,8 @@ Hibiki is then at `https://<address>/hibiki/`. The installer writes `/apps/hibik
 Posts, likes and zaps go to the relays in your own Nostr relay list. To add a relay of the server's own, put `HIBIKI_PRIMARY_RELAY=wss://...` before `./install.sh` (with `sudo env`).
 
 Private groups need a coordinator, which stores locked messages it cannot read. The installer runs one for you, with no open port. Keep a copy of `/etc/hibiki/cordn.env` in your password manager. To turn it off, put `HIBIKI_CORDN=off` before `./install.sh`; to use another one, put its npub there instead.
+
+White Noise groups need no setup on the server. People start them in the free White Noise app and invite you; you join and chat in Hibiki.
 
 To remove it:
 

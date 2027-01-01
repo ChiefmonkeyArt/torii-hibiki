@@ -136,18 +136,24 @@
     var go = ask({ title: 'Send to this group?', body: one && one.content, meta: String(d.r), skip: pressed() && !store.get('ask', false) });
     return one ? evs.reduce(function (p, e) { return p.then(function () { return sign(e.kind, e.tags, e.content); }).then(function (ev) { return send({ op: 'send', ev: ev }); }); }, go) : go.then(function () { return send({ op: 'login' }); });
   }
-  // Private groups (ADR-0022): web/cordn.js holds the chat keys and talks to the coordinator through the node.
-  var priv = null;
-  function cordn(d) {
-    if (!me.cordn || !nostr()) return Promise.reject(new Error('no signer on this device'));
-    if (!priv) priv = script('cordn.js', 'HibikiCordn').then(function (C) {
+  // Private groups: web/cordn.js (Cordn, ADR-0022) and web/marmot.js (White Noise, ADR-0026)
+  // hold the chat keys and reach their servers through the node.
+  var priv = {};
+  function chats(file, name, d) {
+    if (!nostr()) return Promise.reject(new Error('no signer on this device'));
+    if (!priv[name]) { priv[name] = script(file, name).then(function (C) {
       return C.open({ owner: me.owner, coord: me.cordn, relays: me.cordnRelays, pressed: pressed, signer: function () { return Promise.resolve(nostr()); },
         call: function (path, b) { return call(path, b ? { method: 'POST', body: JSON.stringify(b) } : {}); },
         allow: function (t, b, y) { return ask({ title: t, body: b, yes: y, sub: 'Only the people in the group can read it.', skip: pressed() && !store.get('ask', false) }); },
         save: function (name, text) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); } });
-    });
-    priv.catch(function () { priv = null; });
-    return priv.then(function (act) { return act(d); });
+    }); priv[name].catch(function () { priv[name] = null; }); }
+    return priv[name].then(function (act) { return act(d); });
+  }
+  function cordn(d) { return me.cordn ? chats('cordn.js', 'HibikiCordn', d) : Promise.reject(new Error('no private groups on this node')); }
+  // Its code is large, so it loads only for someone who has connected White Noise here.
+  function marmot(d) {
+    if (!store.get('noise', false) && ['home', 'sync', 'check'].indexOf(d.op) >= 0) return Promise.resolve({ ready: false, groups: [], invites: [], other: 0 });
+    return chats('marmot.js', 'HibikiMarmot', d).then(function (r) { if (r.ready) store.set('noise', true); return r; });
   }
   // Zap (NIP-57): the node looks up the wallet and checks the invoice; the
   // shell signs the zap request and pays. A zap skips the dialog only after a
@@ -229,6 +235,7 @@
       case 'feed.pod': reply(m.id, d.op ? call('pod', { method: 'POST', body: JSON.stringify(d) }) : call('pod?' + new URLSearchParams(d))); break;
       case 'feed.grp': reply(m.id, Array.isArray(d.sign) ? group(d) : d.op ? grp(d) : call('groups?' + new URLSearchParams(d))); break;
       case 'feed.cordn': reply(m.id, cordn(d)); break;
+      case 'feed.marmot': reply(m.id, marmot(d)); break;
       case 'feed.src': // the list of news sources is saved as a file by this page: the feed page may not download
         if (d.k === 'opml') { location.assign(API + 'news?k=opml'); break; }
         reply(m.id, d.op ? call('news', { method: 'POST', body: JSON.stringify(d) }) : call('news?' + new URLSearchParams(d))); break;

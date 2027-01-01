@@ -26,6 +26,7 @@ import { makePodTalk } from './podtalk.ts';
 import { makeNews } from './news.ts';
 import { makeGroups } from './groups.ts';
 import { makeCordn } from './cordn.ts';
+import { makeMarmot } from './marmot.ts';
 import { makeKeep } from './keep.ts';
 import { encodeQR } from '../../web/qr.mjs';
 import type { Config, Imager, Ingest, Links, Log, Store } from './types.ts';
@@ -37,6 +38,7 @@ interface Deps {
   groups?: { ok?: (u: string) => boolean; servers?: string[] };
   log?: Log; db?: HibikiEventDatabase; store?: Store; imager?: Imager; ingest?: Ingest; links?: Links;
   cordnConnect?: Parameters<typeof makeCordn>[0]['connect'];
+  marmotOk?: (u: string) => boolean;
   zapGet?: Parameters<typeof makeZaps>[0]['get']; signerConnect?: NonNullable<Parameters<typeof makeSignerHop>[0]>['connect'];
 }
 
@@ -64,7 +66,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   const groups = makeGroups({ file: path.join(cfg.dataDir, 'groups.json'), cfg, store, ingest, signer, feed, log, ...deps.groups });
   const talk = makePodTalk({ cfg, ingest, pods, profile: feed.profile, get: deps.zapGet });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
-  const hop = makeSignerHop({ connect: deps.signerConnect }), cordn = makeCordn({ cfg, connect: deps.cordnConnect }), keep = makeKeep(cfg.dataDir);
+  const hop = makeSignerHop({ connect: deps.signerConnect }), cordn = makeCordn({ cfg, connect: deps.cordnConnect }), marmot = makeMarmot({ cfg, ingest, ok: deps.marmotOk }), keep = makeKeep(cfg.dataDir);
   const seen = new Map<string, number>();
   const tries = new Map<string, number[]>();
   // At most `max` tries a minute per visitor; finished entries are swept so the map stays small.
@@ -185,6 +187,11 @@ export function createApp(cfg: Config, deps: Deps = {}) {
       }
       catch (e) { log('podcast', e.message); return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
     }
+    // White Noise groups (ADR-0026): sealed events to and from the relays a group uses.
+    if (route.startsWith('marmot/')) {
+      if (!post) return json(res, 405, { error: 'POST only' });
+      try { return json(res, 200, await marmot.act(route.slice(7), await body(req, 250 * 1024))); } catch (e) { if (!e.status) throw e; return json(res, e.status, { error: e.message }); }
+    }
     // News (ADR-0020): the front page, sections, sources and settings. The list of sources also comes as a file.
     if (route.startsWith('cordn/')) {
       try {
@@ -265,7 +272,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   }
 
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 10000 }, handle);
-  return { server, store, ingest, feed, signer, pods, news, handle, close() { ingest.stop(); try { pods.close(); news.close(); groups.close(); } catch {} hop.close(); cordn.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
+  return { server, store, ingest, feed, signer, pods, news, handle, close() { ingest.stop(); try { pods.close(); news.close(); groups.close(); } catch {} hop.close(); cordn.close(); marmot.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

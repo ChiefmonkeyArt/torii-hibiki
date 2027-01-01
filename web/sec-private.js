@@ -13,7 +13,7 @@ HibikiNap.def('private', function (K) {
 .psee{margin:0;padding:0;list-style:none;display:grid;gap:8px}.psee li{display:flex;gap:10px;font-size:15px;line-height:1.4}.psee .ic{width:18px;height:18px;flex-shrink:0;margin-top:2px;color:var(--ok)}.psee .no .ic{color:var(--a)}
 .ptag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:99px;padding:2px 10px;color:var(--a);background:color-mix(in srgb,var(--a) 14%,transparent);width:fit-content;white-space:nowrap}.ptag.pu{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}.ptag .ic{width:14px;height:14px}.gr .ptag{margin-top:4px}
 .pin{margin:auto;padding:30px;width:min(520px,100%);text-align:center;display:grid;gap:16px;justify-items:center;overflow:auto}.pin h2{margin:0;font-size:30px;overflow-wrap:anywhere}.pin p{margin:0}.pin .gpi{width:88px;height:88px;border-radius:20px;font-size:36px}.pin .pme{width:100%}.pin .row{width:100%;display:flex;gap:12px}.pin .row .btn{flex:1}
-.pdu{margin:6px 6px 8px;padding:12px;border:1px solid var(--bd2);border-radius:14px;background:var(--gl2);display:grid;gap:10px;font-size:14px;line-height:1.4}.pch{display:grid;gap:10px}.pch .btn{height:auto;justify-content:flex-start;text-align:left;padding:14px 16px;border-radius:16px;gap:14px;white-space:normal}.pch b,.pch .m{display:block}
+.pdu{margin:6px 6px 8px;padding:12px;border:1px solid var(--bd2);border-radius:14px;background:var(--gl2);display:grid;gap:10px;font-size:14px;line-height:1.4}
 @media(max-width:860px){.modal>.glass.zbox.pbx{padding:18px}.pbx h2{font-size:22px}}`);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
@@ -138,9 +138,6 @@ HibikiNap.def('private', function (K) {
       h('div', { class: 'gwh', style: 'margin:0' }, h('span', {}, others.slice(0, 3).map(function (p) { return avatar(p, 'sm'); })), h('div', {}, names.join(', ') + (others.length > 3 ? ' and ' + (others.length - 3) + ' more' : '') + (others.length === 1 ? ' is here' : ' are here'))),
       h('span', { class: 's' }, 'You will join as'), me(), h('div', { class: 'row' }, does('Decline', 'Declining\u2026', function () { return say(false); }, ''), does('Join group', 'Joining\u2026', function () { return say(true); })), h('p', { class: 'm' }, 'You will see messages sent after you were invited, not earlier ones.')));
   }
-  function choose(pub, then) {
-    box('New group', function (sh) { return [h('div', { class: 'pch' }, btn([icon('world'), h('span', {}, h('b', {}, 'Public group'), h('span', { class: 'm' }, 'Anyone can find it, read it and join.'))], { class: 'btn' }, function () { sh.close(); pub(); }), btn([icon('lock'), h('span', {}, h('b', {}, 'Private group'), h('span', { class: 'm' }, 'Only people you invite. Locked so nobody else can read it, up to 50 people.'))], { class: 'btn' }, function () { sh.close(); create(then); })), h('div', { class: 'row' }, btn('Cancel', { class: 'btn' }, sh.close))]; });
-  }
   function note(b, t, go) { return h('div', { class: 'pdu' }, h('span', {}, h('b', {}, b + ' '), t), go || null); }
   function due() {
     if (!D || !D.ready) return null;
@@ -152,5 +149,5 @@ HibikiNap.def('private', function (K) {
     if (D.auto < 0 && D.groups.length) return note('Turn on automatic backups.', 'Without them, clearing this browser loses your private chats. Your signer asks once.', does('Turn on backups', w, arm));
     return D.bad && D.auto >= 0 ? note('The backup has not reached your node.', 'Hibiki keeps trying. ' + D.bad) : null;
   }
-  return { ask: ask, tag: tag, turnOn: turnOn, create: create, choose: choose, sees: sees, people: people, invite: invite, leave: leave, pane: pane, due: due, oops: oops, data: function () { return D; }, on: function (f) { told = f; } };
+  return { ask: ask, tag: tag, turnOn: turnOn, create: create, box: box, does: does, me: me, note: note, sees: sees, people: people, invite: invite, leave: leave, pane: pane, due: due, oops: oops, data: function () { return D; }, on: function (f) { told = f; } };
 });
