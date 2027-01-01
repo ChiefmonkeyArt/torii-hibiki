@@ -116,7 +116,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
       return json(res, 200, { ok: true }, { 'set-cookie': `hibiki_s=${signer.session(r.pubkey)}; HttpOnly; SameSite=Strict; Path=${B}/; Max-Age=2592000${secure}` });
     }
     if (route === 'logout' && post) return json(res, 200, { ok: true }, { 'set-cookie': `hibiki_s=; HttpOnly; SameSite=Strict; Path=${B}/; Max-Age=0` });
-    if (route === 'me') return json(res, 200, { owner: cfg.owner, signedIn: authed(req), profile: feed.profile(cfg.owner), version: VERSION, signerRelays: cfg.signerRelays, cordn: cfg.cordn.key });
+    if (route === 'me') return json(res, 200, { owner: cfg.owner, signedIn: authed(req), profile: feed.profile(cfg.owner), version: VERSION, signerRelays: cfg.signerRelays, cordn: cfg.cordn.key, cordnRelays: cfg.cordn.relays });
     // Remote signers (NIP-46, ADR-0008): open to visitors, because pairing comes before sign-in.
     if (route.startsWith('signer/') && post) {
       const own = authed(req), ip = ipOf(req);

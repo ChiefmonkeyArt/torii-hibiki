@@ -131,7 +131,7 @@ input[type=range]{width:100%;accent-color:var(--a)}
 .presets button{padding:14px;border-radius:14px;border:1px solid var(--bd2);background:var(--gl2);text-align:left}
 .presets button[aria-pressed=true]{border-color:var(--a);background:color-mix(in srgb,var(--a) 10%,transparent)}
 .dots{display:flex;gap:6px;margin-bottom:12px}.dots i{width:22px;height:4px;border-radius:2px;background:var(--trk)}.dots i.on{background:var(--a)}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:70;padding:10px 16px;border-radius:12px;font-size:13px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:95;padding:10px 16px;border-radius:12px;font-size:13px}
 .empty{padding:40px 20px;text-align:center;color:var(--tx3)}
 @media (max-width:1100px){.lay{--pd:360px}.two{grid-template-columns:1fr}}
 img.broken{opacity:0}

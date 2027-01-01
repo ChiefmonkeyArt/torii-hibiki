@@ -13,9 +13,13 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { makeCordn, checkSealed } from '../src/cordn.ts';
 import { local, relay } from './relay.mjs';
 import { standIn } from './coordinator.mjs';
+import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 import { makeKeep } from '../src/keep.ts';
 
 (0, eval)(fs.readFileSync(new URL('../../web/cordn.js', import.meta.url), 'utf8')); // the very file the browser gets
+const other = await build({ entryPoints: [fileURLToPath(new URL('../../tools/cordn/link.ts', import.meta.url))], bundle: true, format: 'esm', target: 'es2022', write: false, nodePaths: [fileURLToPath(new URL('../node_modules', import.meta.url))] });
+const { makeLink: otherApp } = await import('data:text/javascript;base64,' + Buffer.from(other.outputFiles[0].text).toString('base64')); // speaks for another Cordn app
 const makeEngine = globalThis.HibikiCordn.engine;
 const memory = () => { const m = new Map(); return { m, get: async (k) => structuredClone(m.get(k)), keys: async () => [...m.keys()], put: async (o) => { for (const [k, v] of Object.entries(o)) v === undefined ? m.delete(k) : m.set(k, structuredClone(v)); } }; };
 
@@ -36,7 +40,8 @@ async function world(t) {
       const signer = { signEvent: async (e) => { pressed.sign++; return finalizeEvent(e, sk); }, nip44: { encrypt: async (pk, s) => { pressed.seal++; return v2.encrypt(s, v2.utils.getConversationKey(sk, pk)); }, decrypt: async (pk, s) => { pressed.open++; return v2.decrypt(s, v2.utils.getConversationKey(sk, pk)); } } };
       const e = makeEngine({ owner, coord, signer: async () => signer, disk,
         call: async (route, b) => { if (route === 'cordn/keep') return keep.act(b); const r = await node.act(route.slice(6), b); if (lose.n && route === 'cordn/send' && !--lose.n) throw Object.assign(new Error('lost'), { status: 502 }); return r; } });
-      return { ...e, owner, sk, disk, pressed, lose, says: async (gid) => (await e.room(gid, 500)).items.filter((i) => !i.note).map((i) => i.content) };
+      const knock = async (gid) => otherApp({ owner, coord, signer: async () => signer, call: (route, b) => node.act(route.slice(6), b) })('join_request_store', { gid, kp_ref: (await disk.get('cards')).at(-1).ref }, true); // someone opens the link
+      return { ...e, knock, owner, sk, disk, pressed, lose, says: async (gid) => (await e.room(gid, 500)).items.filter((i) => !i.note).map((i) => i.content) };
     },
   };
 }
@@ -94,6 +99,35 @@ test('two people chat in private; someone removed reads nothing that follows; a 
   await again.send(gid, 9, 'Back again', []); await ann.sync();
   assert.equal((await ann.says(gid)).at(-1), 'Back again');
   await assert.rejects(ann.restore(copy), /another key/);
+});
+
+test('someone chosen too early waits and is let in once ready; a link lets people ask and an admin answers', { timeout: 90000 }, async (t) => {
+  const w = await world(t), ann = w.person(), bob = w.person(), cat = w.person(), dan = w.person();
+  await ann.turnOn();
+  const r = await ann.create('Team', '', [bob.owner]);
+  assert.deepEqual([r.why, r.late], ['', 1]);
+  const g = async () => (await ann.home()).groups[0], n = { ...ann.pressed };
+  assert.deepEqual([(await g()).wait, (await g()).n], [[bob.owner], 1]);
+  await ann.door();
+  assert.equal((await g()).n, 1, 'not ready yet, so still waiting');
+  await bob.turnOn(); await ann.door();
+  assert.deepEqual([(await g()).wait, (await g()).n], [[], 2], 'let in with no second press');
+  await bob.check();
+  await bob.answer((await bob.home()).invites[0].id, true);
+  await bob.send(r.gid, 9, 'made it', []); await ann.sync();
+  assert.deepEqual(await ann.says(r.gid), ['made it']);
+
+  assert.match(ann.link(r.gid), /^https:\/\/cordn\.net\/chat\/cordn1[02-9ac-hj-np-z]+$/);
+  for (const p of [cat, dan]) { await p.turnOn(); await p.knock(r.gid); }
+  await ann.door();
+  assert.deepEqual((await g()).asks.sort(), [cat.owner, dan.owner].sort());
+  assert.equal((await g()).n, 2, 'asking does not let anyone in');
+  await ann.invite(r.gid, [cat.owner]); await ann.unask(r.gid, dan.owner);
+  await ann.door(); await ann.door();
+  assert.deepEqual([(await g()).asks, (await g()).n], [[], 3], 'answered once, not asked about again');
+  await bob.sync(); await bob.door();
+  assert.deepEqual((await bob.home()).groups[0].asks, [], 'only an admin is asked');
+  assert.deepEqual(ann.pressed, n, 'none of this needs the signer');
 });
 
 test('messages and an invite sent at the same moment, a lost answer, and a long catch-up', { timeout: 90000 }, async (t) => {

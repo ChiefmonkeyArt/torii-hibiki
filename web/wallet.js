@@ -131,8 +131,12 @@
     var tray = null;
     function toast(text) {
       if (!tray) { tray = document.createElement('div'); tray.className = 'ztray'; tray.setAttribute('role', 'status'); document.body.appendChild(tray); }
-      var el = document.createElement('div'); el.className = 'zt glass'; el.textContent = text; tray.appendChild(el);
-      return function (s, cls) { el.textContent = s; el.classList.add(cls); setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 300); }, 2600); };
+      var el = document.createElement('div'), t = document.createElement('span'), b = document.createElement('button'), timer;
+      function hide() { clearTimeout(timer); el.remove(); }
+      function show(s, ms) { t.textContent = s; if (!el.isConnected) tray.appendChild(el); clearTimeout(timer); timer = setTimeout(hide, ms); }
+      el.className = 'zt glass'; b.type = 'button'; b.textContent = '\u2715'; b.setAttribute('aria-label', 'Close'); b.onclick = hide; el.append(t, b);
+      show(text, 4000); // a slow wallet does not keep it here; the result shows when it comes
+      return function (s, cls) { el.classList.add(cls); show(s, cls === 'bad' ? 8000 : 2600); };
     }
     function room(sats) { var l = state(); return sats <= l.cap && l.spent + sats <= l.daily; }
     // A zap within the limits, paid at once (ADR-0012). The shell has checked the

@@ -21,12 +21,12 @@ textarea.zin{resize:vertical;word-break:break-all;margin:6px 0 10px}
 .wlg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .wl{display:grid;gap:4px;font-size:13px;color:var(--tx2)}
 @media(max-width:520px){.wlg{grid-template-columns:1fr}}
-.ztray{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:20;display:grid;gap:8px;width:min(420px,calc(100% - 24px));pointer-events:none}
+.ztray{position:fixed;right:22px;top:76px;z-index:20;display:grid;gap:8px;width:min(360px,calc(100% - 24px));pointer-events:none}
 .zt.glass{background:var(--pop)}
 .zt{padding:11px 14px;border-radius:14px;box-shadow:var(--sh);pointer-events:auto;font-weight:500;animation:ztin .18s ease-out}
 .zt.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent)}.zt.bad{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
-.zt.out{opacity:0;transition:opacity .3s}
-@keyframes ztin{from{opacity:0;transform:translateY(8px)}}
+.zt{display:flex;gap:8px;align-items:center}.zt span{flex:1;min-width:0;overflow-wrap:anywhere}.zt button{width:32px;height:32px;margin:-4px -6px -4px 0;border:0;border-radius:50%;background:none;color:inherit;font:inherit;cursor:pointer}.zt button:hover{background:var(--gl2)}
+@keyframes ztin{from{opacity:0;transform:translateY(-8px)}}
 @media(prefers-reduced-motion:reduce){.zt{animation:none}}
 #gate-action>*{width:100%}
 .stack{display:grid;gap:10px}.stack .btn{min-height:46px;font-size:15px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}

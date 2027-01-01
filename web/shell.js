@@ -141,7 +141,7 @@
   function cordn(d) {
     if (!me.cordn || !nostr()) return Promise.reject(new Error('no signer on this device'));
     if (!priv) priv = script('cordn.js', 'HibikiCordn').then(function (C) {
-      return C.open({ owner: me.owner, coord: me.cordn, pressed: pressed, signer: function () { return Promise.resolve(nostr()); },
+      return C.open({ owner: me.owner, coord: me.cordn, relays: me.cordnRelays, pressed: pressed, signer: function () { return Promise.resolve(nostr()); },
         call: function (path, b) { return call(path, b ? { method: 'POST', body: JSON.stringify(b) } : {}); },
         allow: function (t, b, y) { return ask({ title: t, body: b, yes: y, sub: 'Only the people in the group can read it.', skip: pressed() && !store.get('ask', false) }); },
         save: function (name, text) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); } });

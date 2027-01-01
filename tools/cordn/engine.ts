@@ -14,6 +14,7 @@ import { buildProofLeafExtensions, getUnconfirmedAccountPubkeys, requestAccountI
 import { aadMatchesLeaf, createApplicationMessageBase64, decodeCordnMessageEvent, encodeAuthenticatedSender, processMessageBase64, ratchetTreeForEpoch, resolveLeafIdentity, type ChatCordnMessageEnvelope } from './upstream/messages.ts';
 import { addMembersToGroup, createCordnMetadataCapabilities, createCredential, ensureLastResortKeyPackageExtension, getCordnCipherSuite, getCordnGroupMetadataExtension, joinGroupFromWelcome, makeCordnGroupMetadataExtension, parseConsumedPublishedKeyPackage, removeMemberFromGroup } from './upstream/mls.ts';
 import { decryptGroupPayloadBase64, decryptGroupPayloadWithKeyBase64, deriveGroupPayloadKeyBase64, encryptGroupPayloadBase64 } from './upstream/seal.ts';
+import { encodeGroupRef } from './upstream/groupref.ts';
 import type { Disk } from './disk.ts';
 import { makeLink, rand, Refused, type Call, type Signer } from './link.ts';
 
@@ -29,12 +30,15 @@ interface Group {
   on: 'yes' | 'gone' | 'stuck'; // gone: removed from it. stuck: this copy can no longer follow the group
   keys: [string, string][]; changes: Change[]; out: { sealed: string; ev: ChatCordnMessageEnvelope }[]; to: Welcome[];
   lost: number; behind: boolean;
+  wait?: string[]; asks?: Knock[]; // chosen but not set up yet; and people who opened the invite link
 }
+interface Knock { pk: string; kp_ref: string; at: number }
 /** Automatic backups (ADR-0023): one slot on the node and one key, made with one press. take: this browser has just restored it. */
 interface Auto { id: string; by: string; raw: string; key: string; at: number; mark: string; take?: boolean }
 interface Invite { ref: string; at: number; welcome: string; after: number; gid: string; name: string; about: string; people: string[]; by: string[] }
 
 const DAY = 86400, LIFE = 60 * DAY, MOST = 50, KEEP = 5000;
+const HEX = /^[0-9a-f]{64}$/;
 const sec = () => Math.floor(Date.now() / 1000), dec = new TextDecoder();
 const state = (s: string): ClientState => { const d = clientStateDecoder(base64ToBytes(s), 0); if (!d) throw new Error('a saved group does not open'); return d[0]; };
 const save = (s: ClientState) => bytesToBase64(encode(clientStateEncoder, s));
@@ -42,7 +46,7 @@ const epoch = (s: ClientState) => s.groupContext.epoch.toString();
 const members = (s: ClientState) => [...new Set(listGroupMembers(s).map((m) => m.stablePubkey))];
 const mlsContext = async () => ({ cipherSuite: await getCordnCipherSuite(), authService: unsafeTestingAuthenticationService });
 
-export function makeEngine(x: { owner: string; coord: string; signer(): Promise<Signer>; call: Call; disk: Disk }) {
+export function makeEngine(x: { owner: string; coord: string; relays?: string[]; signer(): Promise<Signer>; call: Call; disk: Disk }) {
   const ask = makeLink(x), me = x.owner, disk = x.disk;
   let tail: Promise<unknown> = Promise.resolve();
   const lock = <T>(f: () => Promise<T>): Promise<T> => {
@@ -185,18 +189,47 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
   async function invite(gid: string, pks: string[]) {
     const here = members(state((await group(gid)).state)), want = [...new Set(pks)].filter((p) => !here.includes(p));
     if (here.length + want.length > MOST) throw new Error(`a private group holds up to ${MOST} people for now`);
-    if (!want.length) return;
-    const got: { pk: string; ref: string; kp: Awaited<ReturnType<typeof parseConsumedPublishedKeyPackage>> }[] = [];
+    if (!want.length) return 0;
+    const late: string[] = [], got: { pk: string; ref: string; kp: Awaited<ReturnType<typeof parseConsumedPublishedKeyPackage>> }[] = [];
     for (const pk of want) {
       const k = (await ask('kp_take', { id: pk })).keyPackage;
-      if (!k || k.pk !== pk) throw new Error('someone you picked has not turned on private groups');
+      if (!k || k.pk !== pk) { late.push(pk); continue; }
       got.push({ pk, ref: k.kp_ref, kp: await parseConsumedPublishedKeyPackage({ stablePubkey: pk, publicationEvent: k.event }) });
     }
-    await change(gid, async (s) => {
+    if (got.length) await change(gid, async (s) => {
       const r = await addMembersToGroup({ state: s, memberKeyPackages: got.map((g) => g.kp) });
       return { commit: r.commitMessageBase64, next: r.newState, to: got.map((g) => ({ target_pk: g.pk, kp_ref: g.ref, welcome_64: r.welcomeBase64 })) };
     });
+    const g = await group(gid);
+    g.wait = [...new Set([...(g.wait || []), ...late])].filter((p) => !got.some((y) => y.pk === p));
+    await disk.put({ ['g/' + gid]: g, due: rand() });
+    return late.length;
   }
+  const runs = (g: Group) => g.on === 'yes' && isGroupAdmin({ metadata: getCordnGroupMetadataExtension(state(g.state)), stablePubkey: me });
+  /** Forgets a request to join: the coordinator is told the next time it is asked. */
+  async function heard(g: Group, pks: string[]) {
+    const gone = (g.asks || []).filter((a) => pks.includes(a.pk));
+    g.asks = (g.asks || []).filter((a) => !pks.includes(a.pk));
+    await disk.put({ ['g/' + g.gid]: g, ...(gone.length ? { heard: [...((await disk.get<unknown[]>('heard')) || []), ...gone.map((a) => ({ gid: g.gid, pk: a.pk, at: a.at }))].slice(-500) } : {}) });
+  }
+  /** Who asks to join, and who of the people already chosen can be let in now. No signer needed. */
+  async function door() {
+    const mine = (await groups()).filter(runs).slice(0, 500);
+    if (!mine.length) return;
+    const told = ((await disk.get<{ gid: string }[]>('heard')) || []), consumed = told.filter((a) => mine.some((g) => g.gid === a.gid));
+    const { requests } = await ask('join_request_take_many', { groups: mine.map((g) => ({ gid: g.gid })), ...(consumed.length ? { consumed } : {}) });
+    if (told.length) await disk.put({ heard: undefined });
+    for (const { gid } of mine) {
+      let g = await group(gid);
+      const here = members(state(g.state));
+      g.asks = (requests as (Knock & { gid: string })[]).filter((r) => r.gid === gid && HEX.test(r.pk)).slice(0, MOST).map((r) => ({ pk: r.pk, kp_ref: r.kp_ref, at: r.at }));
+      await disk.put({ ['g/' + gid]: g });
+      await heard(g, here);
+      const wait = (g.wait || []).filter((p) => !here.includes(p)), can = wait.length ? await ready(wait) : [];
+      if (can.length) { await invite(gid, can); g = await group(gid); await heard(g, can); }
+    }
+  }
+  async function ready(pks: string[]) { const out = new Set<string>(); for (let i = 0; i < pks.length; i += 200) { let q: any = { search: pks.slice(i, i + 200), limit: 500 }; while (q) { const r = await ask('kp_list', q); for (const k of r.keyPackages) out.add(k.pk); q = r.next; } } return pks.filter((p) => out.has(p)); }
 
   const REPLY = (r: Row) => (r.kind === 1111 ? r.tags.find((t) => t[0] === 'e')?.[1] : r.tags.find((t) => t[0] === 'q')?.[1]) || '';
   /** What a person sees: edits, deletions and likes folded into the messages they belong to. */
@@ -220,7 +253,7 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
   async function view(g: Group) {
     const s = state(g.state), d = getCordnGroupMetadataExtension(s), list = shown(await rows(g.gid)), said = list.filter((i) => !i.note), last = said[said.length - 1];
     return { k: 'p/' + g.gid, id: g.gid, priv: true, mine: true, name: d?.name || 'Private group', about: d?.description || '', n: members(s).length, on: g.on,
-      admin: g.on === 'yes' && isGroupAdmin({ metadata: d, stablePubkey: me }), un: said.filter((i) => i.pubkey !== me && i.created_at > g.seen).length, lost: g.lost > 0 && g.on === 'yes',
+      admin: g.on === 'yes' && isGroupAdmin({ metadata: d, stablePubkey: me }), un: said.filter((i) => i.pubkey !== me && i.created_at > g.seen).length, lost: g.lost > 0 && g.on === 'yes', wait: (g.wait || []).filter((p) => !members(s).includes(p)), asks: (g.asks || []).map((a) => a.pk),
       last: last ? { at: last.created_at, pk: last.pubkey, text: last.content.slice(0, 120) || 'A message Hibiki cannot show yet' } : { at: g.made, pk: '', text: 'Private group' } };
   }
 
@@ -328,16 +361,21 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
     check: () => lock(check),
     answer: (id: string, yes: boolean) => lock(() => answer(id, yes)),
     /** Who of these has turned on private groups. Asked with a throwaway key. */
-    async ready(pks: string[]) { const out = new Set<string>(); for (let i = 0; i < pks.length; i += 200) { let q: any = { search: pks.slice(i, i + 200), limit: 500 }; while (q) { const r = await ask('kp_list', q); for (const k of r.keyPackages) out.add(k.pk); q = r.next; } } return pks.filter((p) => out.has(p)); },
+    ready,
     create: (name: string, about: string, pks: string[]) => lock(async () => {
       if (!(await card(true))) throw new Error('turn on private groups first');
       const c = (await cards()).slice(-1)[0], gid = crypto.randomUUID();
       const s = await createGroup({ context: await mlsContext(), groupId: new TextEncoder().encode(gid), ...packs(c), extensions: [makeCordnGroupMetadataExtension({ name, description: about || undefined, adminPubkeys: [me] })] });
       await disk.put({ ['g/' + gid]: fresh(gid, s, 0), due: rand() });
-      let why = ''; try { await invite(gid, pks); } catch (e) { why = (e as Error).message; }
-      return { gid, why };
+      let why = '', late = 0; try { late = (await invite(gid, pks)) || 0; } catch (e) { why = (e as Error).message; }
+      return { gid, why, late };
     }),
-    invite: (gid: string, pks: string[]) => lock(() => invite(gid, pks)),
+    invite: (gid: string, pks: string[]) => lock(async () => { const late = await invite(gid, pks); await heard(await group(gid), pks); return late; }),
+    door: () => lock(door),
+    /** Takes someone off the list: chosen but not here yet, or asking to join. */
+    unask: (gid: string, pk: string) => lock(async () => { const g = await group(gid); g.wait = (g.wait || []).filter((p) => p !== pk); await heard(g, [pk]); }),
+    /** A link that lets someone ask to join. It opens nothing by itself: an admin still says yes. */
+    link: (gid: string) => 'https://cordn.net/chat/' + encodeGroupRef({ gid, coordinatorPubkey: x.coord, relays: x.relays || [] }),
     remove: (gid: string, pk: string) => lock(() => change(gid, async (s) => {
       const l = listGroupMembers(s).find((m) => m.stablePubkey === pk);
       if (!l || pk === me) throw new Error('that person is not in this group');

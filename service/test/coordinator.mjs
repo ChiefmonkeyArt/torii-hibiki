@@ -4,7 +4,7 @@ import { v2 } from 'nostr-tools/nip44';
 import { local } from './relay.mjs';
 
 export async function standIn(url, sk) {
-  const me = getPublicKey(sk), cards = new Map(), mail = [], log = []; let n = 0;
+  const me = getPublicKey(sk), cards = new Map(), mail = [], log = [], doors = []; let n = 0;
   const now = () => Math.floor(Date.now() / 1000);
   const tools = {
     kp_publish: (a, who, ev) => { cards.set(who, { pk: who, kp_ref: a.kp_ref, last_resort: true, at: now(), event: ev }); return { kp_ref: a.kp_ref }; },
@@ -14,6 +14,11 @@ export async function standIn(url, sk) {
     welcome_take: (a, who) => {
       for (const c of a.consumed || []) { const i = mail.findIndex((m) => m.target_pk === who && m.kp_ref === c.kp_ref && m.at === c.at); if (i >= 0) mail.splice(i, 1); }
       return { welcomes: mail.filter((m) => m.target_pk === who).map(({ kp_ref, welcome_64, at, after }) => ({ kp_ref, welcome_64, at, after })) };
+    },
+    join_request_store: (a, who) => { doors.push({ gid: a.gid, pk: who, kp_ref: a.kp_ref, at: ++n }); return { at: n }; },
+    join_request_take_many: (a) => {
+      for (const c of a.consumed || []) { const i = doors.findIndex((d) => d.gid === c.gid && d.pk === c.pk && d.at === c.at); if (i >= 0) doors.splice(i, 1); }
+      return { requests: doors.filter((d) => a.groups.some((g) => g.gid === d.gid)) };
     },
     msg_post: (a) => { const m = { cursor: ++n, gid: a.gid, msg_64: a.msg_64, at: now() }; log.push(m); return { cursor: m.cursor, gid: a.gid, at: m.at }; },
     msg_fetch_many: (a) => {

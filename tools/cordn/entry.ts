@@ -5,7 +5,7 @@ import { makeEngine } from './engine.ts';
 import { openDisk } from './disk.ts';
 import type { Call, Signer } from './link.ts';
 
-interface Shell { owner: string; coord: string; call: Call; signer(): Promise<Signer>; allow(title: string, body: string, yes: string): Promise<void>; pressed(): boolean; save(name: string, text: string): void }
+interface Shell { owner: string; coord: string; relays: string[]; call: Call; signer(): Promise<Signer>; allow(title: string, body: string, yes: string): Promise<void>; pressed(): boolean; save(name: string, text: string): void }
 const HEX = /^[0-9a-f]{64}$/;
 const text = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
 const pks = (v: unknown) => (Array.isArray(v) ? v : []).filter((p) => HEX.test(p)).slice(0, 50) as string[];
@@ -13,7 +13,7 @@ const pks = (v: unknown) => (Array.isArray(v) ? v : []).filter((p) => HEX.test(p
 function open(x: Shell) {
   const e = makeEngine({ ...x, disk: openDisk('hibiki-private-' + x.owner.slice(0, 16)) });
   const faces: Record<string, any> = {}, asked = new Map<string, number>();
-  let synced = 0, checked = 0, bad = '', timer: any = 0, kept: { list: any[]; copy: any } | null = null;
+  let synced = 0, checked = 0, knocked = 0, bad = '', timer: any = 0, kept: { list: any[]; copy: any } | null = null;
   // Backups go to the node by themselves (ADR-0023), a moment after something changed.
   const later = () => { clearTimeout(timer); timer = setTimeout(() => e.keep().then(() => { bad = ''; }, (err) => { bad = (err as Error).message; }), 1500); };
   async function onNode() { if (!kept) try { const k = await x.call('cordn/keep', { do: 'list' }); await e.moved(k.list); kept = k; } catch { /* asked again next time */ } return kept; }
@@ -25,7 +25,7 @@ function open(x: Shell) {
   }
   async function home() {
     const k = await onNode(), h = await e.home(); later();
-    return { ...h, bad: h.due ? bad : '', copy: k?.copy || null, kept: h.groups.length && !h.moved ? null : k?.list[0] || null, profiles: await named([...h.groups.map((g) => g.last.pk).filter(Boolean), ...h.invites.flatMap((i) => [...i.by, ...i.people.slice(0, 6)])]) };
+    return { ...h, bad: h.due ? bad : '', copy: k?.copy || null, kept: h.groups.length && !h.moved ? null : k?.list[0] || null, profiles: await named([...h.groups.flatMap((g) => [g.last.pk, ...g.wait, ...g.asks]).filter(Boolean), ...h.invites.flatMap((i) => [...i.by, ...i.people.slice(0, 6)])]) };
   }
   const quiet = (p: Promise<unknown>) => p.then(() => '', (err) => (err as Error).message);
   return async function act(d: any): Promise<unknown> {
@@ -34,6 +34,7 @@ function open(x: Shell) {
       case 'home': return home();
       case 'sync': { // everything new. Invites need the signer, so at most once an hour unless asked for
         const why = Date.now() - synced > 3000 && (await e.home()).groups.length ? await quiet(e.sync()) : ''; synced = Date.now();
+        if (Date.now() - knocked > 60000) { knocked = Date.now(); await quiet(e.door()); }
         return { ...(await home()), why };
       }
       case 'check': {
@@ -46,7 +47,9 @@ function open(x: Shell) {
         return { people: people.filter((p) => p.pk !== x.owner).map((p) => ({ ...p, ready: ready.includes(p.pk) })) };
       }
       case 'create': { const name = text(d.name, 80); if (!name) throw new Error('Give the group a name.'); await go('Create a private group?', name, 'Create'); const r = await e.create(name, text(d.about, 400), pks(d.pks)); return { ...(await home()), ...r }; }
-      case 'invite': await go('Invite to this private group?', pks(d.pks).length + ' chosen', 'Invite'); await e.invite(gid, pks(d.pks)); return home();
+      case 'invite': await go('Invite to this private group?', pks(d.pks).length + ' chosen', 'Invite'); return { late: await e.invite(gid, pks(d.pks)), ...(await home()) };
+      case 'unask': await e.unask(gid, String(d.pk)); return home();
+      case 'link': return { link: e.link(gid) };
       case 'remove': await go('Remove from this private group?', faces[d.pk]?.name || d.pk, 'Remove'); await e.remove(gid, String(d.pk)); return home();
       case 'answer': await go(d.yes ? 'Join this private group?' : 'Decline this invite?', '', d.yes ? 'Join' : 'Decline'); return { gid: await e.answer(String(d.id), d.yes === true), ...(await home()) };
       case 'forget': await go('Delete this chat from this browser?', '', 'Delete'); await e.forget(gid); return home();
