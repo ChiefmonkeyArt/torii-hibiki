@@ -2,7 +2,7 @@
 
 - **Status:** Accepted. Asked for by the owner on 2027-01-01 after making the first real group
 - **Date:** 2027-01-01
-- **Ships in:** v0.2.37
+- **Ships in:** v0.2.38
 - **Extends:** ADR-0022 (private groups)
 
 ## The problem
