@@ -18,7 +18,10 @@ HibikiNap.def('sources', function (K) {
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
   var TYPE = { b: 'Bitcoin', n: 'Nostr', t: 'TV and radio', p: 'Newspaper', i: 'Independent', c: 'Podcast', a: 'Added by you' };
-  var TYPES = [['', 'All'], ['b', 'Bitcoin'], ['n', 'Nostr'], ['t', 'TV and radio'], ['p', 'Newspapers'], ['i', 'Independent'], ['c', 'Podcasts']];
+  var TYPES = [['', 'All'], ['alt', 'Alternative'], ['b', 'Bitcoin'], ['n', 'Nostr'], ['t', 'TV and radio'], ['p', 'Newspapers'], ['i', 'Independent'], ['c', 'Podcasts']];
+  // The Alternative list: its headings, and what to know before following.
+  var ALT = [['liberty', 'Liberty and economics'], ['anarchy', 'Anarchist and counter-culture'], ['uk', 'UK voices'], ['world', 'Independent and world news'], ['health', 'Alternative health'], ['tech', 'Freedom tech'], ['culture', 'Culture and entertainment']];
+  var HEALTH = 'These sites often disagree with mainstream medical advice. Check with a doctor before acting on what you read.';
   var ORDER = ['bn', 'top', 'pods', 'circle', 'nat', 'world', 'business', 'tech', 'opinion', 'life'];
 
   function oops(e) { toast(e.message); }
@@ -52,6 +55,7 @@ HibikiNap.def('sources', function (K) {
     return [btn([icon('back'), 'Back'], { class: 'btn sm', style: 'justify-self:start;align-self:flex-start' }, go.back),
       h('header', { class: 'sfh' }, F.fav(s), h('div', { class: 'sft' }, h('h1', { class: 'hd' }, s.n), s.d ? h('p', {}, s.d) : null, s.h ? btn(s.h, { class: 'swh', title: 'Open ' + s.h }, function () { tell('feed.open', { url: web }); }) : null), slot),
       h('dl', { class: 'sfd' }, fact('Type', kind(s)), fact('Based in', s.c === 'WW' ? '' : F.LAND[s.c]), fact('Since', s.y ? String(s.y) : ''), fact('Who runs it', s.o), fact(s.w ? 'Matching stories' : 'Publishes', s.day ? 'About ' + s.day + ' a day' : s.wk ? s.wk + ' this week' : 'Nothing this week')),
+      s.g === 'health' ? h('p', { class: 's', style: 'margin-bottom:16px' }, HEALTH) : null,
       s.e ? h('p', { class: 's', style: 'margin-bottom:16px' }, 'Not working now: ' + s.e) : null,
       r.list.length ? h('div', { class: 'ng' }, r.list.map(go.card)) : F.none(s.w ? 'No stories match your choice at the moment.' : 'No stories from this source this week.')];
   }
@@ -95,10 +99,14 @@ HibikiNap.def('sources', function (K) {
       var chips = h('div', { class: 'chips' }, TYPES.map(function (t) { return btn(t[1], { class: 'chip', 'aria-pressed': String(T.type === t[0]) }, function (e) { T.type = t[0]; [].forEach.call(chips.children, function (c) { c.setAttribute('aria-pressed', String(c === e.currentTarget)); }); results(); }); }));
       function results() {
         var w = T.q.toLowerCase(), bare = w.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
-        var l = L.filter(function (s) { return (!w || (s.n + ' ' + s.h + ' ' + (F.LAND[s.c] || '')).toLowerCase().indexOf(bare) >= 0) && (!T.type || s.k === T.type || s.x === T.type) && (!T.cc || s.c === T.cc); });
+        var l = L.filter(function (s) { return (!w || (s.n + ' ' + s.h + ' ' + (F.LAND[s.c] || '')).toLowerCase().indexOf(bare) >= 0) && (!T.type || (T.type === 'alt' ? s.g : s.k === T.type || s.x === T.type)) && (!T.cc || s.c === T.cc); });
         clear(res);
         if (!l.length || (isUrl(T.q) && /\/./.test(bare))) res.appendChild(isUrl(T.q) ? h('div', { class: 'nem' }, h('p', {}, bare + (l.length ? ' may be a different feed from the ones below.' : ' is not in the list.') + ' You can add it, and it will be marked \u201CAdded by you\u201D.'), btn('Add this source', { class: 'btn p', 'data-add': '1' }, function (e) { addIt(T.q, e.currentTarget); })) : F.none('Nothing matches. Paste the address of a site or feed to add it yourself.'));
         if (!l.length) return;
+        if (T.type === 'alt') {
+          res.appendChild(h('p', { class: 's', style: 'margin-top:16px;max-width:640px' }, 'Independent, alternative and state-run sources, grouped by subject. Nothing here is a recommendation. Open a name to see who runs it, then follow the ones you want.'));
+          return ALT.forEach(function (a) { var r = l.filter(function (s) { return s.g === a[0]; }); if (r.length) res.appendChild(h('section', { class: 'ns' }, F.bar(a[1]), a[0] === 'health' ? h('p', { class: 's', style: 'margin:8px 0 12px' }, HEALTH) : null, rows(r))); });
+        }
         if (w || T.type || T.cc) return res.appendChild(rows(l));
         var seen = [];
         [['Added by you', function (s) { return s.m; }], ['Bitcoin and Nostr', function (s) { return s.k === 'b' || s.k === 'n' || s.x; }], [F.LAND[C.prefs.home] || 'Home', function (s) { return s.c === C.prefs.home; }], ['United States', function (s) { return s.c === 'US'; }], ['Rest of the world', function () { return true; }]].forEach(function (g) {

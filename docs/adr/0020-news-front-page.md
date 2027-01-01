@@ -12,7 +12,7 @@ News showed only articles the circle shared in the last 72 hours. The owner want
 
 ## The decision
 
-1. **The front page is built from sources you follow.** Bitcoin and Nostr sit beside the main story. Every section can be moved or switched off. Sport and culture is off until switched on.
+1. **The front page is built from sources you follow.** Bitcoin and Nostr sit beside the main story. Every section can be moved or switched off. Life and sport (sport, culture and health) is off until switched on.
 2. **News settings is at the bottom of the left navigation:** Find sources, Following, Front page, and words to hide.
 3. **Sources are RSS or Atom feeds,** or a news sitemap where a site has no working feed (CNN).
 4. **Anyone can add a source** by pasting a site, feed or podcast address, or importing an OPML list. It is marked "Added by you".
@@ -31,6 +31,19 @@ The owner's words: "not spammy sites, AI driven news sites, but real human being
 - A story whose byline says a machine wrote it is dropped, such as "AI Editorial Desk" or "Decrypt Agent".
 - TFTC's articles are not listed, because 28 of the 30 in its feed were signed by "TFTC Newsdesk" rather than a person. Its podcast is.
 - **Limit:** machine text that does not say so cannot be spotted reliably. The about pages of 14 smaller outlets were opened; the larger ones were not checked one by one.
+
+## The Alternative list (proposed 2027-01-01, awaiting the owner's review)
+
+The owner asked for a starter list of alternative news, health and culture, listed but switched off.
+
+- **Find sources gets an Alternative choice** with seven headings. Every added source starts unfollowed; the 22 sources followed from the start do not change. Sources already listed also appear under their heading.
+- **The same rule for machine-written news.** Citadel Wire is left out because AI agents write its stories, and Natural News because its founder uses his own AI model for articles. TFTC's articles stay out, as above.
+- **RT and Sputnik are left out.** Their owners are under UK sanctions that restrict some online services; whether that covers Hibiki needs legal advice.
+- **Left out for now:** Mercola refuses our fetcher, Dr Malcolm Kendrick last posted on 3 November 2026, and The Canary's feed held only lifestyle and travel promotion.
+- **Mises Institute** refuses our fetcher, so its articles are listed as the podcast that reads them aloud.
+- **Health sources carry a note** that they often disagree with mainstream medical advice.
+- **Following a first culture or health source switches on its section,** which starts off, or its stories would not show.
+- **A source that publishes less than weekly is marked slow** and keeps 60 days of stories, not 7.
 
 ## Sorting stories
 

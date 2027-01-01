@@ -104,3 +104,19 @@ test('every listed outlet says what it is', () => {
   for (const l of LIST) if (l.kind !== 'c') assert.ok(INFO[l.key]?.d, l.key);
   for (const k of Object.keys(INFO)) assert.ok(LIST.some((l) => l.key === k), k);
 });
+
+test('the Alternative list: every entry has a heading, only the long-listed ones start followed, and left-out sites stay out', () => {
+  const alt = LIST.filter((l) => l.g); assert.ok(alt.length > 60);
+  for (const l of alt) assert.match(l.g, /^(liberty|anarchy|uk|world|health|tech|culture)$/, l.key);
+  assert.equal(LIST.filter((l) => l.on).length, 22, 'the first visit does not change');
+  assert.ok(!/citadelwire|naturalnews|\brt\.com|sputnik/.test(JSON.stringify(LIST)));
+});
+
+test('a first culture source switches its section on; switched off again it stays off, and a slow source keeps older stories', async (t) => {
+  const d = desk(t, [src('a'), src('m', { on: false, feeds: [['life', 'https://m.example/rss']] }), src('n', { on: false, feeds: [['life', 'https://n.example/rss']] }), src('z', { on: false, slow: true })],
+    { 'https://a.example/rss': feed(item('a.example', 'x/1', 'One')), 'https://m.example/rss': feed(item('m.example', 'x/1', 'A record')), 'https://n.example/rss': feed(item('n.example', 'x/1', 'A play')), 'https://z.example/rss': feed(item('z.example', 'x/1', 'Long ago', 24 * 30)) });
+  assert.ok(!(await d.ready()).on.includes('life'));
+  await d.act('follow', { id: 'm', on: true }); assert.ok((await d.view('front')).on.includes('life'));
+  await d.act('prefs', { off: ['life'] }); await d.act('follow', { id: 'n', on: true }); assert.ok(!(await d.view('front')).on.includes('life'));
+  await d.act('follow', { id: 'z', on: true }); assert.equal((await d.view('src', { s: 'z' })).list.length, 1);
+});
