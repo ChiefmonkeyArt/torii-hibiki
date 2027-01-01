@@ -73,9 +73,9 @@ test('streaming is off until pressed, pays each ten minutes really played, and s
   await p.P.set({ show: SHOW, n: 0 }); assert.deepEqual({ ...p.P.state().rates }, {});
 });
 test('split payments give back what the wallet refused, and stop when it does not answer', async () => {
-  const el = () => ({ appendChild() {}, setAttribute() {}, remove() {}, classList: { add() {} }, set textContent(t) { said.push(t); } }), kv = {}; let said = [], reply = {};
+  const el = () => ({ appendChild() {}, append() {}, setAttribute() {}, remove() {}, classList: { add() {} }, set textContent(t) { said.push(t); } }), kv = {}; let said = [], reply = {};
   const win = {}, pk = 'b'.repeat(64);
-  vm.runInNewContext(fs.readFileSync(new URL('../../web/wallet.js', import.meta.url), 'utf8'), { window: win, URLSearchParams, Date, Promise, Error, JSON, setTimeout() {}, document: { createElement: el, body: el() }, sessionStorage: { getItem: () => null, setItem() {} } });
+  vm.runInNewContext(fs.readFileSync(new URL('../../web/wallet.js', import.meta.url), 'utf8'), { window: win, URLSearchParams, Date, Promise, Error, JSON, setTimeout() {}, clearTimeout() {}, document: { createElement: el, body: el() }, sessionStorage: { getItem: () => null, setItem() {} } });
   kv['nwc.local'] = { uri: `nostr+walletconnect://${pk}?relay=wss://r.example&secret=${'c'.repeat(64)}` };
   const asked = [], W = win.HibikiWallet({ store: { get: (k, d) => (k in kv ? kv[k] : d), set: (k, v) => { kv[k] = v; } }, push() {}, nostr: () => null, owner: () => pk,
     lib: async () => ({ sign: (e) => ({ ...e, id: 'q' }), enc: (s, a, b, t) => t, dec: (s, a, b, t) => t, verify: () => true }),
