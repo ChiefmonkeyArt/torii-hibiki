@@ -1,6 +1,7 @@
 # ADR-0006: The napplet is a core file plus one file per section; first load ≤ 32 KB, all ≤ 42 KB (50 KB since ADR-0014)
 
 - **Status:** Accepted (2026-11-12; shipped in v0.2.13)
+- **Limits since ADR-0022:** shell 8.5 KB, all page files 96 KB, private groups crypto 112 KB on first use.
 - **Applies to:** `web/napplet.js`, `web/sec-*.js`, the size test in `tools/test.mjs` and the installer preflight.
 - **Replaces:** the "napplet ≤ 32 KB gzip" budget recorded in the handoff and roadmap. Amends ADR-0001 (section on the size budget), whose 150 KB ceiling stays as the outer limit.
 

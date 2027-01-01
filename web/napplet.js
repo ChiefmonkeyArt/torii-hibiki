@@ -636,7 +636,7 @@
 
   // ---------- parts loaded on first use (ADR-0006) ----------
   // Only these same-origin files, by fixed name; script-src 'self' allows nothing else.
-  var PARTS = { today: 1, circle: 1, groups: 1, room: 1, news: 1, front: 1, sources: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, pod: 1, zap: 1, share: 1, emoji: 1 };
+  var PARTS = { today: 1, circle: 1, groups: 1, room: 1, private: 1, news: 1, front: 1, sources: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, pod: 1, zap: 1, share: 1, emoji: 1 };
   var M = {}, got = {};
   function need(n) {
     if (!PARTS[n]) return Promise.reject(new Error('unknown part'));

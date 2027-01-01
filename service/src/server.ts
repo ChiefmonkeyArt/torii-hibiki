@@ -24,6 +24,7 @@ import { makeEmoji } from './emoji.ts';
 import { makePodcasts } from './podcasts.ts';
 import { makeNews } from './news.ts';
 import { makeGroups } from './groups.ts';
+import { makeCordn } from './cordn.ts';
 import { encodeQR } from '../../web/qr.mjs';
 import type { Config, Imager, Ingest, Links, Log, Store } from './types.ts';
 
@@ -33,6 +34,7 @@ type Res = http.ServerResponse;
 interface Deps {
   groups?: { ok?: (u: string) => boolean; servers?: string[] };
   log?: Log; db?: HibikiEventDatabase; store?: Store; imager?: Imager; ingest?: Ingest; links?: Links;
+  cordnConnect?: Parameters<typeof makeCordn>[0]['connect'];
   zapGet?: Parameters<typeof makeZaps>[0]['get']; signerConnect?: NonNullable<Parameters<typeof makeSignerHop>[0]>['connect'];
 }
 
@@ -59,7 +61,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   const news = makeNews({ file: path.join(cfg.dataDir, 'news.db'), signer, pods, log });
   const groups = makeGroups({ file: path.join(cfg.dataDir, 'groups.json'), cfg, store, ingest, signer, feed, log, ...deps.groups });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
-  const hop = makeSignerHop({ connect: deps.signerConnect });
+  const hop = makeSignerHop({ connect: deps.signerConnect }), cordn = makeCordn({ cfg, connect: deps.cordnConnect });
   const seen = new Map<string, number>();
   const tries = new Map<string, number[]>();
   // At most `max` tries a minute per visitor; finished entries are swept so the map stays small.
@@ -113,7 +115,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
       return json(res, 200, { ok: true }, { 'set-cookie': `hibiki_s=${signer.session(r.pubkey)}; HttpOnly; SameSite=Strict; Path=${B}/; Max-Age=2592000${secure}` });
     }
     if (route === 'logout' && post) return json(res, 200, { ok: true }, { 'set-cookie': `hibiki_s=; HttpOnly; SameSite=Strict; Path=${B}/; Max-Age=0` });
-    if (route === 'me') return json(res, 200, { owner: cfg.owner, signedIn: authed(req), profile: feed.profile(cfg.owner), version: VERSION, signerRelays: cfg.signerRelays });
+    if (route === 'me') return json(res, 200, { owner: cfg.owner, signedIn: authed(req), profile: feed.profile(cfg.owner), version: VERSION, signerRelays: cfg.signerRelays, cordn: cfg.cordn.key });
     // Remote signers (NIP-46, ADR-0008): open to visitors, because pairing comes before sign-in.
     if (route.startsWith('signer/') && post) {
       const own = authed(req), ip = ipOf(req);
@@ -177,6 +179,19 @@ export function createApp(cfg: Config, deps: Deps = {}) {
       catch (e) { log('podcast', e.message); return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
     }
     // News (ADR-0020): the front page, sections, sources and settings. The list of sources also comes as a file.
+    if (route.startsWith('cordn/')) {
+      try {
+        // Names and pictures only: who is in a private group is the browser's to ask about.
+        if (route === 'cordn/people') return json(res, 200, await named(() => feed.people(String(q.get('q') || ''))));
+        if (!post) return json(res, 405, { error: 'POST only' });
+        const b = await body(req, 160 * 1024);
+        if (route === 'cordn/cards') {
+          const pks: string[] = (Array.isArray(b?.pks) ? b.pks : []).filter((p: unknown) => typeof p === 'string' && /^[0-9a-f]{64}$/.test(p)).slice(0, 200);
+          return json(res, 200, await named(() => feed.cards([], pks).profiles));
+        }
+        return json(res, 200, await cordn.act(route.slice(6), b));
+      } catch (e) { return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
+    }
     if (route === 'groups') {
       try { return json(res, 200, post ? await groups.act(await body(req, 128 * 1024)) : await groups.view(q)); }
       catch (e) { log('groups', e.message); return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
@@ -238,7 +253,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   }
 
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 10000 }, handle);
-  return { server, store, ingest, feed, signer, pods, news, handle, close() { ingest.stop(); try { pods.close(); news.close(); groups.close(); } catch {} hop.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
+  return { server, store, ingest, feed, signer, pods, news, handle, close() { ingest.stop(); try { pods.close(); news.close(); groups.close(); } catch {} hop.close(); cordn.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

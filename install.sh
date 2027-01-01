@@ -45,8 +45,8 @@ envval() { [[ -f "$2" ]] && sed -n "s/^$1=//p" "$2" | tail -n1 | tr -d "\"' \r" 
 [[ $EUID -eq 0 ]] || die "run with sudo"
 
 # ---- preflight -------------------------------------------------------------
-for f in VERSION web/icon.svg web/icon-180.png web/welcome.webp web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js web/signer.js web/qr.mjs \
-         service/package.json service/package-lock.json service/src/server.ts service/src/eventdb.ts service/src/schema.ts service/src/compact.ts service/src/links.ts service/src/signerhop.ts service/src/imgworker.ts service/src/emoji.ts service/src/podcasts.ts service/src/news.ts service/src/newslist.ts service/src/emoji.json; do
+for f in VERSION web/icon.svg web/icon-180.png web/welcome.webp web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js web/cordn.js web/signer.js web/qr.mjs \
+         service/package.json service/package-lock.json service/src/server.ts service/src/eventdb.ts service/src/schema.ts service/src/compact.ts service/src/links.ts service/src/signerhop.ts service/src/cordn.ts service/src/imgworker.ts service/src/emoji.ts service/src/podcasts.ts service/src/news.ts service/src/newslist.ts service/src/emoji.json; do
   [[ -f "$SRC/$f" && ! -L "$SRC/$f" ]] || die "missing or symlinked $f"
 done
 for f in "$SRC"/web/stickers/*.webp; do [[ -f "$f" && ! -L "$f" ]] || die "missing or symlinked sticker ${f#$SRC/}"; done
@@ -157,6 +157,8 @@ HIBIKI_DATA=${DATA_DIR}
 HIBIKI_ORIGIN=${ORIGIN}
 HIBIKI_PRIMARY_RELAY=${HIBIKI_PRIMARY_RELAY-$(envval HIBIKI_PRIMARY_RELAY "$ENV_FILE")}
 HIBIKI_SIGNER_RELAYS=${HIBIKI_SIGNER_RELAYS-$(envval HIBIKI_SIGNER_RELAYS "$ENV_FILE")}
+HIBIKI_CORDN=${HIBIKI_CORDN-$(envval HIBIKI_CORDN "$ENV_FILE")}
+HIBIKI_CORDN_RELAYS=${HIBIKI_CORDN_RELAYS-$(envval HIBIKI_CORDN_RELAYS "$ENV_FILE")}
 ENV
 ENV_BACKUP=""
 if [[ -f "$ENV_FILE" ]]; then ENV_BACKUP="$(mktemp)"; cp -p "$ENV_FILE" "$ENV_BACKUP"; fi

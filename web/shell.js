@@ -41,14 +41,15 @@
   function note(t) { $('gate-note').textContent = t || ''; }
 
   // Crypto for remote signers and the wallet (web/nwc.js), loaded on first use.
-  var lib = null;
-  function loadLib() {
-    return lib || (lib = new Promise(function (res, rej) {
-      var s = document.createElement('script'), bad = function () { lib = null; rej(new Error('the signing code did not load')); };
-      s.src = 'nwc.js'; s.onload = function () { window.HibikiNWC ? res(window.HibikiNWC) : bad(); }; s.onerror = bad;
+  var libs = {};
+  function script(src, name) {
+    return libs[name] || (libs[name] = new Promise(function (res, rej) {
+      var s = document.createElement('script'), bad = function () { delete libs[name]; rej(new Error('part of Hibiki did not load')); };
+      s.src = src; s.onload = function () { window[name] ? res(window[name]) : bad(); }; s.onerror = bad;
       document.head.appendChild(s);
     }));
   }
+  function loadLib() { return script('nwc.js', 'HibikiNWC'); }
   var remote = window.HibikiSigner({ call: call, store: store, lib: loadLib, owner: function () { return me && me.owner; }, relays: function () { return me.signerRelays; },
     auth: function (url) { if (/^https:\/\//.test(url)) ask({ title: 'Your signer needs you to confirm', body: url, sub: 'It asked Hibiki to open this page.', yes: 'Open page' }).then(function () { window.open(url, '_blank', 'noopener,noreferrer'); }, function () {}); } });
   // The signer in use: the one paired on this device, else the browser extension.
@@ -135,6 +136,19 @@
     var go = ask({ title: 'Send to this group?', body: one && one.content, meta: String(d.r), skip: pressed() && !store.get('ask', false) });
     return one ? evs.reduce(function (p, e) { return p.then(function () { return sign(e.kind, e.tags, e.content); }).then(function (ev) { return send({ op: 'send', ev: ev }); }); }, go) : go.then(function () { return send({ op: 'login' }); });
   }
+  // Private groups (ADR-0022): web/cordn.js holds the chat keys and talks to the coordinator through the node.
+  var priv = null;
+  function cordn(d) {
+    if (!me.cordn || !nostr()) return Promise.reject(new Error('no signer on this device'));
+    if (!priv) priv = script('cordn.js', 'HibikiCordn').then(function (C) {
+      return C.open({ owner: me.owner, coord: me.cordn, pressed: pressed, signer: function () { return Promise.resolve(nostr()); },
+        call: function (path, b) { return call(path, b ? { method: 'POST', body: JSON.stringify(b) } : {}); },
+        allow: function (t, b, y) { return ask({ title: t, body: b, yes: y, sub: 'Only the people in the group can read it.', skip: pressed() && !store.get('ask', false) }); },
+        save: function (name, text) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); } });
+    });
+    priv.catch(function () { priv = null; });
+    return priv.then(function (act) { return act(d); });
+  }
   // Zap (NIP-57): the node looks up the wallet and checks the invoice; the
   // shell signs the zap request and pays. A zap skips the dialog only after a
   // real press and within the owner's own limits (ADR-0012), or when there is
@@ -213,6 +227,7 @@
       case 'feed.emoji': reply(m.id, d.a ? call('emoji', { method: 'POST', body: JSON.stringify({ a: String(d.a), on: d.on === true }) }) : call('emoji' + (d.q == null ? '' : '?q=' + encodeURIComponent(d.q)))); break;
       case 'feed.pod': reply(m.id, d.op ? call('pod', { method: 'POST', body: JSON.stringify(d) }) : call('pod?' + new URLSearchParams(d))); break;
       case 'feed.grp': reply(m.id, Array.isArray(d.sign) ? group(d) : d.op ? grp(d) : call('groups?' + new URLSearchParams(d))); break;
+      case 'feed.cordn': reply(m.id, cordn(d)); break;
       case 'feed.src': // the list of news sources is saved as a file by this page: the feed page may not download
         if (d.k === 'opml') { location.assign(API + 'news?k=opml'); break; }
         reply(m.id, d.op ? call('news', { method: 'POST', body: JSON.stringify(d) }) : call('news?' + new URLSearchParams(d))); break;

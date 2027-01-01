@@ -20,12 +20,17 @@ HibikiNap.def('groups', function (K) {
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
   // What is open: 'find', 'mine', or a server's address. Kept while you visit other pages.
-  var at = 'find', sort = 'busy', q = '', sel = null, code = {}, D = null, all = false, timer = 0, live = null;
+  var at = 'find', sort = 'busy', q = '', sel = null, code = {}, D = null, all = false, timer = 0, live = null, P = null, inv = null;
+  // The pages with a list of chats, not cards: all yours, public, private, invites.
+  function mine() { return at === 'mine' || at === 'pub' || at === 'priv' || at === 'inv'; }
+  var TITLES = { mine: 'Your groups', pub: 'Public groups', priv: 'Private groups', inv: 'Invites' };
   var SORTS = [['busy', 'Most active'], ['people', 'Most members'], ['follow', 'People you follow'], ['fresh', 'Newest']];
   function by(k) { return D.groups.find(function (g) { return g.k === k; }); }
-  function pic(g) { return g.pic ? h('img', { class: 'gpi', src: g.pic, alt: '', loading: 'lazy' }) : h('span', { class: 'gpi', style: 'background:' + siteHue(g.k), 'aria-hidden': 'true' }, (Array.from(g.name)[0] || '#').toUpperCase()); }
+  function pic(g) { return g.pic ? h('img', { class: 'gpi', src: g.pic, alt: '', loading: 'lazy' }) : h('span', { class: 'gpi', style: 'background:' + siteHue(g.priv || g.inv ? g.name : g.k), 'aria-hidden': 'true' }, (Array.from(g.name)[0] || '#').toUpperCase()); }
   function members(g) { return g.n + (g.n === 1 ? ' member' : ' members'); }
-  function take(r) { D = r; Object.assign(S.profiles, r.profiles); return r; }
+  function take(r) { D = r; Object.assign(S.profiles, r.profiles); mix(); return r; }
+  // Private groups (ADR-0022) live in this browser, so they are added to what the node knows.
+  function mix() { if (P && P.data()) D.groups = D.groups.filter(function (g) { return !g.priv; }).concat(P.data().groups); }
   function grp(d, ms) { return rpc('feed.grp', d, ms); }
   // Signs and sends to the group's own server; the signer may wait for its owner.
   function sign(g, evs) { return grp({ r: g.r, sign: evs }, 150000); }
@@ -50,26 +55,29 @@ HibikiNap.def('groups', function (K) {
 
   var box, list, side;
   function rail() {
-    var mine = D.groups.filter(function (g) { return g.mine; }), un = mine.filter(function (g) { return g.un; }).length;
-    function b(k, ic, label, n) { return btn([icon(ic), h('span', {}, label), h('span', { class: 'm' }, n == null ? '' : String(n))], { 'aria-pressed': at === k ? 'true' : 'false', title: label }, function () { at = k; sel = null; all = false; draw(); }); }
-    return h('nav', { class: 'glass cv', 'aria-label': 'Groups' }, h('h3', { style: 'padding-top:8px' }, 'Find'), b('find', 'find', 'Discover', D.groups.filter(function (g) { return !g.thin; }).length),
-      h('h3', {}, 'Your groups'), b('mine', 'people', un ? 'All, ' + un + ' new' : 'All', mine.length),
+    var my = D.groups.filter(function (g) { return g.mine; }), un = my.filter(function (g) { return g.un; }).length, pr = my.filter(function (g) { return g.priv; }).length, got = P && P.data() ? P.data().invites.length : 0;
+    function b(k, ic, label, n) { return btn([icon(ic), h('span', {}, label), h('span', { class: 'm' }, n == null ? '' : String(n))], { 'aria-pressed': at === k ? 'true' : 'false', title: label }, function () { at = k; sel = null; all = false; draw(); if (k === 'inv') check(); }); }
+    return h('nav', { class: 'glass cv', 'aria-label': 'Groups' }, h('h3', { style: 'padding-top:8px' }, 'Find'), b('find', 'find', 'Discover', D.groups.filter(function (g) { return !g.thin && !g.priv; }).length), P ? b('inv', 'mail', 'Invites', got) : null,
+      h('h3', {}, 'Your groups'), b('mine', P ? 'rows' : 'people', un ? 'All, ' + un + ' new' : 'All', my.length), P ? [b('pub', 'world', 'Public', my.length - pr), b('priv', 'lock', 'Private', pr)] : null,
       h('h3', {}, 'Group servers'), D.servers.map(function (s) { return b(s.r, 'srv', s.host, s.why === 'down' ? 'off' : s.why ? 'sign in' : s.n); }),
       btn([icon('plus'), h('span', {}, 'Add a server')], { title: 'Add a server' }, addServer),
-      btn([icon('plus'), h('span', {}, 'New group')], { class: 'new', title: 'New group' }, create));
+      btn([icon('plus'), h('span', {}, 'New group')], { class: 'new', title: 'New group' }, function () { P ? P.choose(create, openPriv) : create(); }));
   }
   function draw(fresh) {
     if (live) { live.stop(); live = null; }
-    clear(box); box.className = 'grw' + (at === 'mine' ? ' my' : '');
-    list = h('div', { class: at === 'mine' ? 'grl' : 'ggs' }); side = h('aside', { class: 'glass grt', 'aria-label': 'Group' });
-    add(box, [rail(), h('section', { class: 'glass gmd', 'aria-label': at === 'mine' ? 'Your groups' : 'Discover groups' }, at === 'mine' ? h('div', { class: 'ch', style: 'min-height:60px' }, h('h2', {}, 'Your groups')) : top(), list), side]);
+    clear(box); box.className = 'grw' + (mine() ? ' my' : '');
+    list = h('div', { class: mine() ? 'grl' : 'ggs' }); side = h('aside', { class: 'glass grt', 'aria-label': 'Group' });
+    add(box, [rail(), h('section', { class: 'glass gmd', 'aria-label': mine() ? TITLES[at] : 'Discover groups' }, mine() ? h('div', { class: 'ch', style: 'min-height:60px' }, h('h2', {}, TITLES[at]), at === 'priv' ? btn('Who sees what', { class: 'btn sm', style: 'margin-left:auto' }, P.sees) : at === 'inv' ? btn('Check now', { class: 'btn sm', style: 'margin-left:auto' }, function (e) { check(e.currentTarget); }) : null) : top(), list), side]);
     fill();
     var s = picked(), wide = window.matchMedia('(min-width:861px)').matches;
     if (!sel && wide && s.length) sel = s[0].k;
     if (sel) look(true); else empty();
     if (fresh) load();
   }
-  function empty() { clear(side); add(side, h('p', { class: 'gem' }, at === 'mine' ? 'Groups you join show up here.' : 'Pick a group to look inside.')); }
+  function empty() { clear(side); add(side, h('p', { class: 'gem' }, at === 'inv' ? 'Invites to private groups open here.' : mine() ? 'Groups you join show up here.' : 'Pick a group to look inside.')); }
+  function openPriv(k) { mix(); at = k ? 'priv' : 'inv'; sel = k || null; draw(); if (k) side.classList.add('open'); }
+  // Reading invites needs the signer, so it is done now and then, or when asked.
+  function check(b) { var d = P.data(); if (!d || !d.ready) return; if (b) { b.disabled = true; b.textContent = 'Checking\u2026'; } P.ask('check', { now: !!b }, 120000).then(null, function (e) { if (b) P.oops(e); }).then(function () { if (b) { b.disabled = false; b.textContent = 'Check now'; } }); }
   function top() {
     var s = D.servers.find(function (x) { return x.r === at; }), find = h('input', { class: 'gin', type: 'search', value: q, placeholder: 'Search groups by name or subject', 'aria-label': 'Search groups' });
     find.addEventListener('input', function () { q = find.value.trim().toLowerCase(); all = false; fill(); });
@@ -80,15 +88,20 @@ HibikiNap.def('groups', function (K) {
       h('div', { class: 'chips' }, SORTS.map(function (o) { return btn(o[1], { class: 'chip' + (sort === o[0] ? ' on' : ''), 'aria-pressed': sort === o[0] ? 'true' : 'false' }, function (e) { sort = o[0]; e.currentTarget.parentNode.querySelectorAll('button').forEach(function (b) { var on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); fill(); }); })));
   }
   function picked() {
-    if (at === 'mine') return D.groups.filter(function (g) { return g.mine; }).sort(function (a, b) { return (b.last ? b.last.at : 0) - (a.last ? a.last.at : 0) || b.n - a.n; });
-    var o = D.groups.filter(function (g) { return (at === 'find' || g.r === at) && !g.lost && (q ? (g.name + ' ' + g.about).toLowerCase().indexOf(q) >= 0 : all || !g.thin) && (sort !== 'follow' || g.fn); });
+    if (at === 'inv') return P.data() ? P.data().invites.map(function (i) { return { k: i.id, pk: i.name, name: i.name, inv: i, priv: true, last: { at: i.at > 1e11 ? i.at / 1000 : i.at, pk: i.by[0], text: 'invited you' } }; }) : [];
+    if (mine()) return D.groups.filter(function (g) { return g.mine && (at === 'mine' || !!g.priv === (at === 'priv')); }).sort(function (a, b) { return (b.last ? b.last.at : 0) - (a.last ? a.last.at : 0) || b.n - a.n; });
+    var o = D.groups.filter(function (g) { return !g.priv && (at === 'find' || g.r === at) && !g.lost && (q ? (g.name + ' ' + g.about).toLowerCase().indexOf(q) >= 0 : all || !g.thin) && (sort !== 'follow' || g.fn); });
     return o.sort({ busy: function (a, b) { return b.w - a.w || b.fn - a.fn || b.n - a.n; }, people: function (a, b) { return b.n - a.n; }, follow: function (a, b) { return b.fn - a.fn || b.w - a.w; }, fresh: function (a, b) { return b.at - a.at; } }[sort]);
   }
   function fill() {
     var s = picked(), y = list.scrollTop; clear(list);
-    if (at === 'mine') {
+    if (at === 'priv') add(list, P.due());
+    if ((at === 'priv' || at === 'inv') && !s.length) {
+      var on = P.data() && P.data().ready;
+      add(list, h('div', { class: 'gem' }, !P.data() ? 'Opening your private groups\u2026' : at === 'inv' && on ? 'No invites right now.' : on ? 'No private groups yet.' : 'Chats only the people in them can read.', P.data() && !(on && at === 'inv') ? h('div', {}, on ? btn('New private group', { class: 'btn p' }, function () { P.create(openPriv); }) : btn('Turn on private groups', { class: 'btn p' }, function () { P.turnOn(draw); })) : null));
+    } else if (mine()) {
       if (!s.length) add(list, h('div', { class: 'gem' }, 'You are not in any groups yet.', h('div', {}, btn('Find a group', { class: 'btn p' }, function () { at = 'find'; draw(); }))));
-      s.forEach(function (g) { add(list, btn([pic(g), h('span', {}, h('span', { class: 'l' }, h('b', {}, g.name), h('span', { class: 'm' }, g.last ? ago(g.last.at) : '')), h('span', { class: 'l' }, h('span', { class: 't' }, g.last ? (g.last.pk === (S.me && S.me.owner) ? 'You' : prof(g.last.pk).name) + ': ' + g.last.text : members(g)), g.un && g.k !== sel ? h('i', { title: g.un + ' new' }, g.un > 19 ? '20+' : String(g.un)) : null))], { class: 'gr', 'data-k': g.k, 'aria-current': g.k === sel ? 'true' : null }, function () { sel = g.k; look(); })); });
+      s.forEach(function (g) { add(list, btn([pic(g), h('span', {}, h('span', { class: 'l' }, h('b', {}, g.name), h('span', { class: 'm' }, g.last ? ago(g.last.at) : '')), h('span', { class: 'l' }, h('span', { class: 't' }, g.last ? (!g.last.pk ? '' : g.last.pk === (S.me && S.me.owner) ? 'You' : prof(g.last.pk).name) + (g.last.pk ? g.inv ? ' ' : ': ' : '') + g.last.text : members(g)), g.un && g.k !== sel ? h('i', { title: g.un + ' new' }, g.un > 19 ? '20+' : String(g.un)) : null), P && at !== 'priv' && at !== 'pub' ? P.tag(!g.priv) : null)], { class: 'gr', 'data-k': g.k, 'aria-current': g.k === sel ? 'true' : null }, function () { sel = g.k; look(); })); });
     } else {
       add(list, s.length ? h('div', { class: 'ggr' }, s.map(card)) : h('p', { class: 'gem' }, D.busy ? 'Looking for groups\u2026' : q ? 'No group matches that.' : 'No groups here right now.'));
       var n = q || all ? 0 : D.groups.filter(function (g) { return g.thin && !g.lost && (at === 'find' || g.r === at); }).length;
@@ -98,19 +111,20 @@ HibikiNap.def('groups', function (K) {
   }
   // The group on the right: a look inside before you join, or the whole chat once you have.
   function look(first) {
-    var g = by(sel), mine = at === 'mine', el = side;
+    var g = at === 'inv' ? picked().find(function (x) { return x.k === sel; }) : by(sel), my = mine(), el = side;
     if (live) { live.stop(); live = null; }
     if (!g) return empty();
-    list.querySelectorAll('[data-k]').forEach(function (x) { var on = x.dataset.k === sel; if (mine) { if (on) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); } else x.classList.toggle('sel', on); });
-    clear(el); el.classList.toggle('open', !first || (mine && !!sel && !window.matchMedia('(max-width:860px)').matches));
+    list.querySelectorAll('[data-k]').forEach(function (x) { var on = x.dataset.k === sel; if (my) { if (on) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); } else x.classList.toggle('sel', on); });
+    clear(el); el.classList.toggle('open', !first || (my && !!sel && !window.matchMedia('(max-width:860px)').matches));
     function back() { el.classList.remove('open'); if (live) { live.stop(); live = null; } }
-    if (!mine) add(el, h('div', { class: 'gpv' }, h('div', { class: 'gti' }, pic(g), h('div', {}, h('h2', {}, g.name), h('span', { class: 'm' }, members(g) + ' \u00B7 ' + g.host)), btn('\u2715', { class: 'btn sm dx', 'aria-label': 'Back to the list' }, back)),
+    if (at === 'inv') return P.pane(el, g.inv, pic, openPriv);
+    if (!my) add(el, h('div', { class: 'gpv' }, h('div', { class: 'gti' }, pic(g), h('div', {}, h('h2', {}, g.name), h('span', { class: 'm' }, members(g) + ' \u00B7 ' + g.host)), btn('\u2715', { class: 'btn sm dx', 'aria-label': 'Back to the list' }, back)),
       h('p', { class: 's' }, g.about || 'No description.'),
       g.f.length ? h('div', { class: 'gwh' }, h('span', {}, g.f.slice(0, 3).map(function (p) { return avatar(p, 'sm'); })), h('div', {}, g.f.slice(0, 2).map(function (p) { return prof(p).name; }).join(g.fn > 2 ? ', ' : ' and ') + (g.fn > 2 ? ' and ' + (g.fn - 2) + (g.fn > 3 ? ' others' : ' other') : '') + ' you follow')) : null,
       joinBtn(g, 'w'), g.mine ? null : h('p', { class: 'm c' }, 'Joining tells this group\u2019s server who you are. Anyone can read what you post.')));
     need('room').then(function (m) {
       if (sel !== g.k || el !== side || live) return;
-      live = m.open(el, g, { full: mine, pic: pic, back: back, members: members, sign: sign, seen: function () { if (g.un) { g.un = 0; fill(); } }, left: function () { g.mine = false; sel = null; draw(true); } });
+      live = m.open(el, g, { full: my, P: P, pic: pic, back: back, members: members, sign: sign, seen: function (now) { if (g.un || now) { g.un = 0; fill(); } }, left: function () { g.mine = false; sel = null; draw(true); } });
     }, oops);
   }
   function oops(e) { toast(e.message); }
@@ -142,6 +156,7 @@ HibikiNap.def('groups', function (K) {
   }
 
   function load() {
+    if (P && P.data()) P.ask('sync').catch(function () {});
     return grp({ k: 'home' }).then(function (r) { var first = !D; take(r); if (S.section !== 'groups' || !box.isConnected) return; if (first || !live || !by(sel)) draw(); else { box.replaceChild(rail(), box.firstChild); fill(); } },
       function (e) { if (D || !box.isConnected) return; clear(box); add(box, h('div', { class: 'glass empty', style: 'grid-column:1/-1' }, h('p', {}, 'Could not read the groups: ' + e.message), btn('Try again', { class: 'btn' }, load))); });
   }
@@ -150,7 +165,11 @@ HibikiNap.def('groups', function (K) {
     V.pg.classList.add('cpg'); box = h('div', { class: 'grw' }); V.pg.appendChild(box);
     if (D) draw(); else add(box, h('p', { class: 'm', style: 'grid-column:1/-1;padding:30px;text-align:center' }, 'Looking for groups\u2026'));
     load();
-    var mine = box; timer = setInterval(function () { if (!mine.isConnected) { clearInterval(timer); if (live && box === mine) { live.stop(); live = null; } } else if (!document.hidden) load(); }, D && D.busy ? 5000 : 30000);
+    if (S.me && S.me.cordn && !P) need('private').then(function (m) {
+      P = m; m.on(function () { if (!D || S.section !== 'groups' || !box.isConnected) return; mix(); if (at === 'inv' || !live) draw(); else { box.replaceChild(rail(), box.firstChild); if (mine()) fill(); } });
+      if (D) draw(); m.ask('home').then(function () { m.ask('sync').catch(function () {}); check(); }, m.oops);
+    }, oops);
+    var own = box; timer = setInterval(function () { if (!own.isConnected) { clearInterval(timer); if (live && box === own) { live.stop(); live = null; } } else if (!document.hidden) load(); }, D && D.busy ? 5000 : 30000);
   }
   return { groupsPage: groupsPage };
 });

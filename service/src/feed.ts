@@ -555,5 +555,13 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }: { cfg: Co
   /** Posts kept elsewhere, such as in a group, as cards with the people they name. */
   function cards(evs: NostrEvent[], people: string[] = []) { const items = evs.map((e) => card(e, new Map())); return { items, profiles: withProfiles(items, people) }; }
 
-  return { cards, mentionPks, section, thread, note, author, share, signal, profile, warmLinks, SECTIONS };
+  /** People you follow whose name or npub has `q` in it, for inviting to a private group. */
+  function people(q: string) {
+    const w = q.trim().toLowerCase().slice(0, 80), all = [...g.follows].map((pk) => [pk, profile(pk)] as const);
+    const rank = (p: { name: string }) => (p.name.toLowerCase().startsWith(w) ? 0 : 1);
+    return all.filter(([, p]) => !w || p.name.toLowerCase().includes(w) || p.npub.startsWith(w) || p.nip05.toLowerCase().includes(w))
+      .sort((a, b) => rank(a[1]) - rank(b[1]) || a[1].name.localeCompare(b[1].name)).slice(0, 40).map(([pk, p]) => ({ pk, ...p }));
+  }
+
+  return { cards, people, mentionPks, section, thread, note, author, share, signal, profile, warmLinks, SECTIONS };
 }
