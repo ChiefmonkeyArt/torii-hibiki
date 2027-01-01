@@ -25,6 +25,7 @@ import { makePodcasts } from './podcasts.ts';
 import { makeNews } from './news.ts';
 import { makeGroups } from './groups.ts';
 import { makeCordn } from './cordn.ts';
+import { makeKeep } from './keep.ts';
 import { encodeQR } from '../../web/qr.mjs';
 import type { Config, Imager, Ingest, Links, Log, Store } from './types.ts';
 
@@ -61,7 +62,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   const news = makeNews({ file: path.join(cfg.dataDir, 'news.db'), signer, pods, log });
   const groups = makeGroups({ file: path.join(cfg.dataDir, 'groups.json'), cfg, store, ingest, signer, feed, log, ...deps.groups });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
-  const hop = makeSignerHop({ connect: deps.signerConnect }), cordn = makeCordn({ cfg, connect: deps.cordnConnect });
+  const hop = makeSignerHop({ connect: deps.signerConnect }), cordn = makeCordn({ cfg, connect: deps.cordnConnect }), keep = makeKeep(cfg.dataDir);
   const seen = new Map<string, number>();
   const tries = new Map<string, number[]>();
   // At most `max` tries a minute per visitor; finished entries are swept so the map stays small.
@@ -185,6 +186,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
         if (route === 'cordn/people') return json(res, 200, await named(() => feed.people(String(q.get('q') || ''))));
         if (!post) return json(res, 405, { error: 'POST only' });
         const b = await body(req, 160 * 1024);
+        if (route === 'cordn/keep') return json(res, 200, keep.act(b));
         if (route === 'cordn/cards') {
           const pks: string[] = (Array.isArray(b?.pks) ? b.pks : []).filter((p: unknown) => typeof p === 'string' && /^[0-9a-f]{64}$/.test(p)).slice(0, 200);
           return json(res, 200, await named(() => feed.cards([], pks).profiles));

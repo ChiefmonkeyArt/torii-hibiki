@@ -13,6 +13,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { makeCordn, checkSealed } from '../src/cordn.ts';
 import { local, relay } from './relay.mjs';
 import { standIn } from './coordinator.mjs';
+import { makeKeep } from '../src/keep.ts';
 
 (0, eval)(fs.readFileSync(new URL('../../web/cordn.js', import.meta.url), 'utf8')); // the very file the browser gets
 const makeEngine = globalThis.HibikiCordn.engine;
@@ -29,12 +30,12 @@ async function world(t) {
   t.after(() => { for (const n of nodes) n.close(); server.kill(); r.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   return {
     coord, file, relay: r, server,
-    person(disk = memory(), sk = generateSecretKey()) {
+    person(disk = memory(), sk = generateSecretKey(), keep = null) {
       const owner = getPublicKey(sk), lose = { n: 0 }, pressed = { sign: 0, open: 0, seal: 0 };
       const node = makeCordn({ cfg: { cordn: { key: coord, relays: ['wss://stand-in.example'] } }, connect: (_, pk, on) => local(r.url, 21059, pk, on) }); nodes.push(node);
       const signer = { signEvent: async (e) => { pressed.sign++; return finalizeEvent(e, sk); }, nip44: { encrypt: async (pk, s) => { pressed.seal++; return v2.encrypt(s, v2.utils.getConversationKey(sk, pk)); }, decrypt: async (pk, s) => { pressed.open++; return v2.decrypt(s, v2.utils.getConversationKey(sk, pk)); } } };
       const e = makeEngine({ owner, coord, signer: async () => signer, disk,
-        call: async (route, b) => { const r = await node.act(route.slice(6), b); if (lose.n && route === 'cordn/send' && !--lose.n) throw Object.assign(new Error('lost'), { status: 502 }); return r; } });
+        call: async (route, b) => { if (route === 'cordn/keep') return keep.act(b); const r = await node.act(route.slice(6), b); if (lose.n && route === 'cordn/send' && !--lose.n) throw Object.assign(new Error('lost'), { status: 502 }); return r; } });
       return { ...e, owner, sk, disk, pressed, lose, says: async (gid) => (await e.room(gid, 500)).items.filter((i) => !i.note).map((i) => i.content) };
     },
   };
@@ -43,12 +44,12 @@ async function world(t) {
 test('two people chat in private; someone removed reads nothing that follows; a backup brings it all back', { timeout: 90000 }, async (t) => {
   const w = await world(t), ann = w.person(), bob = w.person(), cat = w.person();
   await Promise.all([ann, bob, cat].map((p) => p.turnOn()));
-  assert.deepEqual(ann.pressed, { sign: 2, open: 1, seal: 0 }, 'turning on: two signatures and one unlock');
+  assert.deepEqual(ann.pressed, { sign: 2, open: 1, seal: 1 }, 'turning on: two signatures, one unlock and one lock for backups');
   assert.deepEqual(await ann.ready([bob.owner, cat.owner, 'f'.repeat(64)]), [bob.owner, cat.owner]);
 
   const { gid, why } = await ann.create('Garden', 'Seeds and weather', [bob.owner, cat.owner]);
   assert.equal(why, '');
-  assert.deepEqual(ann.pressed, { sign: 2, open: 1, seal: 0 }, 'making a group and inviting needs no signer');
+  assert.deepEqual(ann.pressed, { sign: 2, open: 1, seal: 1 }, 'making a group and inviting needs no signer');
   for (const p of [bob, cat]) {
     await p.check();
     const [i] = (await p.home()).invites;
@@ -128,4 +129,48 @@ test('the node passes on sealed envelopes to its own coordinator and nothing els
   assert.match(checkSealed(ev({ kind: 1 }), coord), /sealed/);
   assert.match(checkSealed(ev({ created_at: at - 9999 }), coord), /clock/);
   await assert.rejects(makeCordn({ cfg: { cordn: { key: '', relays: [] } } }).act('open', {}), /not set up/);
+});
+
+test('backups go to the node by themselves, and a new browser carries on from one', { timeout: 90000 }, async (t) => {
+  const w = await world(t), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keep-')), keep = makeKeep(dir, path.join(dir, 'none')), list = () => keep.act({ do: 'list' }).list;
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const ann = w.person(), bob = w.person(memory(), undefined, keep);
+  await Promise.all([ann.turnOn(), bob.turnOn()]);
+  await bob.keep(); assert.equal(list().length, 0, 'nothing to keep yet');
+  const { gid } = await ann.create('Garden', '', [bob.owner]);
+  await bob.check(); await bob.answer((await bob.home()).invites[0].id, true);
+  const before = { ...bob.pressed };
+  await bob.keep(); await bob.keep();
+  assert.equal(list().length, 1); assert.equal((await bob.home()).due, false); assert.ok((await bob.home()).auto > 0);
+  const first = list()[0], text = keep.act({ do: 'get', id: first.id }).text;
+  assert.ok(!/Garden/.test(text)); assert.ok(!text.includes((await bob.disk.get('auto')).raw), 'the key never leaves in the clear');
+  await bob.send(gid, 9, 'Sent after the backup', []); await bob.keep();
+  assert.equal(keep.act({ do: 'get', id: first.id }).text, text, 'ordinary messages wait for the hourly copy');
+  await bob.disk.put({ auto: { ...(await bob.disk.get('auto')), at: 1 } }); await bob.keep();
+  assert.notEqual(keep.act({ do: 'get', id: first.id }).text, text);
+  assert.deepEqual(bob.pressed, before, 'no backup after the first needs the signer');
+
+  const next = w.person(memory(), bob.sk, keep);
+  await next.turnOn();
+  assert.equal(await next.restore(keep.act({ do: 'get', id: first.id }).text, first.id), 1);
+  await next.keep(); assert.equal(list().length, 1);
+  assert.deepEqual(await next.says(gid), ['Sent after the backup']);
+  await bob.disk.put({ due: 'x' }); await bob.keep();
+  assert.equal((await bob.home()).moved, true); await assert.rejects(bob.send(gid, 9, 'twice', []), /another browser/);
+  await next.send(gid, 9, 'From the new browser', []); await ann.sync(); assert.equal((await ann.says(gid)).at(-1), 'From the new browser');
+  // and back again, once asked
+  await bob.restore(keep.act({ do: 'get', id: first.id }).text, first.id); await bob.keep();
+  assert.equal((await bob.home()).moved, false); await bob.send(gid, 9, 'Back', []); await ann.sync(); assert.equal((await ann.says(gid)).at(-1), 'Back');
+  await next.moved(list()); assert.equal((await next.home()).moved, true);
+});
+
+test('the node keeps whole backups only, four browsers at most', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keep-')), keep = makeKeep(dir, path.join(dir, 'none')), id = (n) => String(n).repeat(32), put = (o) => keep.act({ do: 'put', id: id(1), by: id(1), i: 0, of: 1, part: 'a', ...o });
+  put({}); put({ of: 2, part: 'b' });
+  assert.equal(keep.act({ do: 'get', id: id(1) }).text, 'a', 'half an upload changes nothing');
+  assert.throws(() => put({ i: 0, by: id(2) }), /moved/); assert.throws(() => put({ i: 5, of: 9 }), /wrong order/);
+  for (const bad of [{ id: '../../etc/x' }, { by: 'x' }, { of: 9999 }, { part: 'x'.repeat(100001) }, { part: '' }]) assert.throws(() => put(bad), /bad backup/);
+  for (const n of [2, 3, 4, 5, 6]) put({ id: id(n) });
+  assert.equal(keep.act({ do: 'list' }).list.length, 4);
+  fs.rmSync(dir, { recursive: true });
 });

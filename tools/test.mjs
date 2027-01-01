@@ -227,6 +227,12 @@ t('one-tap zaps: shell owns the secret, the amount, and the limits (ADR-0012)', 
   assert.match(shell, /send\('feed\.walletstate', s\)/); assert.match(nap, /m\.type === 'feed\.walletstate'/);
   assert.match(sh, /web\/wallet\.js web\/nwc\.js/, 'installer preflight lists the wallet files');
 });
+t('private groups: a new server with the saved key gets its copy back before the coordinator starts (ADR-0023)', () => {
+  const had = sh.indexOf('had=1'), key = sh.indexOf('Keeps the saved key for ever'), back = sh.indexOf('if [[ -n "$had"'), start = sh.indexOf('systemctl enable "$CORDN_UNIT"');
+  assert.ok(had > 0 && key > had && back > key && start > back, 'look for the key, then fetch, then start');
+  assert.match(sh, /dist\/groupcopy\.mjs/); assert.match(sh, /service\/src\/keep\.ts service\/src\/groupcopy\.ts/);
+});
+
 t('private groups: the bundle matches its source, loads on first use, and the settings survive updates (ADR-0022)', () => {
   const size = gz('web/cordn.js'); console.log(`     private groups crypto (loaded on first use) ${size} B`);
   assert.ok(size <= 112 * 1024, `cordn ${size}`);

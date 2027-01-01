@@ -3,6 +3,7 @@
 - **Status:** Accepted. The owner approved the text version, both backups, and putting it live with its coordinator, on 2027-01-01
 - **Date:** 2027-01-01
 - **Ships in:** v0.2.35
+- **Backups changed by:** ADR-0023
 - **Extends:** ADR-0021 (groups), ADR-0006 (page size), ADR-0008 (sealed messages through the node), ADR-0012 (one press)
 
 ## The problem

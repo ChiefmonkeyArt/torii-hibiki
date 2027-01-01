@@ -29,9 +29,10 @@ HibikiNap.def('private', function (K) {
   function turnOn(then) {
     box('Turn on private groups', function (sh) {
       return [h('p', { class: 's' }, 'You do this once in this browser.'), me(),
-        h('ol', { class: 'pst' }, [['Approve in your signer', 'Two signatures and one unlock. They prove these chats belong to your npub. Your own key never leaves the signer.'], ['Hibiki makes a chat key here', 'It lives in this browser and opens your messages. Your node never gets it.'], ['Save a backup', 'After you make or join a group. Without it, clearing this browser loses your private chats.']].map(function (x, i) { return h('li', {}, h('i', {}, String(i + 1)), h('span', {}, h('b', {}, x[0]), x[1])); })),
+        h('ol', { class: 'pst' }, [['Approve in your signer', 'Two signatures and two locks. They prove these chats belong to your npub. Your own key never leaves the signer.'], ['Hibiki makes a chat key here', 'It lives in this browser and opens your messages. Your node never gets it.'], ['Backups look after themselves', 'A locked copy goes to your node whenever something changes. Only your signer can open it.']].map(function (x, i) { return h('li', {}, h('i', {}, String(i + 1)), h('span', {}, h('b', {}, x[0]), x[1])); })),
+        D && D.kept ? back(sh.close) : null,
         h('p', { class: 'm' }, 'Others can then see that you can be invited, and nothing more.'),
-        h('div', { class: 'row' }, btn('I have a backup', { class: 'btn', style: 'margin-right:auto' }, function () { restore(sh.close); }), btn('Not now', { class: 'btn' }, sh.close), does('Approve in signer', 'Waiting for your signer\u2026', function () { return ask('on', {}, 180000).then(function () { sh.close(); toast('Private groups are on'); if (then) then(); }); }))];
+        h('div', { class: 'row' }, btn('I have a backup file', { class: 'btn', style: 'margin-right:auto' }, function () { restore(sh.close); }), btn('Not now', { class: 'btn' }, sh.close), does('Approve in signer', 'Waiting for your signer\u2026', function () { return ask('on', {}, 180000).then(function () { sh.close(); toast('Private groups are on'); if (then) then(); }); }))];
     });
   }
 
@@ -80,21 +81,29 @@ HibikiNap.def('private', function (K) {
   }
 
   function backup() { return ask('backup', {}, 180000).then(function () { toast('Backup saved to your downloads'); }); }
+  function returned(r) { toast(r.n === 1 ? '1 private group is back' : r.n + ' private groups are back'); }
+  // The newest automatic backup on the node, for a browser that has no chats yet.
+  function back(then) { return h('div', { class: 'pdu', style: 'margin:0' }, h('span', {}, h('b', {}, 'Your node has a backup from ' + day(D.kept.at) + '. '), 'Bring your chats here if you no longer use the browser they came from. It stops working with them.'), does('Bring them back', 'Waiting for your signer\u2026', function () { return ask('back', {}, 180000).then(function (r) { returned(r); if (then) then(); }); })); }
+  function day(t) { return new Date(t * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  function arm() { return ask('auto', {}, 180000).then(function () { toast('Automatic backups are on'); }); }
   function restore(then) {
     var f = h('input', { type: 'file', accept: '.json,application/json' });
     f.addEventListener('change', function () {
       if (!f.files[0]) return; toast('Your signer opens the backup\u2026');
-      f.files[0].text().then(function (t) { return ask('restore', { text: t }, 180000); }).then(function (r) { toast(r.n === 1 ? '1 private group is back' : r.n + ' private groups are back'); if (then) then(); }, oops);
+      f.files[0].text().then(function (t) { return ask('restore', { text: t }, 180000); }).then(function (r) { returned(r); if (then) then(); }, oops);
     });
     f.click();
   }
-  function sees() {
+  function sees() { return ask('home').then(seen, seen); } // with the dates of the last backups
+  function seen() {
     function part(t, l) { return [h('h3', {}, t), h('ul', { class: 'psee' }, l.map(function (x) { var no = x[0] === '-'; return h('li', { class: no ? 'no' : '' }, icon(no ? 'lock' : 'yes'), no ? x.slice(1) : x); }))]; }
     box('Who sees what', function (sh) {
       return [part('The people in this group', ['Your name, picture and npub', 'Everything you send from here on']), part('Your node', ['Which npubs get an invite, and when', 'Whose names and pictures it looks up for you', 'The size and time of each locked message', '-Not the words']),
         part('Everyone else', ['That you have turned on private groups', '-Not which groups, who is in them or what is said']),
+        D && D.ready ? part('Backups', [D.moved ? '-These chats moved to another browser' : D.auto > 0 ? 'Your chats: a locked copy went to your node on ' + day(D.auto) : D.auto === 0 ? 'Your chats: a locked copy goes to your node when you have a group' : '-Automatic backups are off',
+          !D.copy ? '-No copy away from your node yet. It tries every night' : D.copy.on ? 'Your node\u2019s side: a locked copy went to ' + D.copy.on + ' other servers on ' + day(D.copy.at) : '-The copy away from your node did not work on ' + day(D.copy.at)]) : null,
         h('p', { class: 'm' }, 'The encryption is MLS. The library Hibiki uses for it has not had an independent security audit yet.'),
-        h('div', { class: 'row' }, btn('Restore a backup', { class: 'btn', style: 'margin-right:auto' }, function () { restore(sh.close); }), D && D.groups.length ? does('Save a backup', 'Waiting for your signer\u2026', function () { return backup().then(sh.close); }) : btn('Close', { class: 'btn' }, sh.close))];
+        h('div', { class: 'row' }, btn('Restore a backup', { class: 'btn', style: 'margin-right:auto' }, function () { restore(sh.close); }), D && D.groups.length ? does('Save a backup file', 'Waiting for your signer\u2026', function () { return backup().then(sh.close); }) : btn('Close', { class: 'btn' }, sh.close))];
     });
   }
   function people(g, r) {
@@ -124,6 +133,14 @@ HibikiNap.def('private', function (K) {
   function choose(pub, then) {
     box('New group', function (sh) { return [h('div', { class: 'pch' }, btn([icon('world'), h('span', {}, h('b', {}, 'Public group'), h('span', { class: 'm' }, 'Anyone can find it, read it and join.'))], { class: 'btn' }, function () { sh.close(); pub(); }), btn([icon('lock'), h('span', {}, h('b', {}, 'Private group'), h('span', { class: 'm' }, 'Only people you invite. Locked so nobody else can read it, up to 50 people.'))], { class: 'btn' }, function () { sh.close(); create(then); })), h('div', { class: 'row' }, btn('Cancel', { class: 'btn' }, sh.close))]; });
   }
-  function due() { return D && D.due ? h('div', { class: 'pdu' }, h('span', {}, h('b', {}, 'Save a backup. '), 'Your groups have changed. Without a new one, clearing this browser loses them.'), does('Save a backup', 'Waiting for your signer\u2026', backup)) : null; }
+  function note(b, t, go) { return h('div', { class: 'pdu' }, h('span', {}, h('b', {}, b + ' '), t), go || null); }
+  function due() {
+    if (!D || !D.ready) return null;
+    var w = 'Waiting for your signer\u2026';
+    if (D.moved) return note('These chats moved to another browser.', 'They carry on there.', D.kept ? does('Bring them back here', w, function () { return ask('back', {}, 180000).then(returned); }, '') : null);
+    if (D.kept) return back();
+    if (D.auto < 0 && D.groups.length) return note('Turn on automatic backups.', 'Without them, clearing this browser loses your private chats. Your signer asks once.', does('Turn on backups', w, arm));
+    return D.bad && D.auto >= 0 ? note('The backup has not reached your node.', 'Hibiki keeps trying. ' + D.bad) : null;
+  }
   return { ask: ask, tag: tag, turnOn: turnOn, create: create, choose: choose, sees: sees, people: people, leave: leave, pane: pane, due: due, oops: oops, data: function () { return D; }, on: function (f) { told = f; } };
 });

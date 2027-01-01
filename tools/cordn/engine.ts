@@ -30,6 +30,8 @@ interface Group {
   keys: [string, string][]; changes: Change[]; out: { sealed: string; ev: ChatCordnMessageEnvelope }[]; to: Welcome[];
   lost: number; behind: boolean;
 }
+/** Automatic backups (ADR-0023): one slot on the node and one key, made with one press. take: this browser has just restored it. */
+interface Auto { id: string; by: string; raw: string; key: string; at: number; mark: string; take?: boolean }
 interface Invite { ref: string; at: number; welcome: string; after: number; gid: string; name: string; about: string; people: string[]; by: string[] }
 
 const DAY = 86400, LIFE = 60 * DAY, MOST = 50, KEEP = 5000;
@@ -68,7 +70,7 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
       });
       c = { ref: bytesToHex(await makeKeyPackageRef(k.publicPackage, cipherSuite.hash)), pub: bytesToBase64(encode(keyPackageEncoder, k.publicPackage)), priv: bytesToBase64(encode(privateKeyPackageEncoder, k.privatePackage)), born: t, dies: t + LIFE, live: false };
       list = [...list, c];
-      await disk.put({ cards: list, due: true });
+      await disk.put({ cards: list, due: rand() });
     }
     if (!c.live) { await ask('kp_publish', { kp_ref: c.ref, kp_64: c.pub }, true); c.live = true; await disk.put({ cards: list }); }
     return true;
@@ -133,7 +135,7 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
       } catch { if (mine) g.on = 'stuck'; } // refused or damaged: the group's own order moves on without it
     }
     g.behind = false; g.state = save(s);
-    await disk.put({ ['g/' + g.gid]: g, ['m/' + g.gid]: said.slice(-KEEP), ...(due ? { due: true } : {}) });
+    await disk.put({ ['g/' + g.gid]: g, ['m/' + g.gid]: said.slice(-KEEP), ...(due ? { due: rand() } : {}) });
     return applied;
   }
 
@@ -165,7 +167,7 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
     for (let i = 0; i < 3; i++) {
       await pull(gid);
       const g = await group(gid), s = state(g.state);
-      live(g);
+      await live(g);
       if (!isGroupAdmin({ metadata: getCordnGroupMetadataExtension(s), stablePubkey: me })) throw new Error('only an admin of this group can do that');
       const c = await make(s), sealed = (await encryptGroupPayloadBase64({ state: s, opaqueMessageBase64: c.commit })).encryptedBase64;
       g.changes = [...g.changes, { sealed, state: save(c.next), epoch: epoch(s), to: c.to || [] }].slice(-3);
@@ -178,7 +180,7 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
     }
     throw new Error('someone else is changing this group. Try again in a moment');
   }
-  function live(g: Group) { if (g.on !== 'yes') throw new Error(g.on === 'gone' ? 'you are no longer in this group' : 'this copy of the group is out of date. Ask an admin to remove you and invite you again'); }
+  async function live(g: Group) { if (await disk.get('moved')) throw new Error('these chats moved to another browser'); if (g.on !== 'yes') throw new Error(g.on === 'gone' ? 'you are no longer in this group' : 'this copy of the group is out of date. Ask an admin to remove you and invite you again'); }
 
   async function invite(gid: string, pks: string[]) {
     const here = members(state((await group(gid)).state)), want = [...new Set(pks)].filter((p) => !here.includes(p));
@@ -224,7 +226,7 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
 
   async function home() {
     const gs = await groups();
-    return { ready: (await cards()).some((c) => c.live && c.dies > sec()), due: !!(await disk.get('due')) && gs.length > 0, saved: (await disk.get<number>('saved')) || 0,
+    return { ready: (await cards()).some((c) => c.live && c.dies > sec()), due: !!(await disk.get('due')) && gs.length > 0, auto: (await auto())?.at ?? -1, moved: !!(await disk.get('moved')),
       groups: await Promise.all(gs.map(view)), invites: (await invites()).map(({ ref, at, name, about, people, by }) => ({ id: ref + at, at, name, about, people, by })) };
   }
   async function check() {
@@ -252,7 +254,7 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
     const c = (await cards()).find((y) => y.ref === i.ref);
     if (!c) throw new Error('that invite is for another browser');
     const s = await joinGroupFromWelcome({ welcomeBase64: i.welcome, ...packs(c) });
-    await disk.put({ ...done, ['g/' + i.gid]: fresh(i.gid, s, i.after), due: true });
+    await disk.put({ ...done, ['g/' + i.gid]: fresh(i.gid, s, i.after), due: rand() });
     await pull(i.gid).catch(() => {});
     return i.gid;
   }
@@ -262,7 +264,7 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
     // After a backup is put back, catch up first: an old copy must never write over its own newer messages.
     // The same when this page has been asleep, so nobody who has just joined misses it.
     if (g.behind || Date.now() - pulled > 20000) { await pull(gid); g = await group(gid); if (g.behind) throw new Error('still catching up with this group'); }
-    live(g);
+    await live(g);
     const s = state(g.state), r = await createApplicationMessageBase64({ state: s, event: { pubkey: me, kind, content, tags, created_at: sec() }, authenticatedData: encodeAuthenticatedSender(me) });
     const sealed = (await encryptGroupPayloadBase64({ state: s, opaqueMessageBase64: r.opaqueMessageBase64 })).encryptedBase64;
     g.state = save(r.newState); g.out = [...g.out, { sealed, ev: r.event }].slice(-50);
@@ -272,24 +274,47 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
   }
 
   // A backup is everything here, locked with a key that only the owner's signer can open.
-  const aes = (raw: Uint8Array, use: KeyUsage) => crypto.subtle.importKey('raw', raw as BufferSource, 'AES-GCM', false, [use]);
-  async function backup() {
-    const all: Record<string, unknown> = {};
-    for (const k of await disk.keys()) if (/^(g\/|m\/|cards$)/.test(k)) all[k] = await disk.get(k);
-    const raw = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await (await x.signer()).nip44.encrypt(me, bytesToBase64(raw));
-    const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(raw, 'encrypt'), new TextEncoder().encode(JSON.stringify(all))));
-    return JSON.stringify({ hibiki: 'private groups', v: 1, pk: me, at: sec(), key, iv: bytesToBase64(iv), data: bytesToBase64(data) });
+  const aes = (raw: string, use: KeyUsage) => crypto.subtle.importKey('raw', base64ToBytes(raw) as BufferSource, 'AES-GCM', false, [use]);
+  const pipe = async (b: Uint8Array, s: CompressionStream | DecompressionStream) => new Uint8Array(await new Response(new Blob([b as BlobPart]).stream().pipeThrough(s)).arrayBuffer());
+  const auto = () => disk.get<Auto>('auto');
+  /** The key and the slot, made once. One press; no backup after it needs the signer. */
+  async function arm() {
+    let a = await auto();
+    if (!a) { const raw = bytesToBase64(crypto.getRandomValues(new Uint8Array(32))); a = { id: rand(), by: rand(), raw, key: await (await x.signer()).nip44.encrypt(me, raw), at: 0, mark: '' }; await disk.put({ auto: a }); }
+    return a;
   }
-  async function restore(text: string) {
+  async function pack(a: Auto) {
+    const all: Record<string, unknown> = {}, iv = crypto.getRandomValues(new Uint8Array(12));
+    for (const k of await disk.keys()) if (/^(g\/|m\/|cards$)/.test(k)) all[k] = await disk.get(k);
+    const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(a.raw, 'encrypt'), (await pipe(new TextEncoder().encode(JSON.stringify(all)), new CompressionStream('gzip'))) as BufferSource));
+    return JSON.stringify({ hibiki: 'private groups', v: 2, pk: me, at: sec(), key: a.key, iv: bytesToBase64(iv), data: bytesToBase64(data) });
+  }
+  /** Sends a copy to the node: at once when the people or keys changed, hourly for new messages. */
+  async function keep() {
+    const s = await lock(async () => {
+      const a = await auto(), gs = await groups(), due = await disk.get('due'), mark = gs.map((g) => g.gid + g.cursor).join();
+      if (!a || await disk.get('moved') || !(gs.length || a.at) || !(due || a.take || (mark !== a.mark && a.at < sec() - 3600))) return null;
+      return { a, due, mark, text: await pack(a) };
+    });
+    if (!s) return;
+    const of = Math.ceil(s.text.length / 100000);
+    try { for (let i = 0; i < of; i++) await x.call('cordn/keep', { do: 'put', id: s.a.id, by: s.a.by, take: s.a.take, i, of, part: s.text.slice(i * 100000, (i + 1) * 100000) }); } catch (e) { if ((e as any).status === 409) return disk.put({ moved: true }); throw e; }
+    await lock(async () => disk.put({ auto: { ...s.a, at: sec(), mark: s.mark, take: undefined }, ...((await disk.get('due')) === s.due ? { due: undefined } : {}) }));
+  }
+  /** Another browser has put this one's backup back and carries on from there. */
+  async function moved(list: { id: string; by: string }[]) { const a = await auto(); if (a && !a.take && list.some((h) => h.id === a.id && h.by !== a.by)) await disk.put({ moved: true }); }
+  async function restore(text: string, slot = '') {
     let f: any; try { f = JSON.parse(text); } catch { /* said below */ }
-    if (f?.hibiki !== 'private groups' || f.v !== 1) throw new Error('that is not a Hibiki backup');
+    if (f?.hibiki !== 'private groups' || ![1, 2].includes(f.v)) throw new Error('that is not a Hibiki backup');
     if (f.pk !== me) throw new Error('that backup belongs to another key');
-    const raw = base64ToBytes(await (await x.signer()).nip44.decrypt(me, f.key));
-    const all = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: base64ToBytes(f.iv) as BufferSource }, await aes(raw, 'decrypt'), base64ToBytes(f.data) as BufferSource)));
-    const have = await cards(), put: Record<string, unknown> = { cards: [...(all.cards || []).filter((c: Card) => !have.some((h) => h.ref === c.ref)), ...have] };
+    const raw = await (await x.signer()).nip44.decrypt(me, f.key);
+    const body = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: base64ToBytes(f.iv) as BufferSource }, await aes(raw, 'decrypt'), base64ToBytes(f.data) as BufferSource));
+    const all = JSON.parse(dec.decode(f.v === 2 ? await pipe(body, new DecompressionStream('gzip')) : body)), again = !!(await disk.get('moved'));
+    const have = await cards(), put: Record<string, unknown> = { cards: [...(all.cards || []).filter((c: Card) => !have.some((h) => h.ref === c.ref)), ...have], moved: undefined, due: rand() };
     let n = 0;
-    for (const k of Object.keys(all)) if (k.startsWith('g/') && (await disk.get<Group>(k))?.on !== 'yes') { n++; put[k] = { ...all[k], behind: true }; put['m' + k.slice(1)] = all['m' + k.slice(1)]; }
+    for (const k of Object.keys(all)) if (k.startsWith('g/') && (again || (await disk.get<Group>(k))?.on !== 'yes')) { n++; put[k] = { ...all[k], behind: true }; put['m' + k.slice(1)] = all['m' + k.slice(1)]; }
+    if (slot || !(await auto())) put.auto = { id: slot || rand(), by: rand(), raw, key: f.key, at: 0, mark: '', take: true } satisfies Auto;
+    else if (again) put.auto = { ...(await auto())!, take: true };
     await disk.put(put);
     await pull().catch(() => {});
     return n;
@@ -297,7 +322,9 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
 
   return {
     home, sync,
-    turnOn: () => lock(() => card(true)),
+    // A signer that will not lock the backup key does not stop this; the page asks again.
+    turnOn: () => lock(async () => { await card(true); await arm().catch(() => {}); }),
+    arm: () => lock(arm), keep, moved,
     check: () => lock(check),
     answer: (id: string, yes: boolean) => lock(() => answer(id, yes)),
     /** Who of these has turned on private groups. Asked with a throwaway key. */
@@ -306,7 +333,7 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
       if (!(await card(true))) throw new Error('turn on private groups first');
       const c = (await cards()).slice(-1)[0], gid = crypto.randomUUID();
       const s = await createGroup({ context: await mlsContext(), groupId: new TextEncoder().encode(gid), ...packs(c), extensions: [makeCordnGroupMetadataExtension({ name, description: about || undefined, adminPubkeys: [me] })] });
-      await disk.put({ ['g/' + gid]: fresh(gid, s, 0), due: true });
+      await disk.put({ ['g/' + gid]: fresh(gid, s, 0), due: rand() });
       let why = ''; try { await invite(gid, pks); } catch (e) { why = (e as Error).message; }
       return { gid, why };
     }),
@@ -324,8 +351,8 @@ export function makeEngine(x: { owner: string; coord: string; signer(): Promise<
       if (see && !pulling) await lock(async () => { const y = await group(gid); y.seen = sec(); await disk.put({ ['g/' + gid]: y }); });
       return { g: await view(g), items: list.slice(-n), more: list.length > n, people: members(s), admins: d?.adminPubkeys || [], unsure: [...getUnconfirmedAccountPubkeys(s)] };
     },
-    backup: () => lock(backup), saved: () => disk.put({ saved: sec(), due: undefined }),
-    restore: (text: string) => lock(() => restore(text)),
+    backup: () => lock(async () => pack(await arm())),
+    restore: (text: string, slot?: string) => lock(() => restore(text, slot)),
   };
 }
 export type Engine = ReturnType<typeof makeEngine>;

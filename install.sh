@@ -19,6 +19,8 @@
 # It also runs a coordinator for private groups (ADR-0022), unless HIBIKI_CORDN
 # already names another one or is "off". It opens no port. Its key is in
 # /etc/hibiki/cordn.env, its data and seven nightly copies in /var/lib/hibiki-cordn.
+# A locked copy also goes to public storage servers each night. A new server with
+# the saved cordn.env in place gets the newest one back (ADR-0023).
 set -euo pipefail
 umask 022
 
@@ -57,7 +59,7 @@ envval() { [[ -f "$2" ]] && sed -n "s/^$1=//p" "$2" | tail -n1 | tr -d "\"' \r" 
 
 # ---- preflight -------------------------------------------------------------
 for f in VERSION web/icon.svg web/icon-180.png web/welcome.webp web/index.html web/napplet.html web/napplet.js web/shell.js web/rank.js web/wallet.js web/nwc.js web/cordn.js web/signer.js web/qr.mjs \
-         service/package.json service/package-lock.json service/src/server.ts service/src/eventdb.ts service/src/schema.ts service/src/compact.ts service/src/links.ts service/src/signerhop.ts service/src/cordn.ts service/src/imgworker.ts service/src/emoji.ts service/src/podcasts.ts service/src/news.ts service/src/newslist.ts service/src/emoji.json; do
+         service/package.json service/package-lock.json service/src/server.ts service/src/eventdb.ts service/src/schema.ts service/src/compact.ts service/src/links.ts service/src/signerhop.ts service/src/cordn.ts service/src/keep.ts service/src/groupcopy.ts service/src/imgworker.ts service/src/emoji.ts service/src/podcasts.ts service/src/news.ts service/src/newslist.ts service/src/emoji.json; do
   [[ -f "$SRC/$f" && ! -L "$SRC/$f" ]] || die "missing or symlinked $f"
 done
 for f in "$SRC"/web/stickers/*.webp; do [[ -f "$f" && ! -L "$f" ]] || die "missing or symlinked sticker ${f#$SRC/}"; done
@@ -173,16 +175,8 @@ cordn_setup() {
       && install -d -m 0755 "$bin" && install -m 0755 "$tmp/cordn-server" "$bin/cordn-server" || { rm -rf "$tmp"; return 1; }
     rm -rf "$tmp"
   fi
-  cat > "$bin/backup.mjs" <<'JS' || return 1
-// One copy a night, seven kept. Safe while the coordinator is running.
-import { DatabaseSync } from 'node:sqlite';
-import fs from 'node:fs';
-process.chdir(process.env.STATE_DIRECTORY);
-fs.mkdirSync('backup', { recursive: true }); fs.rmSync('backup/new', { force: true });
-new DatabaseSync('cordn.sqlite').exec("PRAGMA busy_timeout = 10000; VACUUM INTO 'backup/new'");
-fs.renameSync('backup/new', `backup/${new Date().toISOString().slice(0, 10)}.sqlite`);
-for (const f of fs.readdirSync('backup').sort().slice(0, -7)) fs.rmSync('backup/' + f);
-JS
+  install -m 0644 "$RELEASE_DIR/service/dist/groupcopy.mjs" "$bin/backup.mjs" || return 1
+  local had=""; [[ -f "$CORDN_ENV" ]] && had=1
   # Keeps the saved key for ever; makes one only when there is no file at all.
   CORDN_PUB="$("$NODE" -e '
     const fs=require("fs"),e=require("crypto").createECDH("secp256k1"),[f,relays]=process.argv.slice(1);let k;
@@ -233,15 +227,18 @@ ${locks}
 WantedBy=multi-user.target
 UNITEOF
   cat > "$unit-backup.service" <<UNITEOF
-# Nightly copy of the coordinator's database. Written by install.sh; do not edit.
+# Nightly copies of the coordinator's database, here and locked elsewhere (ADR-0023). Written by install.sh; do not edit.
 [Unit]
 Description=Hibiki private groups nightly copy
 
 [Service]
 Type=oneshot
+EnvironmentFile=${CORDN_ENV}
 ExecStart=${NODE} --disable-warning=ExperimentalWarning ${bin}/backup.mjs
-MemoryMax=128M
-PrivateNetwork=yes
+ExecStartPost=-+/usr/bin/cp -P --preserve=mode --remove-destination /var/lib/${CORDN_UNIT}/status.json /var/lib/hibiki-groups-copy.json
+TimeoutStartSec=600
+MemoryMax=256M
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 ${locks}
 UNITEOF
   cat > "$unit-backup.timer" <<UNITEOF
@@ -256,6 +253,12 @@ Persistent=true
 WantedBy=timers.target
 UNITEOF
   systemctl daemon-reload
+  # A saved key but no database is a new server: its chats come back first, or it does not start.
+  if [[ -n "$had" && ! -s "/var/lib/${CORDN_UNIT}/cordn.sqlite" ]] && ! systemctl start "${CORDN_UNIT}-backup"; then
+    journalctl -u "${CORDN_UNIT}-backup" -n 8 --no-pager || true
+    log "the saved key has no database here and its copy could not be fetched, so the coordinator stays off. Run this again to retry"
+    rm -f "$old"; return 1
+  fi
   systemctl enable "$CORDN_UNIT" >/dev/null 2>&1; systemctl restart "$CORDN_UNIT" || true
   sleep 4 # a bad start shows at once, as a stop or a restart
   if systemctl is-active --quiet "$CORDN_UNIT" && [[ "$(systemctl show -p NRestarts --value "$CORDN_UNIT")" == 0 && -s "/var/lib/${CORDN_UNIT}/cordn.sqlite" ]] \

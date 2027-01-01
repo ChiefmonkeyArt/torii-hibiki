@@ -13,7 +13,10 @@ const pks = (v: unknown) => (Array.isArray(v) ? v : []).filter((p) => HEX.test(p
 function open(x: Shell) {
   const e = makeEngine({ ...x, disk: openDisk('hibiki-private-' + x.owner.slice(0, 16)) });
   const faces: Record<string, any> = {}, asked = new Map<string, number>();
-  let synced = 0, checked = 0;
+  let synced = 0, checked = 0, bad = '', timer: any = 0, kept: { list: any[]; copy: any } | null = null;
+  // Backups go to the node by themselves (ADR-0023), a moment after something changed.
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => e.keep().then(() => { bad = ''; }, (err) => { bad = (err as Error).message; }), 1500); };
+  async function onNode() { if (!kept) try { const k = await x.call('cordn/keep', { do: 'list' }); await e.moved(k.list); kept = k; } catch { /* asked again next time */ } return kept; }
   /** Names and pictures, from the node. Someone it has just met is asked about again a little later. */
   async function named(list: string[]) {
     const want = [...new Set(list)].filter((p) => Date.now() - (asked.get(p) || 0) > 600000).slice(0, 200);
@@ -21,8 +24,8 @@ function open(x: Shell) {
     return Object.fromEntries(list.filter((p) => faces[p]).map((p) => [p, faces[p]]));
   }
   async function home() {
-    const h = await e.home();
-    return { ...h, profiles: await named([...h.groups.map((g) => g.last.pk).filter(Boolean), ...h.invites.flatMap((i) => [...i.by, ...i.people.slice(0, 6)])]) };
+    const k = await onNode(), h = await e.home(); later();
+    return { ...h, bad: h.due ? bad : '', copy: k?.copy || null, kept: h.groups.length && !h.moved ? null : k?.list[0] || null, profiles: await named([...h.groups.map((g) => g.last.pk).filter(Boolean), ...h.invites.flatMap((i) => [...i.by, ...i.people.slice(0, 6)])]) };
   }
   const quiet = (p: Promise<unknown>) => p.then(() => '', (err) => (err as Error).message);
   return async function act(d: any): Promise<unknown> {
@@ -56,7 +59,9 @@ function open(x: Shell) {
         if (!content) throw new Error('nothing to send');
         await go('Send to this private group?', content, 'Send'); await e.send(gid, kind, content, tags); return { ok: true };
       }
-      case 'backup': await go('Save a backup?', 'It is locked to your own key.', 'Save'); x.save('hibiki-private-groups-' + new Date().toISOString().slice(0, 10) + '.json', await e.backup()); await e.saved(); return home();
+      case 'backup': await go('Save a backup?', 'It is locked to your own key.', 'Save'); x.save('hibiki-private-groups-' + new Date().toISOString().slice(0, 10) + '.json', await e.backup()); return home();
+      case 'auto': await go('Turn on automatic backups?', 'Your signer locks the backup key once.', 'Turn on'); await e.arm(); return home();
+      case 'back': { const k = (await onNode())?.list[0]; if (!k) throw new Error('there is no backup on your node'); await go('Bring your private chats to this browser?', 'The browser they came from stops using them.', 'Bring them back'); const n = await e.restore((await x.call('cordn/keep', { do: 'get', id: k.id })).text, k.id); await quiet(e.keep()); kept = null; return { ...(await home()), n }; }
       case 'restore': { await go('Put a backup back?', 'Your signer opens it.', 'Restore'); const n = await e.restore(String(d.text)); return { n, ...(await home()) }; }
     }
     throw new Error('not allowed');
