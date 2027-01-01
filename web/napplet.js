@@ -636,7 +636,7 @@
 
   // ---------- parts loaded on first use (ADR-0006) ----------
   // Only these same-origin files, by fixed name; script-src 'self' allows nothing else.
-  var PARTS = { today: 1, circle: 1, news: 1, front: 1, sources: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, pod: 1, zap: 1, share: 1, emoji: 1 };
+  var PARTS = { today: 1, circle: 1, groups: 1, room: 1, news: 1, front: 1, sources: 1, watch: 1, listen: 1, read: 1, signal: 1, person: 1, pod: 1, zap: 1, share: 1, emoji: 1 };
   var M = {}, got = {};
   function need(n) {
     if (!PARTS[n]) return Promise.reject(new Error('unknown part'));
@@ -688,7 +688,7 @@
     return { box: box, wrap: wrap, close: close };
   }
 
-  var NAV = [['today', 'Today'], ['circle', 'Circle'], ['news', 'News'], ['watch', 'Watch'], ['listen', 'Listen'], ['read', 'Read']];
+  var NAV = [['today', 'Today'], ['circle', 'Circle'], ['groups', 'Groups'], ['news', 'News'], ['watch', 'Watch'], ['listen', 'Listen'], ['read', 'Read']];
   var root = document.getElementById('root');
   function shellUI() {
     clear(root); if (V.pod) V.pod.place();
@@ -716,8 +716,8 @@
   function render() {
     V.find = null; shellUI();
     var s = S.section;
-    if (s === 'signal' || s === 'person') {
-      return need(s).then(function (m) { if (S.section === s) (s === 'signal' ? m.signalPage : m.personPage)(); }, failed);
+    if (s === 'signal' || s === 'person' || s === 'groups') {
+      return need(s).then(function (m) { if (S.section === s) m[s + 'Page'](); }, failed);
     }
     V.pg.appendChild(h('p', { class: 'm', style: 'padding:30px;text-align:center' }, 'Gathering\u2026'));
     // The section's data and its file load side by side; the file is cached after the first visit.

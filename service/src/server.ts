@@ -23,6 +23,7 @@ import { makeZaps } from './zap.ts';
 import { makeEmoji } from './emoji.ts';
 import { makePodcasts } from './podcasts.ts';
 import { makeNews } from './news.ts';
+import { makeGroups } from './groups.ts';
 import { encodeQR } from '../../web/qr.mjs';
 import type { Config, Imager, Ingest, Links, Log, Store } from './types.ts';
 
@@ -30,6 +31,7 @@ type Req = http.IncomingMessage;
 type Res = http.ServerResponse;
 /** Parts a test can bring itself. */
 interface Deps {
+  groups?: { ok?: (u: string) => boolean; servers?: string[] };
   log?: Log; db?: HibikiEventDatabase; store?: Store; imager?: Imager; ingest?: Ingest; links?: Links;
   zapGet?: Parameters<typeof makeZaps>[0]['get']; signerConnect?: NonNullable<Parameters<typeof makeSignerHop>[0]>['connect'];
 }
@@ -55,6 +57,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   const zaps = makeZaps({ cfg, ingest, store: db, get: deps.zapGet });
   const pods = makePodcasts({ file: path.join(cfg.dataDir, 'podcasts.db'), signer, cache, log });
   const news = makeNews({ file: path.join(cfg.dataDir, 'news.db'), signer, pods, log });
+  const groups = makeGroups({ file: path.join(cfg.dataDir, 'groups.json'), cfg, store, ingest, signer, feed, log, ...deps.groups });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
   const hop = makeSignerHop({ connect: deps.signerConnect });
   const seen = new Map<string, number>();
@@ -174,6 +177,10 @@ export function createApp(cfg: Config, deps: Deps = {}) {
       catch (e) { log('podcast', e.message); return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
     }
     // News (ADR-0020): the front page, sections, sources and settings. The list of sources also comes as a file.
+    if (route === 'groups') {
+      try { return json(res, 200, post ? await groups.act(await body(req, 128 * 1024)) : await groups.view(q)); }
+      catch (e) { log('groups', e.message); return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
+    }
     if (route === 'news') {
       try {
         if (post) return json(res, 200, await news.act(await body(req, 1024 * 1024)));
@@ -231,7 +238,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   }
 
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 10000 }, handle);
-  return { server, store, ingest, feed, signer, pods, news, handle, close() { ingest.stop(); try { pods.close(); news.close(); } catch {} hop.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
+  return { server, store, ingest, feed, signer, pods, news, handle, close() { ingest.stop(); try { pods.close(); news.close(); groups.close(); } catch {} hop.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -119,6 +119,22 @@
       .then(function () { return sign(draft.kind, draft.tags, draft.content); })
       .then(function (ev) { return call('publish', { method: 'POST', body: JSON.stringify(ev) }); });
   }
+  // Groups (ADR-0021): the feed page drafts, the shell signs and the node passes it to the group's server.
+  // If that server wants a sign-in, the shell signs that once and sends again.
+  function grp(b) { return call('groups', { method: 'POST', body: JSON.stringify(b) }); }
+  function group(d) {
+    var evs = d.sign.slice(0, 2), one = evs[0];
+    function post(b) { b.r = String(d.r); return grp(b); }
+    if (!nostr() || !evs.every(function (e) { return [7, 9, 9002, 9007, 9021, 9022].indexOf(e.kind) >= 0; })) return Promise.reject(new Error('no signer on this device'));
+    function send(b) {
+      return post(b).then(function (j) {
+        if (!j.auth) return j;
+        return sign(22242, [['relay', j.auth.relay], ['challenge', j.auth.challenge]]).then(function (ev) { return post({ op: 'auth', ev: ev }); }).then(function () { return send(b); });
+      });
+    }
+    var go = ask({ title: 'Send to this group?', body: one && one.content, meta: String(d.r), skip: pressed() && !store.get('ask', false) });
+    return one ? evs.reduce(function (p, e) { return p.then(function () { return sign(e.kind, e.tags, e.content); }).then(function (ev) { return send({ op: 'send', ev: ev }); }); }, go) : go.then(function () { return send({ op: 'login' }); });
+  }
   // Zap (NIP-57): the node looks up the wallet and checks the invoice; the
   // shell signs the zap request and pays. A zap skips the dialog only after a
   // real press and within the owner's own limits (ADR-0012), or when there is
@@ -196,6 +212,7 @@
         break;
       case 'feed.emoji': reply(m.id, d.a ? call('emoji', { method: 'POST', body: JSON.stringify({ a: String(d.a), on: d.on === true }) }) : call('emoji' + (d.q == null ? '' : '?q=' + encodeURIComponent(d.q)))); break;
       case 'feed.pod': reply(m.id, d.op ? call('pod', { method: 'POST', body: JSON.stringify(d) }) : call('pod?' + new URLSearchParams(d))); break;
+      case 'feed.grp': reply(m.id, Array.isArray(d.sign) ? group(d) : d.op ? grp(d) : call('groups?' + new URLSearchParams(d))); break;
       case 'feed.src': // the list of news sources is saved as a file by this page: the feed page may not download
         if (d.k === 'opml') { location.assign(API + 'news?k=opml'); break; }
         reply(m.id, d.op ? call('news', { method: 'POST', body: JSON.stringify(d) }) : call('news?' + new URLSearchParams(d))); break;

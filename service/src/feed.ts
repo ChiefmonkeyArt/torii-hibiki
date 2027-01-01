@@ -552,5 +552,8 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }: { cfg: Co
     };
   }
 
-  return { section, thread, note, author, share, signal, profile, warmLinks, SECTIONS };
+  /** Posts kept elsewhere, such as in a group, as cards with the people they name. */
+  function cards(evs: NostrEvent[], people: string[] = []) { const items = evs.map((e) => card(e, new Map())); return { items, profiles: withProfiles(items, people) }; }
+
+  return { cards, mentionPks, section, thread, note, author, share, signal, profile, warmLinks, SECTIONS };
 }

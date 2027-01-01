@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var HEX = /^[0-9a-f]{64}$/, KEY = 'hibiki.pairing', LIFE = 290000, WAIT = 120000;
-  var PERMS = 'get_public_key,nip44_encrypt,nip44_decrypt,' + [27235, 1, 6, 7, 16, 9734, 10000, 30004, 30078].map(function (k) { return 'sign_event:' + k; }).join(',');
+  var PERMS = 'get_public_key,nip44_encrypt,nip44_decrypt,' + [27235, 1, 6, 7, 16, 9734, 10000, 30004, 30078, 9, 9021, 9022, 22242].map(function (k) { return 'sign_event:' + k; }).join(',');
   function rand(n) { return Array.from(crypto.getRandomValues(new Uint8Array(n)), function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
 
   window.HibikiSigner = function (x) { // x: { call, store, lib, owner, relays, auth }
