@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { group, machine, makeNews, marks, parseNews, plainUrl, sectionOf, wanted } from '../src/news.ts';
-import { ICONS, INFO, LIST } from '../src/newslist.ts';
+import { ICONS, INFO, INTERESTS, LIST } from '../src/newslist.ts';
 
 const ago = (h) => new Date(Date.now() - h * 3600000).toUTCString();
 const item = (site, path, title, h = 1, extra = '') => `<item><title>${title}</title><link>https://${site}/${path}</link><pubDate>${ago(h)}</pubDate><description>About it</description>${extra}</item>`;
@@ -16,11 +16,11 @@ const src = (key, more = {}) => ({ key, name: key.toUpperCase(), kind: 'p', c: '
 function desk(t, list, pages) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hibiki-news-')), asked = [];
   const get = async (url) => { asked.push(url); const b = pages[url]; if (b === undefined) throw new Error('no answer'); return { url, res: Object.assign(Readable.from([Buffer.from(b)]), { statusCode: 200, headers: {} }) }; };
-  const pods = { act: async () => ({}), latest: () => [], follows: () => false };
+  const pods = { act: async ({ url }) => { if (url.includes('dead')) throw new Error('no answer'); return {}; }, latest: () => [], follows: () => false };
   const news = makeNews({ file: path.join(dir, 'n.db'), signer: { img: (u) => u && '/i/' + u, link: () => 'sig' }, pods, get, list });
   t.after(() => { news.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const view = async (k, o = {}) => news.view(new URLSearchParams({ k, ...o }));
-  const ready = async () => { await view('front'); for (let i = 0; i < 200; i++) { const r = await view('front'); if (!r.busy) return r; await new Promise((r) => setTimeout(r, 10)); } throw new Error('still busy'); };
+  const ready = async () => { if ((await view('front')).first) await news.act({ op: 'pick', skip: true }); for (let i = 0; i < 200; i++) { const r = await view('front'); if (!r.busy) return r; await new Promise((r) => setTimeout(r, 10)); } throw new Error('still busy'); };
   return { news, view, ready, asked, act: (op, o = {}) => news.act({ op, ...o }) };
 }
 
@@ -58,14 +58,14 @@ test('one event is one story; a shared word or two is not enough', () => {
   assert.deepEqual(g.map((x) => (x.rows || x).length).sort(), [1, 2]);
 });
 
-test('the first visit reads the starting sources; following, filters, saving and hiding change the page', async (t) => {
+test('skipping the picker reads the starting sources; following, filters, saving and hiding change the page', async (t) => {
   const pages = {
     'https://a.example/rss': feed(item('a.example', 'world/1', 'Avalanche buries village in Kashmir, 31 dead'), item('a.example', 'business/2', 'Bitcoin rises sharply', 2), item('a.example', 'x/3', 'Robot wrote this', 1, '<dc:creator>AI Editorial Desk</dc:creator>')),
     'https://b.example/rss': feed(item('b.example', 'world/9', 'At least 31 dead after avalanche hits Kashmir village', 2)),
     'https://c.example/rss': feed(item('c.example', 'tech/5', 'A new telephone')),
   };
   const d = desk(t, [src('a'), src('b'), src('c', { on: false }), src('dead')], pages);
-  assert.equal((await d.view('front')).busy, true);
+  assert.deepEqual(await d.view('front'), { first: true }); assert.equal(d.asked.length, 0, 'nothing is fetched before the owner has chosen');
   const r = await d.ready();
   assert.match(r.lead.t, /avalanche/i); assert.equal(r.lead.n.length, 1, 'the other outlet is inside the story');
   assert.equal(r.beside, 'bn'); assert.equal(r.cut.bn[0].t, 'Bitcoin rises sharply'); assert.equal(r.count, 3);
@@ -119,4 +119,36 @@ test('a first culture source switches its section on; switched off again it stay
   await d.act('follow', { id: 'm', on: true }); assert.ok((await d.view('front')).on.includes('life'));
   await d.act('prefs', { off: ['life'] }); await d.act('follow', { id: 'n', on: true }); assert.ok(!(await d.view('front')).on.includes('life'));
   await d.act('follow', { id: 'z', on: true }); assert.equal((await d.view('src', { s: 'z' })).list.length, 1);
+});
+
+test('interests: five listed sources each, none twice, and the starting 22 are only for Skip', () => {
+  const all = INTERESTS.flatMap((i) => i.s); assert.equal(INTERESTS.length, 12); assert.equal(new Set(all).size, all.length);
+  for (const i of INTERESTS) { assert.equal(i.s.length, 5, i.k); for (const k of i.s) assert.ok(LIST.some((l) => l.key === k), k); }
+});
+
+test('the picker follows what is ticked, stops what is unticked and leaves every other source alone', async (t) => {
+  const list = [src('bbc'), src('guardian', { on: false }), src('ft', { only: true }), src('rage', { kind: 'b', only: true, on: false }), src('quietus', { on: false, feeds: [['life', 'https://quietus.example/rss']] }), src('other', { on: false }), src('pod-mises', { kind: 'c', on: false, feeds: [['', 'https://dead.example/pod']] })];
+  const d = desk(t, list, { 'https://guardian.example/rss': feed(item('guardian.example', 'x/1', 'One')) });
+  const p = await d.view('pick'); assert.equal(p.first, true); assert.deepEqual(p.list.find((i) => i.k === 'main').s.map((s) => s.id), ['bbc', 'guardian', 'ft']);
+  const on = async () => (await d.view('set')).list.filter((s) => s.f).map((s) => s.id + (s.w ? ':' + s.w : '')).sort();
+  await assert.rejects(d.act('pick', { ids: ['nope'] }), /at least one/); assert.equal((await d.view('front')).first, true);
+  assert.deepEqual(await on(), [], 'opening News settings adds nothing');
+  const r = await d.act('pick', { ids: ['guardian', 'ft', 'rage', 'quietus', 'pod-mises', 'nope'], drop: ['bbc'] });
+  assert.deepEqual(r, { n: 4, missed: ['POD-MISES'] });
+  assert.deepEqual(await on(), ['ft', 'guardian', 'quietus', 'rage:bn'], 'the starting sources are not added');
+  assert.ok((await d.ready()).on.includes('life')); assert.equal((await d.view('front')).first, undefined);
+  await d.act('follow', { id: 'other', on: true }); await d.act('filter', { id: 'ft', words: 'bn' });
+  assert.equal((await d.view('pick')).first, false);
+  await d.act('pick', { ids: ['bbc', 'ft'], drop: ['guardian'] });
+  assert.deepEqual(await on(), ['bbc', 'ft:bn', 'other', 'quietus', 'rage:bn'], 'an own choice of stories is kept');
+});
+
+test('a feed that writes its author as "address (name)" shows the name', () => {
+  assert.equal(parseNews(feed(item('a.example', 'x', 'One', 1, '<author>desk@a.example(Ann Field)</author>'))).items[0].by, 'Ann Field');
+});
+
+test('following one source by hand before answering the picker follows that one only', async (t) => {
+  const d = desk(t, [src('a'), src('b')], { 'https://a.example/rss': feed(item('a.example', 'x/1', 'One')) });
+  const r = await d.act('follow', { id: 'a', on: true }); assert.deepEqual(r.list.filter((s) => s.f).map((s) => s.id), ['a']);
+  assert.equal((await d.view('front')).count, 1); assert.equal((await d.view('pick')).first, false);
 });

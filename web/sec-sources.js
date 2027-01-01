@@ -115,7 +115,7 @@ HibikiNap.def('sources', function (K) {
         });
       }
       results();
-      return [h('div', { class: 'ssb' }, q, cc), chips, res];
+      return [h('div', { class: 'ssb' }, q, cc, btn('Choose by interest', { class: 'btn' }, function () { F.open('pick'); })), chips, res];
     }
     function addIt(url, b) {
       b.disabled = true; b.textContent = 'Looking for its feed\u2026';

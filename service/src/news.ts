@@ -7,7 +7,7 @@ import { open, FetchError } from './safefetch.ts';
 import { limit, parseOg } from './proxy.ts';
 import { attrs, idOf, inner, line, now, secure, tags } from './podcasts.ts';
 import type { makePodcasts } from './podcasts.ts';
-import { ICONS, INFO, LIST } from './newslist.ts';
+import { ICONS, INFO, INTERESTS, LIST } from './newslist.ts';
 import type { Listed, Sec } from './newslist.ts';
 import type { Log, Signer } from './types.ts';
 
@@ -53,7 +53,7 @@ export function parseNews(xml: string): { title: string; items: Item[] } {
     const date = when(inner(x, 'pubDate') || inner(x, 'published') || inner(x, 'dc:date') || inner(x, 'news:publication_date') || inner(x, 'updated'));
     const about = line(inner(x, 'description') || inner(x, 'summary') || inner(x, 'content') || inner(x, 'content:encoded'), 420).replace(/\s*(Continue reading|Read more|The post .{1,200} appeared first on)\b.*$/i, '');
     const cats = [...x.matchAll(/<(?:category|dc:subject|media:keywords|news:keywords)[^>]*?(?:\sterm="([^"]*)")?[^>]*>([^<]*(?:<!\[CDATA\[[\s\S]*?\]\]>)?)/gi)].map((c) => line(c[1] || c[2].replace(/<!\[CDATA\[|\]\]>/g, ''), 60)).filter(Boolean).slice(0, 12).join('|');
-    items.push({ url, title, about: about === title ? '' : about, img: picture(x), date: Math.min(now(), date), by: line(inner(x, 'dc:creator') || inner(inner(x, 'author') || '', 'name') || inner(x, 'author'), 120), cats, audio: tags(x, 'enclosure').some((a) => /^audio/.test(a.type || '')) });
+    items.push({ url, title, about: about === title ? '' : about, img: picture(x), date: Math.min(now(), date), by: line(inner(x, 'dc:creator') || inner(inner(x, 'author') || '', 'name') || inner(x, 'author'), 120).replace(/^\S+@\S+\s*\((.*)\)$/, '$1'), cats, audio: tags(x, 'enclosure').some((a) => /^audio/.test(a.type || '')) });
   }
   const at = xml.search(/<(item|entry|url)[\s>]/i), top = (at < 0 ? xml : xml.slice(0, at)).replace(/<image[\s>][\s\S]*?<\/image>/gi, '');
   return { title: line(map ? inner(xml.slice(0, 20000), 'news:name') : inner(top, 'title'), 120), items };
@@ -159,11 +159,12 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
     const order = (Array.isArray(p.order) ? p.order : []).filter((k: string) => SECTIONS.includes(k));
     return { order: [...new Set<string>([...order, ...SECTIONS])], off: (Array.isArray(p.off) ? p.off : QUIET).filter((k: string) => SECTIONS.includes(k)), mute: String(p.mute || ''), home: /^[A-Z]{2}$/.test(p.home || '') ? p.home : 'UK' };
   }
-  /** The first visit starts with a spread of sources, so the page is never empty. Podcasts are left to the owner: they also show in Listen. */
+  /** False until the owner has answered the interest picker, or followed something by hand. */
+  const started = () => !!(one('SELECT v FROM kv WHERE k=?', 'started') || one('SELECT id FROM src WHERE follow=1'));
+  /** Skipping the interest picker starts with a spread of sources, so the page is never empty. Podcasts are left to the owner: they also show in Listen. */
   function start() {
-    if (one('SELECT v FROM kv WHERE k=?', 'started')) return false;
+    if (started()) return;
     together(() => { for (const l of list) if (l.on && l.kind !== 'c') run('INSERT OR IGNORE INTO src(id,follow,filter,at) VALUES(?,1,?,?)', l.key, l.only ? 'bn' : '', now()); run('INSERT INTO kv VALUES(?,?)', 'started', String(now())); });
-    return true;
   }
   function sources(): Src[] {
     const rows = new Map(all('SELECT * FROM src').map((r) => [r.id, r])), state = new Map<string, Row>();
@@ -254,7 +255,7 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
   const base = () => ({ src: names(), saved: savedIds(), prefs: prefs(), busy: !!going });
   /** Everything the front page needs: sections are cut here so the answer stays small. */
   function front() {
-    const first = start(), P = prefs(), on = P.order.filter((k) => !P.off.includes(k)), st = build(), used = new Set<string>();
+    const P = prefs(), on = P.order.filter((k) => !P.off.includes(k)), st = build(), used = new Set<string>();
     const take = (l: Story[], n: number) => { const o: Story[] = [], per: Record<string, number> = {}; for (const s of l) { if (used.has(s.id) || (per[s.s] || 0) >= Math.ceil(n / 2)) continue; per[s.s] = (per[s.s] || 0) + 1; used.add(s.id); o.push(s); if (o.length === n) break; } return o; };
     const of = (k: string) => st.filter((s) => k === 'bn' ? s.sec === 'bitcoin' || s.sec === 'nostr' : s.sec === k);
     const beside = on.find((k) => !['top', 'pods', 'circle'].includes(k)), news = st.filter((s) => s.sec !== 'opinion' && s.sec !== 'life' && !(beside === 'bn' && (s.sec === 'bitcoin' || s.sec === 'nostr')) && s.sec !== beside);
@@ -262,13 +263,12 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
     if (beside === 'bn') cut.bn = [...take(of('bitcoin'), 3), ...take(of('nostr'), 1)]; else if (beside) cut[beside] = take(of(beside), 4);
     if (on.includes('top')) cut.top = take(news, 4);
     for (const k of on) if (!cut[k] && !['top', 'pods', 'circle'].includes(k)) cut[k] = take(of(k), 4);
-    return { ...base(), lead: lead ? { ...slim(lead), i: lead.i2 } : null, beside: beside || null, on, cut: Object.fromEntries(Object.entries(cut).map(([k, v]) => [k, v.map(slim)])), pods: podsNow(), count: sources().filter((s) => s.follow).length, first };
+    return { ...base(), lead: lead ? { ...slim(lead), i: lead.i2 } : null, beside: beside || null, on, cut: Object.fromEntries(Object.entries(cut).map(([k, v]) => [k, v.map(slim)])), pods: podsNow(), count: sources().filter((s) => s.follow).length };
   }
   const podsNow = () => pods.latest(sources().filter((s) => s.kind === 'c' && s.follow).map((s) => idOf(s.feeds[0][1]))).slice(0, 12);
   const shown = (s: Src) => ({ id: s.id, n: s.name, k: s.kind, x: s.x || '', g: s.g || '', c: s.c, h: s.site, i: signer.img(s.icon, 96), f: s.follow, w: s.filter, m: s.mine, e: s.error && s.ok < now() - DAY ? s.error : null, ok: s.ok, l: all(`SELECT title,about,cats FROM items WHERE src=? ORDER BY date DESC LIMIT ${s.filter ? 150 : 1}`, s.id).find((x) => wanted({ title: x.title, about: x.about || '', cats: x.cats || '' }, s.filter))?.title || (s.follow && s.filter && s.ok ? 'No matching stories lately' : '') });
   /** One outlet: who it is, how often it publishes and its stories. One nobody follows is read when its page is opened, so there is something to judge it by. */
   async function source(id: string) {
-    start();
     const s = sources().find((x) => x.id === id && x.kind !== 'c'); if (!s) throw new FetchError('source not found', 404);
     if (!s.follow) await Promise.all(feedsOf(s).filter(([, u]) => !one('SELECT url FROM feeds WHERE url=? AND checked>?', u, now() - EVERY)).map(([sec, u]) => readFeed(s, sec, u)));
     const mine = all('SELECT * FROM items WHERE src=? ORDER BY date DESC LIMIT 250', id).filter((r) => wanted(r as any, s.filter)), week = mine.filter((r) => r.date > now() - 7 * DAY);
@@ -282,11 +282,12 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
     const b = base(), i = INFO[id];
     return { ...b, src: { ...b.src, [id]: { n: s.name, k: s.kind, i: signer.img(s.icon, 96) } }, list: list.map(slim), of: { ...shown(sources().find((x) => x.id === id)!), d: i?.d || s.about || '', y: i?.y || 0, o: i?.o || '', day: pace >= 1 ? Math.round(pace) : 0, wk: pace && pace < 1 ? week.length : 0, u: s.mine ? s.feeds[0][1] : '' } };
   }
-  const settings = () => { start(); return { list: sources().map(shown), prefs: prefs() }; };
+  const settings = () => ({ list: sources().map(shown), prefs: prefs() });
 
   function view(q: URLSearchParams): unknown {
     const k = q.get('k') || '';
-    if (k === 'front') { const r = front(); if (r.first || !one('SELECT url FROM feeds LIMIT 1')) { tick().catch((e) => log('news', e.message)); r.busy = true; } return r; }
+    if (k === 'pick') { const S = new Map(sources().map((s) => [s.id, s])); return { first: !started(), list: INTERESTS.map((i) => ({ ...i, s: i.s.flatMap((id) => S.get(id) || []).map(shown) })) }; }
+    if (k === 'front') { if (!started()) return { first: true }; const r = front(); if (!one('SELECT url FROM feeds LIMIT 1')) { tick().catch((e) => log('news', e.message)); r.busy = true; } return r; }
     if (k === 'set') return settings();
     if (k === 'pods') return { ...base(), pods: podsNow() };
     if (k === 'saved') return { ...base(), list: all('SELECT story FROM saved ORDER BY at DESC LIMIT 300').map((r) => { const s = JSON.parse(r.story); return { ...s, i: signer.img(s.img, 640), sig: signer.link(s.u) }; }) };
@@ -302,12 +303,30 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
   const opml = () => `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><title>Hibiki news sources</title></head><body>\n${sources().filter((s) => s.follow).flatMap((s) => s.feeds.slice(0, 1).map(([, u]) => `<outline type="rss" text="${xe(s.name)}" title="${xe(s.name)}" xmlUrl="${xe(u)}"${s.site ? ` htmlUrl="https://${xe(s.site)}/"` : ''}/>`)).join('\n')}\n</body></opml>\n`;
   const host = (u: string) => new URL(u).hostname.replace(/^www\./, '');
   const known = (u: string) => list.find((l) => l.feeds.some((f) => f[1] === u) || l.bn?.includes(u));
+  /** The life section starts switched off, so the first culture or health source switches it on. Switching it off again is respected. */
+  function wake(l: Src[]) {
+    const life = (x: Src) => x.feeds[0][0] === 'life';
+    if (l.some(life) && !sources().some((x) => x.follow && life(x))) { const p = prefs(); run('INSERT OR REPLACE INTO kv VALUES(?,?)', 'prefs', JSON.stringify({ ...p, off: p.off.filter((k) => k !== 'life') })); }
+  }
+  /** The interest picker's answer: follow what was ticked, stop following what was unticked, leave every other source alone. */
+  async function choose(ids: unknown, drop: unknown) {
+    const named = (a: unknown) => sources().filter((s) => Array.isArray(a) && !s.mine && a.includes(s.id)), yes = named(ids), no = named(drop).filter((s) => s.follow), missed: string[] = [];
+    if (!yes.length) throw new FetchError('choose at least one source', 400);
+    wake(yes);
+    together(() => {
+      // A Bitcoin outlet that also covers other coins starts on Bitcoin only; a newspaper picked as a newspaper keeps all its news.
+      for (const s of yes) if (s.kind !== 'c') run('INSERT INTO src(id,follow,filter,at) VALUES(?,1,?,?) ON CONFLICT(id) DO UPDATE SET follow=1', s.id, s.kind === 'b' ? s.filter : '', now());
+      for (const s of no) if (s.kind !== 'c') run('UPDATE src SET follow=0 WHERE id=?', s.id);
+      run('INSERT OR IGNORE INTO kv VALUES(?,?)', 'started', String(now()));
+    });
+    for (const [l, on] of [[yes.filter((s) => !s.follow), true], [no, false]] as const) for (const s of l) if (s.kind === 'c') await follow(s.id, on).catch((e) => { log('news', e.message); missed.push(s.name); });
+    return { n: yes.length - missed.length, missed };
+  }
   async function follow(id: string, on: boolean) {
     const s = sources().find((x) => x.id === id);
     if (!s) throw new FetchError('source not found', 404);
     if (s.kind === 'c') { await pods.act({ op: 'follow', url: s.feeds[0][1], on }); return; }
-    // Its section starts switched off, so the first culture or health source switches it on. Switching it off again is respected.
-    if (on && s.feeds[0][0] === 'life' && !sources().some((x) => x.follow && x.feeds[0][0] === 'life')) { const p = prefs(); run('INSERT OR REPLACE INTO kv VALUES(?,?)', 'prefs', JSON.stringify({ ...p, off: p.off.filter((k) => k !== 'life') })); }
+    if (on) wake([s]);
     run('INSERT INTO src(id,follow,filter,at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET follow=excluded.follow', id, on ? 1 : 0, s.filter, now());
     if (on) await Promise.all(feedsOf(s).map(([sec, u]) => readFeed(s, sec, u)));
     else if (s.mine) { run('DELETE FROM src WHERE id=?', id); run('DELETE FROM items WHERE src=?', id); run('DELETE FROM feeds WHERE src=?', id); }
@@ -343,6 +362,11 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
     const op = String(b?.op || ''), id = String(b?.id || '');
     stale();
     try {
+      if (op === 'pick') {
+        const r = b.skip === true ? (start(), {}) : await choose(b.ids, b.drop);
+        (going || Promise.resolve()).then(tick).catch((e) => log('news', e.message));
+        return r;
+      }
       if (op === 'follow') { if (!KEY.test(id)) throw new FetchError('bad id', 400); await follow(id, b.on === true); return settings(); }
       if (op === 'filter') {
         const s = sources().find((x) => x.id === id); if (!s || s.kind === 'c') throw new FetchError('source not found', 404);

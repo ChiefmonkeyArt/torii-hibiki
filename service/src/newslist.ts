@@ -165,6 +165,18 @@ export const LIST: Listed[] = [
   s('pod-cnn', 'CNN 5 Things', 'c', 'US', '', [['', 'https://feeds.megaphone.fm/WMHY2007701094']]),
   s('pod-npr', 'Up First, NPR', 'c', 'US', '', [['', 'https://feeds.npr.org/510318/podcast.xml']]),
   s('pod-daily', 'The Daily, New York Times', 'c', 'US', '', [['', 'https://feeds.simplecast.com/Sl5CSM3S']]),
+
+  // Land and trades (v0.2.42), for the interest picker. Their news sits under Business, Technology or Opinion.
+  s('farmers-guardian', 'Farmers Guardian', 'p', 'UK', 'farmersguardian.com', [['business', 'https://www.farmersguardian.com/feeds/rss']]),
+  s('agriland', 'Agriland', 'i', 'IE', 'agriland.co.uk', [['business', 'https://www.agriland.co.uk/feed/']]),
+  s('lunatic-farmer', 'The Lunatic Farmer', 'i', 'US', 'thelunaticfarmer.com', [['opinion', 'https://www.thelunaticfarmer.com/blog?format=rss']], { slow: true }),
+  s('small-farm', 'Small Farm Future', 'i', 'UK', 'chrissmaje.com', [['opinion', 'https://chrissmaje.com/feed/']], { slow: true }),
+  s('barn-raiser', 'Barn Raiser', 'i', 'US', 'barnraisingmedia.com', [['', 'https://barnraisingmedia.com/feed/']]),
+  s('ecn', 'Electrical Contracting News', 'i', 'UK', 'electricalcontractingnews.com', [['business', 'https://electricalcontractingnews.com/feed/']]),
+  s('ecm', 'EC&M', 'i', 'US', 'ecmweb.com', [['business', 'https://www.ecmweb.com/__rss/website-scheduled-content.xml?input=%7B%22sectionAlias%22%3A%22home%22%7D']]),
+  s('jlc', 'JLC', 'i', 'US', 'jlconline.com', [['business', 'https://www.jlconline.com/rss']], { slow: true }),
+  s('contractor', 'Contractor', 'i', 'US', 'contractormag.com', [['business', 'https://www.contractormag.com/__rss/website-scheduled-content.xml?input=%7B%22sectionAlias%22%3A%22home%22%7D']], { slow: true }),
+  s('ifixit', 'iFixit', 'i', 'US', 'ifixit.com', [['tech', 'https://www.ifixit.com/News/rss']]),
 ];
 
 /** Each outlet's own square icon. One without an entry shows its first letter. */
@@ -270,7 +282,32 @@ export const ICONS: Record<string, string> = {
   rps: 'https://www.rockpapershotgun.com/static/eae3f2a061ad4b0d2f6a6cc0a20608ae/icon/apple-touch-icon.png',
   'public-domain': 'https://publicdomainreview.org/apple-icon-57x57.png',
   quietus: 'https://thequietus.com/app/themes/thequietus-v1/assets/images/apple-touch-icon.png',
+  agriland: 'https://www.agriland.co.uk/favicon.png',
+  'small-farm': 'https://chrissmaje.com/wp-content/uploads/2023/05/cropped-favicon-180x180.png',
+  'barn-raiser': 'https://barnraisingmedia.com/wp-content/themes/barn-raiser/lib/images/favicon/apple-touch-icon.png',
+  ecn: 'https://electricalcontractingnews.com/wp-content/uploads/2026/12/ecn_fav.png',
+  ecm: 'https://img.ecmweb.com/files/base/ebm/ecmweb/image/uploads/1623114965539-favicon.ico?w=180&h=180&fm=png',
+  jlc: 'https://www.jlconline.com/wp-content/uploads/sites/4/2025/06/cropped-favicon_jlc-1-180x180.png',
+  contractor: 'https://img.contractormag.com/files/base/ebm/contractormag/image/uploads/1623114663565-favicon.ico?w=180&h=180&fm=png',
+  ifixit: 'https://assets.cdn.ifixit.com/static/icons/ifixit/apple-touch-icon-57x57.png',
 };
+
+/** What the picker offers (v0.2.42): five sources for each. note: what to know before following. */
+export interface Interest { k: string; n: string; d: string; s: string[]; note?: string }
+export const INTERESTS: Interest[] = [
+  { k: 'bitcoin', n: 'Bitcoin', d: 'Mining, builders and markets', s: ['bitcoin-magazine', 'nobs', 'rage', 'protos', 'atlas21'] },
+  { k: 'econ', n: 'Austrian economics', d: 'Sound money and free markets', s: ['pod-mises', 'cafe-hayek', 'cobden', 'econlib', 'fee'] },
+  { k: 'liberty', n: 'Liberty', d: 'Freedom, peace and small government', s: ['reason', 'ron-paul', 'libertarian-institute', 'lewrockwell', 'tom-woods'] },
+  { k: 'privacy', n: 'Privacy and freedom tech', d: 'Own your data, tools and keys', s: ['reclaim', 'eff', '404', 'techdirt', 'optech'] },
+  { k: 'land', n: 'Land and food', d: 'Farming, growing and real food', s: ['farmers-guardian', 'agriland', 'lunatic-farmer', 'small-farm', 'barn-raiser'] },
+  { k: 'trades', n: 'Trades and repair', d: 'Electrics, building and fixing things', s: ['ecn', 'ecm', 'jlc', 'contractor', 'ifixit'] },
+  { k: 'health', n: 'Alternative health', d: 'Outside mainstream medicine', s: ['daily-apple', 'kresser', 'weston-price', 'anh', 'greenmedinfo'], note: 'These sites often disagree with mainstream medical advice. Check with a doctor before acting on what you read.' },
+  { k: 'counter', n: 'Counter-culture', d: 'Anarchist and anti-establishment', s: ['crimethinc', 'c4ss', 'freedom-news', 'anarchist-news', 'anarchist-library'] },
+  { k: 'culture', n: 'Culture and anime', d: 'Film, games, music and oddities', s: ['anime-news', 'quietus', 'open-culture', 'dangerous-minds', 'rps'] },
+  { k: 'uk', n: 'UK voices', d: 'Outside the big newsrooms', s: ['gbnews', 'lotus-eaters', 'unherd', 'novara', 'declassified'] },
+  { k: 'foreign', n: 'World, independent', d: 'Investigations and foreign news', s: ['bellingcat', 'propublica', 'drop-site', 'grayzone', 'antiwar'] },
+  { k: 'main', n: 'Mainstream', d: 'The big newsrooms', s: ['bbc', 'guardian', 'sky', 'ft', 'cnn'] },
+];
 
 /** What a reader wants to know before following: what it is, since when, and who runs or pays for it. Checked 2026-12-31, and the Alternative list 2027-01-01, against each
  * outlet's own pages, Wikipedia and Wikidata; owners change, so check again before a release that touches this. Unknown is left out. */
@@ -394,4 +431,14 @@ export const INFO: Record<string, { d: string; y?: number; o?: string }> = {
   rps: { d: 'News and reviews of PC games.', y: 2007 },
   'public-domain': { d: 'Essays and collections of out-of-copyright art, books and films.', y: 2011, o: 'Not for profit' },
   quietus: { d: 'Music and culture reviews, interviews and essays.', o: 'Founded by John Doran and Luke Turner' },
+  'farmers-guardian': { d: 'A weekly newspaper for British farmers, first published as the Preston Guardian.', y: 1844, o: 'Agriconnect, part of Arc' },
+  agriland: { d: 'Daily farming news for Britain from an Irish publisher.', y: 2013, o: 'Agriland Media, controlled by Cormac Farrelly' },
+  'lunatic-farmer': { d: 'The blog of Joel Salatin, who farms at Polyface Farm in Virginia and calls himself a \u201CChristian libertarian environmentalist capitalist lunatic farmer\u201D.', o: 'Joel Salatin' },
+  'small-farm': { d: 'Essays on small-scale farming, land and politics by a writer who helps to run a small farm in Somerset.', o: 'Chris Smaje' },
+  'barn-raiser': { d: 'News and features from rural and small town America.', y: 2022, o: 'Barn Raising Media, a nonprofit' },
+  ecn: { d: 'A trade magazine for electrical contractors in the United Kingdom.', y: 1980, o: 'All Things Media' },
+  ecm: { d: 'Electrical Construction and Maintenance: code, safety and technical articles for electricians in the United States.', y: 1901, o: 'EndeavorB2B' },
+  jlc: { d: 'The Journal of Light Construction: practical advice for builders and remodellers.', y: 1982, o: '526 Media Group, since August 2026' },
+  contractor: { d: 'News and advice for plumbing, heating and piping contractors.', y: 1954, o: 'EndeavorB2B' },
+  ifixit: { d: 'Repair news, teardowns and the right to repair, from a company that sells parts and tools.', y: 2003, o: 'Founded by Kyle Wiens and Luke Soules' },
 };

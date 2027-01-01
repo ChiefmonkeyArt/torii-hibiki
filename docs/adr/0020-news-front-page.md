@@ -16,7 +16,7 @@ News showed only articles the circle shared in the last 72 hours. The owner want
 2. **News settings is at the bottom of the left navigation:** Find sources, Following, Front page, and words to hide.
 3. **Sources are RSS or Atom feeds,** or a news sitemap where a site has no working feed (CNN).
 4. **Anyone can add a source** by pasting a site, feed or podcast address, or importing an OPML list. It is marked "Added by you".
-5. **The first visit starts with a spread of 22 sources,** so the page is never empty. Podcasts are left to the owner, because following one also puts it in Listen.
+5. **The first visit asks what matters to you** (the interest picker, below). Skip starts with a spread of 22 sources, so the page is never empty. Podcasts are left to the owner, because following one also puts it in Listen.
 6. **Your country has its own section.** It starts as the United Kingdom.
 7. **News podcasts use the Listen player.** They are not a second podcast system.
 8. **Stories open at the publisher.** Hibiki shows the headline, short description and picture the feed supplies. It does not copy the article.
@@ -44,6 +44,16 @@ The owner asked for a starter list of alternative news, health and culture, list
 - **Health sources carry a note** that they often disagree with mainstream medical advice.
 - **Following a first culture or health source switches on its section,** which starts off, or its stories would not show.
 - **A source that publishes less than weekly is marked slow** and keeps 60 days of stories, not 7.
+
+## The interest picker (v0.2.42)
+
+The owner asked for a dynamic way to find the most relevant sources, for Bitcoiners, libertarians, farmers and electricians among others, with the mainstream still there.
+
+- **Two steps.** Choose from twelve interests, then see five sources for each and untick any you do not want. A name opens its page, and Back keeps your ticks. Nothing is fetched or followed until you press Follow.
+- **News settings has it as "Choose by interest".** It follows what is ticked and stops what is unticked among the sources it shows. Every other source, and any choice of stories already made, stays. Nodes already set up do not see it unasked.
+- **Ten sources were added for Land and food, and Trades and repair:** Farmers Guardian, Agriland, The Lunatic Farmer, Small Farm Future, Barn Raiser, Electrical Contracting News, EC&M, JLC, Contractor and iFixit. Their feeds and who runs them were checked on 2027-01-01. Their stories go in the sections there already are.
+- **Left out:** Modern Farmer, Professional Electrician and Professional Builder.
+- **The interests are a list in `newslist.ts`.** Choices stay on the node. Nothing is learned from reading; suggestions and shared lists are separate, later decisions.
 
 ## Sorting stories
 

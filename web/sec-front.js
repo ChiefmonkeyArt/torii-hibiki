@@ -102,7 +102,7 @@ HibikiNap.def('front', function (K) {
   function jump(k) { from = []; S.q = ''; var q = document.querySelector('.srch'); if (q) q.value = ''; S.nw = { k: k }; draw(); }
   function show(what, y) { add(clear(main), what); main.scrollTop = y || 0; if (V.pod) V.pod.sync(); }
   function drawNav() {
-    function b(k, ic) { return btn([icon(ic || k), h('span', {}, name(k))], { title: name(k), 'aria-pressed': String(S.nw.k === k) }, function () { jump(k); }); }
+    function b(k, ic) { return btn([icon(ic || k), h('span', {}, name(k))], { title: name(k), 'aria-pressed': String(S.nw.k === k || (k === 'front' && S.nw.k === 'pick')) }, function () { jump(k); }); }
     var hid = C.prefs.off, secs = ['nat', 'world', 'business', 'tech', 'opinion', 'life'].filter(function (k) { return hid.indexOf(k) < 0; });
     add(clear(nav), [h('div', { class: 'nvl' }, b('front', 'home'), b('bitcoin'), b('nostr'), secs.map(function (k) { return b(k); }), h('hr'), b('pods'), b('circle', 'user'), b('saved')), b('set', 'tune')]);
   }
@@ -113,6 +113,7 @@ HibikiNap.def('front', function (K) {
     function late(p, f) { var t = setTimeout(function () { if (my === turn) show(h('p', { class: 'm' }, 'Gathering\u2026')); }, 250); p.then(function (r) { clearTimeout(t); if (my === turn && main.isConnected) { show(f(r), y); drawNav(); } }, function (e) { clearTimeout(t); if (my === turn) show(none('Your node did not answer: ' + e.message, 'Try again', function () { draw(y); })); }); }
     if (bare) { clear(main); main.scrollTop = 0; return circleView(feed, main); }
     if (k === 'front') { if (C.D && Date.now() - C.D.t < 120000) return show(front(C.D), y); return refresh(y, my); }
+    if (k === 'pick') return late(Promise.all([get('pick'), need('pick')]), function (r) { return r[1].page(r[0], F, main, back); });
     if (k === 'story') return show(story(a.id), y);
     if (k === 'pods') return late(get('pods'), function (r) { return [mast(NAMES.pods, 'They play in the same player as Listen', btn('Find podcasts', { class: 'btn' }, shows)), r.pods.length && V.pod ? pods(r.pods) : none('You are not following any news podcasts with an episode this week.')]; });
     if (k === 'saved') return late(get('saved'), function (r) { return [mast('Saved', r.list.length ? 'Kept on your node until you remove them' : ''), r.list.length ? h('div', { class: 'ng' }, r.list.map(card)) : none('Stories you save are kept here.')]; });
@@ -125,6 +126,7 @@ HibikiNap.def('front', function (K) {
   function refresh(y, my) {
     var had = C.D; if (had) show(front(had), y); else show(h('p', { class: 'm' }, 'Gathering\u2026'));
     get('front').then(function (r) {
+      if (r.first) { if (my === turn && main.isConnected) { S.nw = { k: 'pick' }; draw(); } return; }
       r.t = Date.now(); C.D = r; if (my !== turn || !main.isConnected) return;
       if (!had || main.scrollTop < 60 || y) { show(front(r), y); drawNav(); }
       if (r.busy) { r.t = 0; setTimeout(function () { if (my === turn && main.isConnected && !document.hidden) refresh(main.scrollTop, my); }, 2500); }
