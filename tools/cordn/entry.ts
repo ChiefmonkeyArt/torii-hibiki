@@ -43,7 +43,7 @@ function open(x: Shell) {
       }
       case 'on': await go('Turn on private groups?', 'Hibiki makes a chat key in this browser.', 'Turn on'); await e.turnOn(); return home();
       case 'find': {
-        const people: any[] = HEX.test(d.q) ? [{ pk: d.q, ...(await named([d.q]))[d.q] }] : await x.call('cordn/people?q=' + encodeURIComponent(text(d.q, 80)), null), ready = await e.ready(people.map((p) => p.pk));
+        const people: any[] = await x.call('cordn/people?q=' + encodeURIComponent(text(d.q, 80)), null), ready = await e.ready(people.map((p) => p.pk));
         return { people: people.filter((p) => p.pk !== x.owner).map((p) => ({ ...p, ready: ready.includes(p.pk) })) };
       }
       case 'create': { const name = text(d.name, 80); if (!name) throw new Error('Give the group a name.'); await go('Create a private group?', name, 'Create'); const r = await e.create(name, text(d.about, 400), pks(d.pks)); return { ...(await home()), ...r }; }

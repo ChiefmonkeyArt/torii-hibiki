@@ -9,7 +9,7 @@ HibikiNap.def('private', function (K) {
 .modal>.glass.zbox.pbx{max-width:min(600px,100%);padding:26px;gap:16px;max-height:calc(100dvh - 40px);overflow:auto}.pbx h2{margin:0;font-size:26px;line-height:1.2}.pbx h3{margin:6px 0 0;font-size:15px}.pbx p{margin:0}.pbx .row{justify-content:flex-end;gap:10px;align-items:center;flex-wrap:wrap}.pbx .row .s{margin-right:auto}
 .pme{display:flex;align-items:center;gap:12px;border:1px solid var(--bd2);border-radius:16px;background:var(--gl2);padding:14px;text-align:left}.pme .av{width:44px;height:44px}.pme div{flex:1;min-width:0}.pme .m{display:block}
 .pst{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;margin:0;padding:0;list-style:none}.pst li{display:contents}.pst i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--a);background:color-mix(in srgb,var(--a) 16%,transparent)}.pst b{display:block;color:var(--tx)}.pst span{color:var(--tx2);font-size:15px;line-height:1.45}
-.pls{display:grid;min-height:120px;max-height:min(330px,38vh);overflow:auto;align-content:start}.pls label{display:flex;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid var(--bd2);min-height:56px}.pls label>span:not(.av){flex:1;min-width:0}.pls b,.pls .m{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pls input{width:22px;height:22px;accent-color:var(--a);flex-shrink:0}.rpp h3{margin:12px 0 0;font-size:15px}.rpp .m{margin-left:auto}
+.pls{display:grid;min-height:120px;max-height:min(330px,38vh);overflow:auto;align-content:start}.pls label{display:flex;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid var(--bd2);min-height:56px}.pls label>span:not(.av){flex:1;min-width:0}.pls .av{width:42px;height:42px;font-size:17px}.pls .pn{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pls b,.pls .m{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pls .tr{width:58px;text-align:center;flex:none!important;font-size:13px;color:var(--tx2);line-height:1.25}.pls .tr b{font-size:18px;color:var(--ok)}.pls .tr.mid b{color:var(--tx)}.pls .tr.low b{color:var(--warn)}.pls input{width:22px;height:22px;accent-color:var(--a);flex-shrink:0}.rpp h3{margin:12px 0 0;font-size:15px}.rpp .m{margin-left:auto}
 .psee{margin:0;padding:0;list-style:none;display:grid;gap:8px}.psee li{display:flex;gap:10px;font-size:15px;line-height:1.4}.psee .ic{width:18px;height:18px;flex-shrink:0;margin-top:2px;color:var(--ok)}.psee .no .ic{color:var(--a)}
 .ptag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:99px;padding:2px 10px;color:var(--a);background:color-mix(in srgb,var(--a) 14%,transparent);width:fit-content;white-space:nowrap}.ptag.pu{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}.ptag .ic{width:14px;height:14px}.gr .ptag{margin-top:4px}
 .pin{margin:auto;padding:30px;width:min(520px,100%);text-align:center;display:grid;gap:16px;justify-items:center;overflow:auto}.pin h2{margin:0;font-size:30px;overflow-wrap:anywhere}.pin p{margin:0}.pin .gpi{width:88px;height:88px;border-radius:20px;font-size:36px}.pin .pme{width:100%}.pin .row{width:100%;display:flex;gap:12px}.pin .row .btn{flex:1}
@@ -45,11 +45,13 @@ HibikiNap.def('private', function (K) {
         if (mine !== n) return; clear(list);
         var l = r.people.filter(function (p) { return here.indexOf(p.pk) < 0; }).sort(function (a, b) { return b.ready - a.ready; });
         if (!l.length) return add(list, h('p', { class: 'm' }, q ? 'Nobody you follow has that name. Paste their npub instead.' : 'Follow people and they show here.'));
+        if (l[0].trust == null) setTimeout(function () { if (mine === n && list.isConnected) look(); }, 4000);
         l.forEach(function (p) {
           S.profiles[p.pk] = S.profiles[p.pk] || p;
           var c = h('input', { type: 'checkbox', 'aria-label': prof(p.pk).name }); c.checked = on.has(p.pk);
           c.addEventListener('change', function () { c.checked ? on.set(p.pk, 1) : on.delete(p.pk); count.textContent = on.size ? on.size + ' chosen' : 'Nobody chosen yet'; });
-          add(list, h('label', {}, avatar(p.pk, 'sm'), h('span', {}, h('b', {}, prof(p.pk).name), h('span', { class: 'm' }, p.ready ? 'Ready for private groups' : 'Not set up yet. Joins when they are')), c));
+          add(list, h('label', {}, avatar(p.pk, 'sm'), h('span', {}, h('span', { class: 'pn' }, h('b', {}, prof(p.pk).name), h('span', { class: 'tag' + (p.you ? ' f' : ' warn') }, p.you ? p.back ? 'You follow each other' : 'You follow' : p.back ? 'Follows you' : 'You don\u2019t follow'), p.twin ? h('span', { class: 'tag warn' }, 'Same name as another') : null, p.ready ? h('span', { class: 'tag' }, 'Ready') : null),
+              h('span', { class: 'm' }, p.trust == null ? 'Counting who follows them\u2026' : 'Followed by ' + (p.by ? p.by + (p.by === 1 ? ' person' : ' people') : 'nobody') + ' you follow')), p.trust == null ? null : h('span', { class: 'tr ' + (p.trust >= 60 ? '' : p.trust >= 30 ? 'mid' : 'low') }, h('b', {}, String(p.trust)), 'Trust'), c));
         });
       }, function (e) { if (mine === n) { clear(list); add(list, h('p', { class: 'm' }, e.message)); } });
     }
@@ -64,7 +66,7 @@ HibikiNap.def('private', function (K) {
     return bits.slice(0, 256).match(/.{4}/g).map(function (b) { return parseInt(b, 2).toString(16); }).join('');
   }
 
-  function LATE() { return h('p', { class: 'm' }, 'Anyone not set up yet waits on the group\u2019s list. Send them the invite link, and they are let in once they are ready and your Groups page is open.'); }
+  function LATE() { return h('p', { class: 'm' }, 'Trust is out of 100: how many people you follow also follow them. Anyone not marked Ready needs the invite link. They are let in once they are set up and your Groups page is open.'); }
   function waits(n) { return n === 1 ? '1 person will join once they are set up.' : n + ' people will join once they are set up.'; }
   // The link opens nothing by itself: whoever follows it asks, and an admin says yes.
   function linkBtn(g) { return btn([icon('link'), 'Copy invite link'], { class: 'btn' }, function () { ask('link', { gid: g.id }).then(function (r) { K.copy(r.link, 'Link copied. People who open it ask to join, and you say yes'); }, oops); }); }

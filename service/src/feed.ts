@@ -555,12 +555,29 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }: { cfg: Co
   /** Posts kept elsewhere, such as in a group, as cards with the people they name. */
   function cards(evs: NostrEvent[], people: string[] = []) { const items = evs.map((e) => card(e, new Map())); return { items, profiles: withProfiles(items, people) }; }
 
+  /** How the owner and someone are tied, and a trust score from 0 to 100: how
+   *  many of the people the owner follows also follow them, on a scale where
+   *  the first few count most and the best known of them is 100 (ADR-0025). Null until the first count
+   *  after a start is done, so nobody looks untrusted while it runs. */
+  function ties(pk: string) {
+    const you = g.follows.has(pk), has = (p: string, q: string) => !!db.getReplaceable(3, p)?.tags.some((t) => t[0] === 'p' && t[1] === q);
+    let by = you ? g.fans.get(pk) || 0 : g.hop2.get(pk) || 0;
+    if (!you && !by) for (const p of g.follows) if (has(p, pk)) by++; // only for a key somebody pasted
+    const top = Math.max(1, ...g.fans.values());
+    return { you, back: you ? g.back.has(pk) : has(pk, cfg.owner), by, trust: !g.updated ? null : Math.min(100, Math.round(100 * Math.log1p(by) / Math.log1p(top))) };
+  }
+  const plain = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   /** People you follow whose name or npub has `q` in it, for inviting to a private group. */
   function people(q: string) {
     const w = q.trim().toLowerCase().slice(0, 80), all = [...g.follows].map((pk) => [pk, profile(pk)] as const);
-    const rank = (p: { name: string }) => (p.name.toLowerCase().startsWith(w) ? 0 : 1);
+    const rank = (p: { name: string }) => (w && !p.name.toLowerCase().startsWith(w) ? 1 : 0), fans = (pk: string) => g.fans.get(pk) || 0;
+    // A name somebody better known already uses is the usual sign of a copy.
+    const best = new Map<string, string>();
+    for (const [pk, p] of all) { const n = plain(p.name), o = best.get(n); if (n && (!o || fans(pk) > fans(o))) best.set(n, pk); }
+    const card = (pk: string, p: ReturnType<typeof profile>) => ({ pk, ...p, ...ties(pk), twin: (best.get(plain(p.name)) ?? pk) !== pk });
+    if (/^[0-9a-f]{64}$/.test(w)) return [card(w, profile(w))];
     return all.filter(([, p]) => !w || p.name.toLowerCase().includes(w) || p.npub.startsWith(w) || p.nip05.toLowerCase().includes(w))
-      .sort((a, b) => rank(a[1]) - rank(b[1]) || a[1].name.localeCompare(b[1].name)).slice(0, 40).map(([pk, p]) => ({ pk, ...p }));
+      .sort((a, b) => rank(a[1]) - rank(b[1]) || fans(b[0]) - fans(a[0]) || a[1].name.localeCompare(b[1].name)).slice(0, 40).map(([pk, p]) => card(pk, p));
   }
 
   return { cards, people, mentionPks, section, thread, note, author, share, signal, profile, warmLinks, SECTIONS };

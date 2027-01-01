@@ -89,10 +89,12 @@ export function parseProfile(ev: Pick<Post, 'content'>) {
   let j: any = {};
   try { j = JSON.parse(ev.content); } catch { /* ignore */ }
   const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
+  // Older profiles use http, or call the picture "image".
+  const pic = (s(j.picture, 1000) || s(j.image, 1000)).trim().replace(/^http:/, 'https:');
   return {
     name: s(j.display_name, 64) || s(j.name, 64),
     about: s(j.about, 3000),
-    picture: s(j.picture, 1000).startsWith('https://') ? s(j.picture, 1000) : '',
+    picture: pic.startsWith('https://') ? pic : '',
     banner: s(j.banner, 1000).startsWith('https://') ? s(j.banner, 1000) : '',
     website: /^https:\/\/[^\s]+$/.test(s(j.website, 300)) ? j.website as string : '',
     nip05: s(j.nip05, 120),

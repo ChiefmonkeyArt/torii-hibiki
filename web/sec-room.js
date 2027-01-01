@@ -26,12 +26,13 @@ HibikiNap.def('room', function (K) {
     el.classList.toggle('sm', !c.full);
     var num = h('span', { class: 'm' }); function tally() { num.textContent = c.members(g) + ' \u00B7 ' + (P ? 'on your node' : g.host); } tally();
     if (c.full) add(el, h('div', { class: 'rhd' }, h('div', { class: 'gti' }, c.pic(g), h('div', {}, h('h2', {}, g.name), num)), P ? P.tag() : tabs,
-      P && g.admin ? btn([icon('plus'), 'Invite'], { class: 'btn ivt', title: 'Invite people' }, function () { if (last) P.invite(last.g, last.people.concat(last.g.wait)); }) : null,
-      btn(icon('people'), { class: 'btn', 'aria-label': 'Who is here', title: 'Who is here' }, function () { P ? last && P.people(last.g, last) : people(); }), btn(icon('dots'), { class: 'btn', 'aria-label': 'More', title: 'More' }, more), btn('\u2715', { class: 'btn dx', 'aria-label': 'Back to the list' }, c.back)));
+      P && g.admin ? btn([icon('plus'), 'Invite'], { class: 'btn ivt', title: 'Invite people' }, function () { got(function (r) { P.invite(r.g, r.people.concat(r.g.wait)); }); }) : null,
+      btn(icon('people'), { class: 'btn', 'aria-label': 'Who is here', title: 'Who is here' }, function () { P ? got(function (r) { P.people(r.g, r); }) : people(); }), btn(icon('dots'), { class: 'btn', 'aria-label': 'More', title: 'More' }, more), btn('\u2715', { class: 'btn dx', 'aria-label': 'Back to the list' }, c.back)));
     else add(el, h('div', { class: 'rti' }, g.mine ? 'Inside this group' : 'Look inside first', tabs));
     add(el, [view, foot]);
     if (c.full) writer();
 
+    function got(fn) { last ? fn(last) : ask({ k: 'group' }).then(fn, function (e) { toast(e.message); }); }
     function ask(d) { if (P) return P.ask('room', { gid: g.id, n: many, see: !!d.see, still: !!d.before }).then(function (r) { g.n = r.g.n; g.admin = r.g.admin; tally(); if (r.g.last && (!g.last || g.last.text !== r.g.last.text || g.last.at !== r.g.last.at)) { g.last = r.g.last; c.seen(true); } if (g.on !== r.g.on) { g.on = r.g.on; clear(foot); writer(); } return r; }); return rpc('feed.grp', Object.assign({ g: g.k }, d)).then(function (r) { Object.assign(S.profiles, r.profiles); return r; }); }
     function wall(why) {
       clear(view); add(view, h('div', { class: 'gem' }, why === 'login' ? 'This group\u2019s server wants to know who is reading.' : why === 'member' ? 'Only members can read this group.' : 'This group\u2019s server is not answering.',

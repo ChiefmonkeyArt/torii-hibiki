@@ -76,7 +76,7 @@ export function makeIngest({ cfg, store, log = () => {} }: { cfg: Config; store:
   const keep = (e: NostrEvent) => { try { return store.add(e); } finally { store.memory.prune(); } };
   const primary = cfg.primaryRelay ? [cfg.primaryRelay] : [];
   const general = cfg.indexRelays.slice(1); // the first index relay only takes profiles and lists
-  const graph = { follows: new Set<string>(), hop2: new Map<string, number>(), mutes: new Set<string>(), outbox: new Map<string, string[]>(), ownerRelays: [] as string[], updated: 0 };
+  const graph = { follows: new Set<string>(), hop2: new Map<string, number>(), fans: new Map<string, number>(), back: new Set<string>(), mutes: new Set<string>(), outbox: new Map<string, string[]>(), ownerRelays: [] as string[], updated: 0 };
   const state = { rev: 0, seen: Date.now(), lastSync: 0, lastGraph: 0, running: false, lastError: null as string | null, relaysUsed: 0 };
 
   // Relays that do not answer this server (some refuse data centres). Checked
@@ -160,15 +160,18 @@ export function makeIngest({ cfg, store, log = () => {} }: { cfg: Config; store:
     known = new Set(follows.filter((p) => kinds.every((k) => disk.hasReplaceable(k, p)))); graphAt = started;
     graph.outbox = new Map([cfg.owner, ...follows].map((p) => [p, writeRelays(disk.getReplaceable(10002, p))]));
     // 2-hop: how many of your follows follow each pubkey you do not follow.
-    const hop2 = new Map<string, number>();
+    // The same pass counts who your follows follow among themselves (ADR-0025).
+    const hop2 = new Map<string, number>(), fans = new Map<string, number>(), back = new Set<string>();
     for (const p of follows) {
       const ev = disk.getReplaceable(3, p); // one at a time: together they fill 100 MB
       if (!ev) continue;
-      for (const t of ev.tags) {
-        if (t[0] !== 'p' || graph.follows.has(t[1]) || t[1] === cfg.owner || graph.mutes.has(t[1])) continue;
-        hop2.set(t[1], (hop2.get(t[1]) || 0) + 1);
+      for (const q of new Set(ev.tags.filter((t) => t[0] === 'p').map((t) => t[1]))) {
+        if (q === cfg.owner) back.add(p);
+        else if (graph.follows.has(q)) { if (q !== p) fans.set(q, (fans.get(q) || 0) + 1); }
+        else if (!graph.mutes.has(q)) hop2.set(q, (hop2.get(q) || 0) + 1);
       }
     }
+    graph.fans = fans; graph.back = back;
     graph.hop2 = new Map([...hop2].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 300));
     graph.updated = Date.now();
     log('graph', `${graph.follows.size} follows, ${graph.hop2.size} 2-hop`);
@@ -256,6 +259,8 @@ export function makeIngest({ cfg, store, log = () => {} }: { cfg: Config; store:
   }
   /** A relay where this person's posts can be found, as a hint in shared links. */
   const hint = (pk: string) => [...(graph.outbox.get(pk) || writeRelays(disk.getReplaceable(10002, pk))), ...general].find((r) => !down.has(r)) || '';
+  /** Someone looked up by their key: their name and who they follow. */
+  const fetchCard = (pk: string) => pull(finders, [{ kinds: [0, 3], authors: [pk] }], 4000);
   async function fetchProfile(pk: string) {
     if (!disk.getReplaceable(0, pk)) await pull(finders, [{ kinds: [0], authors: [pk] }], 4000);
     return disk.getReplaceable(0, pk);
@@ -304,7 +309,7 @@ export function makeIngest({ cfg, store, log = () => {} }: { cfg: Config; store:
 
   let timer: NodeJS.Timeout | undefined;
   return {
-    graph, state, tick, due, present, prune, names, want, down, hint, fetchThread, fetchEvent, fetchAuthor, fetchProfile, fetchWallet, query, publish, nwcTransport,
+    graph, state, tick, due, present, prune, names, want, down, hint, fetchThread, fetchEvent, fetchAuthor, fetchCard, fetchProfile, fetchWallet, query, publish, nwcTransport,
     start() { tick(); timer = setInterval(due, cfg.syncMinutes * 60000); timer.unref?.(); },
     stop() { clearInterval(timer); },
   };

@@ -74,10 +74,12 @@
   // A person's picture. It opens their profile, except the tiny ones inside cards.
   function avatar(pk, cls, big) {
     var opens = pk && (!cls || cls === 'sm'), at = { class: 'av ' + (cls || '') + (opens ? ' pk' : ''), 'data-pk': opens ? pk : null };
-    var p = prof(pk), srcs = [big, p.pic].filter(function (s) { return s && PROXY.test(s); }), dot = function () { return h('span', Object.assign({ style: 'background:' + hue(pk) }, at)); };
+    var p = prof(pk), srcs = [big, p.pic].filter(function (s) { return s && PROXY.test(s); }), dot = function () { return h('span', Object.assign({ style: 'background:' + hue(pk) }, at), (Array.from(p.name || '')[0] || '').toUpperCase()); };
     if (!srcs.length) return dot();
     var im = h('img', Object.assign({ src: srcs.shift(), alt: '', loading: 'lazy', decoding: 'async' }, at));
-    im.addEventListener('error', function () { // dead avatar host: try the small picture, then a colour dot, never a gap
+    var last = srcs[srcs.length - 1] || im.src, again = 1;
+    im.addEventListener('error', function () { // the small picture, one more try, then a letter on a colour, never a gap
+      if (!srcs.length && again) { again = 0; srcs.push(last); return setTimeout(function () { im.src = srcs.shift(); }, 4000); }
       if (srcs.length) { im.classList.remove('broken'); im.src = srcs.shift(); } else if (im.parentNode) im.replaceWith(dot());
     });
     return im;

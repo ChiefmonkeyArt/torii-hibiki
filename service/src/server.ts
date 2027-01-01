@@ -189,7 +189,11 @@ export function createApp(cfg: Config, deps: Deps = {}) {
     if (route.startsWith('cordn/')) {
       try {
         // Names and pictures only: who is in a private group is the browser's to ask about.
-        if (route === 'cordn/people') return json(res, 200, await named(() => feed.people(String(q.get('q') || ''))));
+        if (route === 'cordn/people') {
+          const who = String(q.get('q') || '');
+          if (/^[0-9a-f]{64}$/.test(who) && !ingest.graph.follows.has(who)) await ingest.fetchCard(who);
+          return json(res, 200, await named(() => feed.people(who)));
+        }
         if (!post) return json(res, 405, { error: 'POST only' });
         const b = await body(req, 160 * 1024);
         if (route === 'cordn/keep') return json(res, 200, keep.act(b));
