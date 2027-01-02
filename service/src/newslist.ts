@@ -209,6 +209,23 @@ export const LIST: Listed[] = [
   s('creative-boom', 'Creative Boom', 'i', 'UK', 'creativeboom.com', [['life', 'https://www.creativeboom.com/feed/']], { g: 'art' }),
   s('booooooom', 'Booooooom', 'i', 'CA', 'booooooom.com', [['life', 'https://www.booooooom.com/feed/']], { g: 'art' }),
   s('its-nice-that', 'It\u2019s Nice That', 'i', 'UK', 'itsnicethat.com', [['life', 'https://feeds2.feedburner.com/itsnicethat/SlXC']], { g: 'art' }),
+
+  // Communities and podcasts for the same subjects. Busy forums give their weekly best where they offer it.
+  s('permaculture-aus', 'Permaculture Australia', 'i', 'AU', 'permacultureaustralia.org.au', [['life', 'https://permacultureaustralia.org.au/feed/']], { g: 'grow', slow: true }),
+  s('gen-europe', 'Global Ecovillage Network Europe', 'i', 'EU', 'gen-europe.org', [['life', 'https://gen-europe.org/feed/']], { g: 'grow', slow: true }),
+  s('coop-energy', 'Co-operative News: Energy', 'i', 'UK', 'thenews.coop', [['business', 'https://www.thenews.coop/topics/energy/feed/']], { g: 'energy', slow: true }),
+  s('oem-forum', 'OpenEnergyMonitor forum', 'i', 'WW', 'community.openenergymonitor.org', [['life', 'https://community.openenergymonitor.org/top.rss?period=weekly']], { g: 'energy' }),
+  s('folksy-forum', 'Folksy forum', 'i', 'UK', 'talk.folksy.com', [['life', 'https://talk.folksy.com/top.rss?period=weekly']], { g: 'craft' }),
+  s('ceramic-forum', 'Ceramic Arts Network forum', 'i', 'US', 'community.ceramicartsdaily.org', [['life', 'https://community.ceramicartsdaily.org/discover/all.xml']], { g: 'craft' }),
+  s('pod-discover-perma', 'Discover Permaculture', 'c', 'AU', '', [['life', 'https://app.kajabi.com/podcasts/2148036358/feed']], { g: 'grow', slow: true }),
+  s('pod-perma-vine', 'The Permaculture Vine', 'c', 'WW', '', [['life', 'https://api.substack.com/feed/podcast/3828271.rss']], { g: 'grow', slow: true }),
+  s('pod-regen-ag', 'Regenerative Agriculture, John Kempf', 'c', 'US', '', [['life', 'https://rss.libsyn.com/shows/120064/destinations/4976130.xml']], { g: 'grow', slow: true }),
+  s('pod-clay-rambler', 'Tales of a Red Clay Rambler', 'c', 'US', '', [['life', 'https://rss.libsyn.com/shows/36986/destinations/97822.xml']], { g: 'craft', slow: true }),
+  s('pod-haptic', 'Haptic & Hue', 'c', 'UK', '', [['life', 'https://rss.libsyn.com/shows/294443/destinations/2314004.xml']], { g: 'craft', slow: true }),
+  s('pod-making-meaning', 'Making Meaning', 'c', 'UK', '', [['life', 'https://making-meaning.libsyn.com/rss']], { g: 'craft', slow: true }),
+  s('pod-handmade', 'Handmade History', 'c', 'WW', '', [['life', 'https://rss.libsyn.com/shows/545797/destinations/4706217.xml']], { g: 'craft', slow: true }),
+  s('pod-scot-craft', 'Crafting Scotland', 'c', 'UK', '', [['life', 'https://api.substack.com/feed/podcast/5390353/s/266579.rss']], { g: 'craft', slow: true }),
+  s('pod-northern', 'Three Northern Makers', 'c', 'WW', '', [['life', 'https://anchor.fm/s/61a3350c/podcast/rss']], { g: 'craft', slow: true }),
 ];
 
 /** Each outlet's own square icon. One without an entry shows its first letter. */
@@ -533,4 +550,10 @@ export const INFO: Record<string, { d: string; y?: number; o?: string }> = {
   'creative-boom': { d: 'Art and design, and the working lives of the people who make it.', y: 2009, o: 'Creative Boom Ltd, founded by Katy Cowan' },
   'booooooom': { d: 'New painting, illustration and photography by emerging artists.', y: 2008, o: 'Founded by Jeff Hamada' },
   'its-nice-that': { d: 'Graphic design, illustration, photography and animation.', y: 2007, o: 'Founded by Will Hudson, part of Residence since 2022' },
+  'permaculture-aus': { d: 'News and articles from the permaculture community in Australia.' },
+  'gen-europe': { d: 'News and gatherings from ecovillages across Europe.' },
+  'coop-energy': { d: 'Energy owned by the people who use it, from a magazine about co-operatives around the world.' },
+  'oem-forum': { d: 'A public forum on measuring and improving home energy, such as heat pumps and solar. Shows the week\u2019s most active conversations. Posts are by members, not checked reporting.' },
+  'folksy-forum': { d: 'A public forum where craft makers help each other. Shows the week\u2019s most active conversations. Posts are by members, not checked reporting.' },
+  'ceramic-forum': { d: 'A public forum where potters ask and answer questions. Posts are by members, not checked reporting.' },
 };
