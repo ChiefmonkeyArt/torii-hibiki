@@ -64,7 +64,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   const pods = makePodcasts({ file: path.join(cfg.dataDir, 'podcasts.db'), signer, cache, log });
   const news = makeNews({ file: path.join(cfg.dataDir, 'news.db'), signer, pods, log });
   const groups = makeGroups({ file: path.join(cfg.dataDir, 'groups.json'), cfg, store, ingest, signer, feed, log, ...deps.groups });
-  const talk = makePodTalk({ cfg, ingest, pods, profile: feed.profile, get: deps.zapGet });
+  const talk = makePodTalk({ cfg, ingest, pods, profile: feed.profile, counts: feed.engagement, get: deps.zapGet });
   const nwc = makeNwc({ transport: ingest.nwcTransport });
   const hop = makeSignerHop({ connect: deps.signerConnect }), cordn = makeCordn({ cfg, connect: deps.cordnConnect }), marmot = makeMarmot({ cfg, ingest, ok: deps.marmotOk }), keep = makeKeep(cfg.dataDir);
   const seen = new Map<string, number>();
@@ -183,6 +183,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
       try {
         if (route === 'pod/pay') return json(res, 200, await talk.invoices(await body(req, 16 * 1024)));
         if (!post && q.get('k') === 'talk') return json(res, 200, await talk.list(q.get('id')));
+        if (!post && q.get('k') === 'circle') return json(res, 200, await talk.circle());
         return json(res, 200, post ? await pods.act(await body(req, 1024 * 1024)) : await pods.view(q));
       }
       catch (e) { log('podcast', e.message); return json(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
@@ -284,13 +285,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const warm = () => { try { app.feed.warmLinks(); } catch (e) { console.log('links warm', e.message); } };
   setTimeout(warm, 90000).unref();
   setInterval(warm, cfg.syncMinutes * 60000).unref();
-  // Podcast feeds, one at a time, hourly; an unchanged feed is not downloaded.
+  // Podcast feeds, one at a time, every 15 minutes; an unchanged feed is not downloaded.
   const feeds = () => { app.pods.tick().catch((e) => console.log('podcasts', e.message)); };
   // News feeds of the sources the owner follows; nothing is read before News is first opened.
   const papers = () => { app.news.tick().catch((e) => console.log('news', e.message)); };
   setTimeout(papers, 20000).unref();
   setInterval(papers, 5 * 60000).unref();
   setTimeout(feeds, 60000).unref();
-  setInterval(feeds, 15 * 60000).unref();
+  setInterval(feeds, 5 * 60000).unref();
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { app.close(); process.exit(0); });
 }

@@ -17,7 +17,7 @@ test('shares are whole sats that add up exactly', () => {
 
 function talk(answer, evs = []) {
   const about = () => ({ guid: 'g1', title: 'Ep', by: 'Show', show: SHOW, link: 'https://show.example/1', pay: { to, left: [] } });
-  return makePodTalk({ cfg: { primaryRelay: 'wss://r.example', indexRelays: [] }, pods: { about }, profile: (pk) => ({ name: pk.slice(0, 4) }), get: async (u) => answer(new URL(u)),
+  return makePodTalk({ cfg: { primaryRelay: 'wss://r.example', indexRelays: [] }, pods: { about }, profile: (pk) => ({ name: pk.slice(0, 4) }), counts: () => new Map(), get: async (u) => answer(new URL(u)),
     ingest: { graph: { ownerRelays: [], mutes: new Set(['c'.repeat(64)]) }, query: async () => evs, names: async () => {} } });
 }
 const server = (u) => !u.pathname.startsWith('/cb') ? { tag: 'payRequest', callback: 'https://pay.example/cb' + u.pathname, minSendable: 1000, maxSendable: 1e9, commentAllowed: 200 } : { pr: fakeInvoice(`lnbc${Number(u.searchParams.get('amount')) / 100}n`, H) };
@@ -84,4 +84,19 @@ test('split payments give back what the wallet refused, and stop when it does no
   assert.equal((await W.split(parts, 'Show', ['Zapping', 'Zapped'])).paid, 100); assert.equal(W.state().spent, 100);
   reply = { b: 'no' }; assert.equal((await W.split(parts, 'Show', ['Zapping', 'Zapped'])).paid, 92); assert.equal(W.state().spent, 192); assert.match(said.at(-1), /no route/);
   asked.length = 0; reply = { b: 'silent' }; assert.equal((await W.split(parts, 'Show', ['Zapping', 'Zapped'])).paid, 90); assert.deepEqual(asked, ['a', 'b']); assert.equal(W.state().spent, 290, 'the part that may still be paid stays counted'); assert.match(said.at(-1), /may still pay 8 sats/);
+});
+
+test('the circle: posts that name an episode, with counts, and nobody you muted or do not follow', async () => {
+  const A = 'a'.repeat(64), B = 'b'.repeat(64), M = 'c'.repeat(64), X = 'd'.repeat(64), t = Math.floor(Date.now() / 1000), asked = [];
+  const post = (id, pubkey, guid, content, extra = []) => ({ id, pubkey, kind: 1, created_at: t - 60, content, tags: [['i', 'podcast:item:guid:' + guid, 'https://fountain.fm/episode/' + guid], ['k', 'podcast:item:guid'], ...extra] });
+  const evs = [post('1', A, 'g1', '\u26a1 Boosted 420 sats\nA good hour https://x.example', [['amount', '420000']]), post('2', B, 'g1', 'Listen to this one'), post('3', M, 'g1', 'muted'), post('4', X, 'g1', 'stranger'), post('5', B, 'g2', 'Elsewhere, and worth it'), post('6', A, 'g3', 'No name for this one')];
+  const p = makePodTalk({ cfg: { primaryRelay: 'wss://r.example', indexRelays: [] }, profile: (pk) => ({ name: pk.slice(0, 4) }), counts: () => new Map([['1', { ge: 5, rp: 1, z: 21, replies: 2 }]]),
+    pods: { about: () => ({}), byGuid: (g) => (g === 'g1' ? { id: EP, by: 'Show' } : null), linked: async (u) => (/g2$/.test(u) ? { url: u, show: 'Other', title: 'Ep', art: '' } : null) },
+    ingest: { graph: { ownerRelays: [], follows: new Set([A, B, M]), mutes: new Set([M]) }, query: async (r, f) => { asked.push(f); return f[0]['#k'] ? evs : []; }, names: async () => {} } });
+  const [r] = await Promise.all([p.circle(), p.circle()]);
+  assert.equal(asked.length, 2, 'two pages at once ask once'); await p.circle(); assert.equal(asked.length, 2, 'and not again straight away');
+  assert.deepEqual(r.top.map((x) => x.key), ['g1', 'g2'], 'an episode without a name is left out');
+  const g = r.top[0]; assert.deepEqual([g.by.length, g.likes, g.reposts, g.replies, g.sats], [2, 3, 1, 2, 441]); assert.ok(!('score' in g) || g.score > 0);
+  assert.deepEqual(r.live.map((x) => x.how).sort(), ['boost', 'share', 'share']); assert.equal(r.live.find((x) => x.how === 'boost').text, 'A good hour');
+  assert.ok(!r.profiles[M] && !r.profiles[X]);
 });

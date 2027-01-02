@@ -1,7 +1,8 @@
 # ADR-0028: Search the open web for sources
 
-- **Status:** Proposed. Built on a branch for the owner to review, not published
+- **Status:** Accepted. The owner approved it from pictures on 2027-01-02
 - **Date:** 2027-01-02
+- **Ships in:** v0.2.43
 - **Extends:** ADR-0020 (News), ADR-0019 (podcasts), ADR-0006 (size limits), ADR-0012 (privacy)
 
 ## The problem
@@ -24,3 +25,4 @@ Following one adds it the same way as pasting its address. It is marked "Added b
 - Kagi's list is English only and leans towards technology.
 - Feedly is a company and could close or limit its search. Everything else keeps working. Its terms ask apps to keep its order, keep featured results, and stay near 20 searches an hour per person. Sites silent for four months are left out unless Feedly features them.
 - The blog file ages. `node tools/build-blogs.mjs` makes it again for a release.
+- The limit for all page files goes from 112 to 120 KB (ADR-0006). The first load keeps its 32 KB limit.

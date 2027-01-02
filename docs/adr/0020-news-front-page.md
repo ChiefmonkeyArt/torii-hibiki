@@ -45,7 +45,7 @@ The owner asked for a starter list of alternative news, health and culture, list
 - **Following a first culture or health source switches on its section,** which starts off, or its stories would not show.
 - **A source that publishes less than weekly is marked slow** and keeps 60 days of stories, not 7.
 
-## The interest picker (v0.2.42)
+## The interest picker (v0.2.43)
 
 The owner asked for a dynamic way to find the most relevant sources, for Bitcoiners, libertarians, farmers and electricians among others, with the mainstream still there.
 

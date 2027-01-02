@@ -134,7 +134,7 @@ t('warm look: every font a stylesheet names is bundled, readable colours, pictur
   }
   for (const f of ['icon.svg', 'icon-180.png', 'welcome.webp']) { assert.ok(fs.statSync(path.join(ROOT, 'web', f)).size <= 60 * 1024, f); assert.equal(sh.split('web/' + f).length, 3, `installer checks and copies ${f}`); }
 });
-t('size budgets (gzip, ADR-0006): shell <= 9 KB, signer <= 6 KB, QR (on use) <= 4 KB, wallet <= 6 KB + lazy crypto <= 28 KB, napplet first load <= 32 KB, each part <= 8 KB, napplet in all <= 112 KB, fonts <= 64 KB', () => {
+t('size budgets (gzip, ADR-0006): shell <= 9 KB, signer <= 6 KB, QR (on use) <= 4 KB, wallet <= 6 KB + lazy crypto <= 28 KB, napplet first load <= 32 KB, each part <= 8 KB, napplet in all <= 120 KB, fonts <= 64 KB', () => {
   const wal = gz('web/wallet.js'), crypto = gz('web/nwc.js');
   console.log(`     wallet ${wal} B, wallet crypto (loaded on first use) ${crypto} B`);
   assert.ok(wal <= 6 * 1024, `wallet ${wal}`); assert.ok(crypto <= 28 * 1024, `nwc ${crypto}`);
@@ -150,7 +150,7 @@ t('size budgets (gzip, ADR-0006): shell <= 9 KB, signer <= 6 KB, QR (on use) <= 
   console.log(`     parts: ${parts.map((p) => p.join(' ')).join(', ')}`);
   assert.ok(shell <= 9 * 1024, `shell ${shell}`); assert.ok(first <= 32 * 1024, `napplet first load ${first}`);
   for (const [n, b] of parts) assert.ok(b <= 8 * 1024, `part ${n} ${b}`);
-  assert.ok(all <= 112 * 1024, `napplet in all ${all}`); assert.ok(fonts <= 64 * 1024, `fonts ${fonts}`);
+  assert.ok(all <= 120 * 1024, `napplet in all ${all}`); assert.ok(fonts <= 64 * 1024, `fonts ${fonts}`);
 });
 t('podcasts: the offered shows are well formed, and only the trusted page can pay them (ADR-0019)', () => {
   const g = JSON.parse(read('service/src/shows.json')), all = g.flatMap((x) => x[1]);

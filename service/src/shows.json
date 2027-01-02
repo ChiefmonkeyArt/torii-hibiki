@@ -14,7 +14,7 @@
     "url": "https://feeds.fountain.fm/ZwwaDULvAj0yZvJ5kdB9",
     "title": "TFTC: A Bitcoin Podcast",
     "by": "Marty Bent",
-    "art": "https://feeds.fountain.fm/ZwwaDULvAj0yZvJ5kdB9/files/COVER_ART---DEFAULT---55747ff8-effb-4bbd-9e7f-431b5947e3ec.jpg",
+    "art": "https://feeds.fountain.fm/ZwwaDULvAj0yZvJ5kdB9/files/COVER_ART---DEFAULT---884eeb87-e436-42b6-b730-8935623ab8ec.jpg",
     "video": true,
     "sats": true
    },
@@ -392,6 +392,15 @@
     "art": "https://megaphone-images.spotifycdn.com/podcasts/c8f5c08a-65ec-11ed-9372-0ba8e8e7be01/image/6923a66e291cd9b5437c4203bea06b8f.jpg?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
     "video": false,
     "sats": false
+   },
+   {
+    "url": "https://feeds.megaphone.fm/jessemichels",
+    "title": "American Alchemy with Jesse Michels",
+    "by": "Jesse Michels",
+    "art": "https://megaphone-images.spotifycdn.com/podcasts/840d8d54-7f58-11ef-82f9-eb25a0365905/image/9dd335c4f11382c04c716bfce989d813.png?max-w=3000&max-h=3000&fit=crop&auto=format,compress",
+    "video": false,
+    "sats": false,
+    "yt": "UCuG2KzrIMe3qoNcuDVpwnXw"
    },
    {
     "url": "https://feeds.megaphone.fm/thispastweekend",

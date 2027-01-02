@@ -7,19 +7,19 @@ HibikiNap.def('listen', function (K) {
     need('pod').then(function (P) { return P.ready.then(function () { if (S.section === 'listen') { clear(V.pg); page(P, d); } }); }).catch(function (e) { toast('Could not open podcasts: ' + e.message); });
   }
   function page(P, d) {
-    var at = S.pod || (S.pod = { k: P.home.shows.length ? 'new' : 'discover' }), sel = null, timer = 0, turn = 0, lists = null;
+    var at = S.pod || (S.pod = { k: P.home.shows.length ? 'home' : 'discover' }), sel = null, timer = 0, turn = 0, lists = null, hm = null;
     var nav = h('nav', { class: 'glass cv', 'aria-label': 'Podcasts' }), title = h('h2', {}), sub = h('span', { class: 'm' }), tools = h('span', { style: 'margin-left:auto;display:flex;gap:8px' }), list = h('div', { class: 'cls' });
     var side = h('aside', { class: 'glass panel dp', 'aria-label': 'Episode' });
     S.q = ''; var top = document.querySelector('.srch'); top.nextSibling.style.marginLeft = 'auto'; top.remove(); // Discover has its own, over the results
     var el = lay(h('section', { class: 'glass cp', 'aria-label': 'Episodes' }, h('div', { class: 'ch' }, title, sub, tools), list), side, 'csplit');
     el.classList.add('cl'); V.pg.classList.add('cpg'); V.pg.appendChild(h('div', { class: 'c3 pc' }, nav, el));
-    var NAMES = { discover: 'Discover', new: 'New episodes', on: 'Carry on', queue: 'Queue', fav: 'Favourites', circle: 'From your circle' };
+    var NAMES = { home: 'Home', discover: 'Discover', new: 'New episodes', on: 'Carry on', queue: 'Queue', fav: 'Favourites', circle: 'From your circle' };
 
     function go(k, id) { at = S.pod = { k: k, id: id }; draw(); }
     function drawNav() {
       var H = P.home;
       function b(k, ic, n) { return btn([icon(ic), h('span', {}, NAMES[k]), n ? h('span', { class: 'm' }, String(n)) : null], { title: NAMES[k], 'aria-pressed': String(at.k === k) }, function () { go(k); }); }
-      add(clear(nav), [b('discover', 'plus'), b('new', 'fresh', H.counts.new), b('on', 'clock', H.counts.on), b('queue', 'queue', H.queue.length), b('fav', 'heart', H.counts.fav), b('circle', 'user', d.items.length),
+      add(clear(nav), [H.shows.length ? b('home', 'home') : null, b('discover', 'plus'), b('new', 'fresh', H.counts.new), b('on', 'clock', H.counts.on), b('queue', 'queue', H.queue.length), b('fav', 'heart', H.counts.fav), b('circle', 'user', d.items.length),
         H.shows.length && !lists ? h('h3', {}, 'Your shows') : null, lists ? null : H.shows.map(function (s) { return btn([P.art(s.art), h('span', {}, s.title), s.n ? h('span', { class: 'm' }, String(s.n)) : null], { title: s.title, 'aria-pressed': String(at.k === 'show' && at.id === s.id) }, function () { go('show', s.id); }); })]);
     }
     function wide() { return window.matchMedia('(min-width:861px)').matches; }
@@ -30,7 +30,7 @@ HibikiNap.def('listen', function (K) {
     }
     function detail(e) {
       var q = P.inQ(e.id);
-      add(clear(side), [h('div', { class: 'eh' }, P.art(e.big), h('div', {}, h('span', { class: 'm' }, [e.by, ago(e.date), e.dur ? P.len(e.dur) : ''].filter(Boolean).join(' \u00B7 ')), h('h2', {}, e.title)), btn('\u2715', { class: 'btn sm dx', 'aria-label': 'Back to the list' }, function () { side.classList.remove('open'); })),
+      add(clear(side), [h('div', { class: 'eh' }, P.art(e.big), h('div', {}, h('span', { class: 'm' }, [e.by, ago(e.date), e.dur ? P.len(e.dur) : ''].filter(Boolean).join(' \u00B7 ')), h('h2', {}, e.title)), btn('\u2715', { class: 'btn sm dx', 'aria-label': 'Back to the list' }, function () { side.classList.remove('open'); if (hm) { sel = null; hm('side'); } })),
         h('div', { class: 'ea' }, btn([icon('play'), e.pos && !e.played ? 'Carry on' : 'Play'], { class: 'btn p', 'data-play': e.id }, function () { P.play(e.id); }), P.canSee(e) ? btn([icon('video'), 'Watch'], { class: 'btn' }, function () { P.play(e.id, 'v').then(function () { K.go('watch'); }); }) : null,
           btn([icon('next'), 'Play next'], { class: 'btn' }, function () { P.next(e); }), btn([icon(q ? 'check' : 'queue'), q ? 'In queue' : 'Add to queue'], { class: 'btn', disabled: q }, function (ev) { P.later(e); ev.currentTarget.disabled = true; }), P.favBtn(e), P.talk.pay(e)),
         P.tabs(e), h('div', { class: 'sh' }, P.art(e.s.art), h('div', {}, btn(e.by, { class: 'et' }, function () { side.classList.remove('open'); go('show', e.show); }), h('span', { class: 'm' }, e.eps + (e.eps === 1 ? ' episode' : ' episodes'))), P.follow(e.s))]);
@@ -43,11 +43,13 @@ HibikiNap.def('listen', function (K) {
     }
     function playAll(eps) { P.play(eps[0].id); if (eps.length > 1) P.act('queue', { ids: eps.slice(1, 100).map(function (e) { return e.id; }) }, eps.length - 1 + ' more in the queue'); }
     function draw(keep) {
-      var k = at.k, my = ++turn; el.classList.toggle('dsc', k === 'discover');
+      var k = at.k, my = ++turn; el.classList.toggle('dsc', k === 'discover'); el.classList.toggle('hm', k === 'home');
+      if (hm) { hm = null; sel = null; side.classList.remove('open'); add(clear(side), h('p', { class: 'empty' }, 'Choose an episode.')); }
       if (lists && k !== 'discover') { lists = null; side.classList.remove('open'); add(clear(side), h('p', { class: 'empty' }, 'Choose an episode.')); }
       if (k === 'discover') lists = lists || function () {};
       drawNav(); if (!keep) { list.scrollTop = 0; clear(list); }
       title.textContent = NAMES[k] || ''; sub.textContent = ''; clear(tools);
+      if (k === 'home') { side.classList.remove('open'); clear(side); return need('home').then(function (m) { if (my === turn && list.isConnected) { clear(list); hm = m.open(P, list, side, sub, tools, { go: go, pick: pick, held: function () { return sel; }, again: function () { P.get('home').then(function (r) { P.home = r; draw(); }); } }); } }, function (e) { none(e.message); }); }
       if (k === 'queue') return queue();
       if (k === 'circle') { var it = ranked(d.items); clear(list); return it.length ? list.appendChild(h('div', { class: 'feed', style: 'padding:12px' }, it.map(function (x) { return noteCard(x); }))) : none('Nothing to listen to from your circle this week.'); }
       if (k === 'discover') return discover();
@@ -83,7 +85,7 @@ HibikiNap.def('listen', function (K) {
     }
     // New shows are read one after the other. Until they are in, the page asks again.
     function wait() { clearTimeout(timer); if (P.home.reading && nav.isConnected) timer = setTimeout(function () { P.get('home').then(function (r) { P.home = r; if (P.draw) P.draw(); }, wait); }, 4000); }
-    P.draw = function (op) { if (!nav.isConnected) { P.draw = null; return; } drawNav(); wait(); if (lists) return lists(); if (op === 'ch' || op === 'rate') return; if (at.k === 'queue') return draw(true); if (at.k !== 'circle') draw(true); };
+    P.draw = function (op) { if (!nav.isConnected) { P.draw = null; return; } drawNav(); wait(); if (at.k === 'home') return hm && hm(op); if (lists) return lists(); if (op === 'ch' || op === 'rate') return; if (at.k === 'queue') return draw(true); if (at.k !== 'circle') draw(true); };
     add(side, h('p', { class: 'empty' }, 'Choose an episode.'));
     draw(); wait();
   }
