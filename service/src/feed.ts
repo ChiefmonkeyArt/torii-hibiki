@@ -8,7 +8,8 @@ import { isRootNote, replyRefs, extract, hashtags, parseProfile, zapSats, tag } 
 import { hostKind, storyKey, siteOf } from './links.ts';
 import { writeRelays } from './ingest.ts';
 import { emojiMap, picture } from './emoji.ts';
-import type { Config, Engagement, Features, Ingest, LightPost, LinkRecord, Links, Media, NostrEvent, Note, Post, Shown, Signer, Store } from './types.ts';
+import { findStory, wordsOf } from './story.ts';
+import type { Config, Engagement, Features, Ingest, LightPost, LinkRecord, Links, Media, NostrEvent, Note, Pics, Post, Shown, Signer, Store } from './types.ts';
 
 /** web/rank.js, the part used here. */
 interface Ranker {
@@ -93,7 +94,7 @@ export function sameEvent(a: Set<string>, b: Set<string>) {
   return n >= 3 && n / Math.min(a.size, b.size) >= 0.5;
 }
 
-export function makeFeed({ cfg, store, ingest, signer, links = null }: { cfg: Config; store: Store; ingest: Ingest; signer: Signer; links?: Links | null }) {
+export function makeFeed({ cfg, store, ingest, signer, links = null, pics = null }: { cfg: Config; store: Store; ingest: Ingest; signer: Signer; links?: Links | null; pics?: Pics | null }) {
   const g = ingest.graph;
   // Reads go straight to the database: the store would keep a second copy of
   // every event it hands out (ADR-0013).
@@ -181,12 +182,14 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }: { cfg: Co
   }
 
   /** Card shape shared by every section, from a light post. */
+  // A mention with relay hints (nprofile) as the plain npub, which is how the page finds the name.
+  const plainNames = (s: string) => s.replace(/nostr:(nprofile1[02-9ac-hj-np-z]+)/g, (all, x: string) => { try { const d = nip19.decode(x); return d.type === 'nprofile' ? 'nostr:' + nip19.npubEncode(d.data.pubkey) : all; } catch { return all; } });
   function item({ ev, e, media, links, f, repostedBy }: LightPost) {
     const cw = ev.tags.find((t) => t[0] === 'content-warning');
     const limit = ev.kind === 30023 ? 1200 : 4000;
     return {
       id: ev.id, kind: ev.kind, pubkey: ev.pubkey, created_at: ev.created_at,
-      content: ev.kind === 30023 ? (tag(ev, 'summary') || ev.content).slice(0, limit) : ev.content.slice(0, limit),
+      content: ev.kind === 30023 ? (tag(ev, 'summary') || ev.content).slice(0, limit) : plainNames(ev.content).slice(0, limit),
       title: tag(ev, 'title')?.slice(0, 200) || null,
       image: ev.kind === 30023 && tag(ev, 'image')?.startsWith('https://') ? signer.img(tag(ev, 'image'), 1080) : null,
       d: ev.kind >= 30000 ? tag(ev, 'd') || '' : undefined,
@@ -256,7 +259,7 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }: { cfg: Co
 
   /** A reply as sent to the browser, and a card with what each view adds to it. */
   type Reply = ReturnType<typeof replyOut> & { content: string; media: ReturnType<typeof mediaOut>; dup?: number };
-  type Card = ReturnType<typeof item> & { peek?: Omit<Reply, 's'>[]; imgs?: Record<string, string | null>; highlights?: { pubkey: string; text: string }[] };
+  type Card = ReturnType<typeof item> & { pic?: string | null; peek?: Omit<Reply, 's'>[]; imgs?: Record<string, string | null>; highlights?: { pubkey: string; text: string }[] };
 
   /** Two best replies for the inline peek: people you know first, then the most popular. */
   function peekAll(items: Card[]) {
@@ -412,8 +415,83 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }: { cfg: Co
   };
   const ranked = (stories: ReturnType<typeof linkStories>['stories'], n: number) => Rank.rerank(stories, Rank.DEFAULTS, { perAuthor: 2, by: 'domain' }).slice(0, n);
 
+  // ---- Today (ADR-0029) ----
+  /** A post's text with names where it mentions people, for the story finder. */
+  const spoken = (s: string) => s.replace(MENTION, (_, x: string) => { try { const d = nip19.decode(x), pk = d.type === 'npub' ? d.data : d.type === 'nprofile' ? d.data.pubkey : ''; return pk ? ' @' + profile(pk).name + ' ' : ' '; } catch { return ' '; } });
+  /** How many people you follow used each of `words` in the week before, and how many posted. */
+  function older(words: Set<string>) {
+    const by = new Map<string, Set<string>>(), all = new Set<string>();
+    for (const r of db.each<Pick<Post, 'pubkey' | 'content'>>("SELECT pubkey, content FROM events WHERE kind = 1 AND created_at BETWEEN ? AND ? AND tags NOT LIKE '%[\"e\",%'", now() - 8 * 24 * H, now() - 30 * H)) {
+      if (!g.follows.has(r.pubkey)) continue;
+      all.add(r.pubkey);
+      for (const w of wordsOf(r.content)) if (words.has(w)) { const s = by.get(w); if (s) s.add(r.pubkey); else by.set(w, new Set([r.pubkey])); }
+    }
+    return { by: new Map([...by].map(([w, s]) => [w, s.size])), people: all.size };
+  }
+  const heat = (x: LightPost) => x.e.ge + 2 * x.e.replies;
+  /** The first picture of a post that is fit to show: its own, its video's, then the preview of a page it links to. */
+  function thumb(ev: NostrEvent, media: Media[], urls: string[]) {
+    if (!pics || ev.tags.some((t) => t[0] === 'content-warning')) return null;
+    for (const m of media) { const u = m.type === 'image' ? m.url : m.thumb; if (u && pics.get(u)) return picture(signer, u, 640); }
+    for (const u of urls) {
+      const sn = /^https:\/\/stacker\.news\/items\/(\d+)/.exec(u), shot = sn && `https://capture.stacker.news/items/${sn[1]}`;
+      if (shot) { if (pics.get(shot)) return signer.img(shot, 640); continue; }
+      const r = links?.get(u);
+      if (r?.image && (r.kind === 'article' || r.kind === 'video')) return r.image;
+    }
+    return null;
+  }
+  /** The big story: who started it, their latest word, pictures from the posts about it and the other voices. On a day without one, the post people talk about most. */
+  function bigStory(items: LightPost[]) {
+    const day = items.filter((x) => x.f.c && x.f.s >= 0.5 && x.f.a < 30), by = new Map(day.map((x) => [x.id, x]));
+    const found = findStory(day.map((x) => ({ id: x.id, pubkey: x.pubkey, text: spoken(x.ev.content), quotes: quoteRefs(x.ev.content), via: !g.follows.has(x.pubkey) })), older);
+    const posts = found ? found.ids.map((id) => by.get(id)!) : day.slice().sort((a, b) => heat(b) - heat(a)).slice(0, 1);
+    if (!posts.length) return null;
+    const cited = new Map<string, number>(); for (const x of posts) for (const q of quoteRefs(x.ev.content)) cited.set(q, (cited.get(q) || 0) + 1);
+    // Whoever the story is about speaks first, when they are in your circle.
+    const worth = (x: LightPost) => (heat(x) + 10 * (cited.get(x.id) || 0)) * (found && wordsOf(profile(x.pubkey).name).has(found.word) ? 3 : 1) * (commentLen(x.ev.content) < 20 ? 0.2 : 1);
+    const order = posts.slice().sort((a, b) => worth(b) - worth(a)), lead = order[0];
+    const latest = posts.filter((x) => x !== lead && x.pubkey === lead.pubkey && x.created_at > lead.created_at).sort((a, b) => b.created_at - a.created_at)[0];
+    // Pictures: one a person, from the posts themselves, then from what people you follow answered under them.
+    const shown = new Set<string>(), thumbs: { id: string; pubkey: string; created_at: number; content: string; src: string }[] = [];
+    const add = (ev: NostrEvent, src: string | null) => { if (src && thumbs.length < 3 && !shown.has(ev.pubkey) && !thumbs.some((t) => t.src === src)) { shown.add(ev.pubkey); thumbs.push({ id: ev.id, pubkey: ev.pubkey, created_at: ev.created_at, content: plainNames(ev.content).slice(0, 300), src }); } };
+    for (const x of order) add(x.ev, thumb(x.ev, x.media, x.links));
+    const replies = order.slice(0, 12).flatMap((x) => repliesTo(x.id, 120)).filter((r) => g.follows.has(r.pubkey) && spamScore(r) >= 0.5);
+    for (const r of replies) { if (thumbs.length > 2) break; const { media } = extract(r); if (media.length) add(r, thumb(r, media, [])); }
+    const voices: string[] = [], heard = new Set([lead.pubkey, ...shown]);
+    for (const x of order) if (voices.length < 4 && !heard.has(x.pubkey) && commentLen(x.ev.content) >= 8) { heard.add(x.pubkey); voices.push(x.id); }
+    return { word: found?.word || null, people: found?.people || 1, count: posts.length, lead: lead.id, latest: latest?.id || null, thumbs, voices, light: order.slice(0, 40),
+      said: found ? [] : replies.filter((r) => commentLen(r.content) >= 8).slice(0, 4).map((r) => ({ id: r.id, pubkey: r.pubkey, created_at: r.created_at, content: plainNames(r.content).slice(0, 300) })) };
+  }
+  const shown = (x: LightPost) => ({ ...item(x), pic: thumb(x.ev, x.media, x.links) });
+  /** Numbers under a post, as the live update sends them: replies, likes, reposts, sats. */
+  const numbers = (ids: string[]) => { const m = engagement(ids); return Object.fromEntries(ids.map((id) => { const e = m.get(id)!; return [id, [e.replies, e.ge - 2 * e.rp, e.rp, e.z]]; })); };
+  /** What people you follow just did: replies and zaps, newest first. */
+  function happening(n = 18) {
+    const out: { id: string; pk: string; at: number; how: string; sats: number; text: string; to: string; post: string; pic: string | null }[] = [], per = new Map<string, number>();
+    for (const r of db.each<Omit<NostrEvent, 'tags'> & { tags: string }>("SELECT * FROM events WHERE kind IN (1, 9735) AND created_at > ? AND tags LIKE '%[\"e\",%' ORDER BY created_at DESC", now() - 24 * H)) {
+      if (out.length >= n) break;
+      if (r.kind === 1 && !g.follows.has(r.pubkey)) continue;
+      const e: NostrEvent = { ...r, tags: JSON.parse(r.tags) }, zap = e.kind === 9735; let pk = e.pubkey, text = e.content;
+      if (zap) { try { const q = JSON.parse(tag(e, 'description') || ''); pk = q.pubkey; text = q.content || ''; } catch { continue; } }
+      if (!g.follows.has(pk) || g.mutes.has(pk) || (per.get(pk) || 0) > 2) continue;
+      const id = zap ? tag(e, 'e') : replyRefs(e).reply, on = id ? db.getEvent(id) : undefined;
+      if (!on || on.pubkey === pk || g.mutes.has(on.pubkey) || (!zap && (spamScore(e) < 0.5 || commentLen(text) < 3))) continue;
+      const pic = on.tags.some((t) => t[0] === 'content-warning') ? null : extract(on).media.find((m) => m.type === 'image');
+      per.set(pk, (per.get(pk) || 0) + 1);
+      out.push({ id: e.id, pk, at: e.created_at, how: zap ? 'zap' : 'reply', sats: zap ? zapSats(e) : 0, text: plainNames(text).slice(0, 200), to: on.pubkey, post: on.id, pic: pic ? picture(signer, pic.url, 96) : null });
+    }
+    return out;
+  }
+  /** The live update for an open Today page: numbers for the posts on it, what just happened, and how many posts are newer than `since`. */
+  function pulse(ids: string[], since: number) {
+    const list = happening(), fresh = since ? candidates([1, 20], 48, [...g.follows]).filter((e) => e.created_at > since && (e.kind === 20 || isRootNote(e)) && spamScore(e) >= 0.5).length : 0;
+    return { at: ingest.state.lastSync, n: numbers(ids), now: list, fresh, profiles: Object.fromEntries([...new Set(list.flatMap((x) => [x.pk, x.to, ...mentionPks(x.text)]))].map((p) => [p, profile(p)])) };
+  }
+
   interface Section {
-    items?: Card[]; read?: Card[]; watch?: Card[]; hero?: Card | null; live?: ReturnType<typeof live>; dev?: Repo[];
+    story?: (Omit<NonNullable<ReturnType<typeof bigStory>>, 'light'> & { posts: Card[] }) | null; rising?: Card[]; missed?: Card[]; n?: ReturnType<typeof numbers>; newest?: number;
+    items?: Card[]; read?: Card[]; watch?: Card[]; live?: ReturnType<typeof live>; dev?: Repo[];
     clusters?: ReturnType<typeof ranked>; news?: ReturnType<typeof ranked>; shared?: ReturnType<typeof ranked>;
     highlights?: { pubkey: string }[]; curators?: { pubkey: string }[];
   }
@@ -443,16 +521,25 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }: { cfg: Co
     },
     today() {
       const src = recent(72), news = ranked(linkStories('article', src).stories, 5);
-      const items = top(circleItems(48, src), 150).filter((x) => x.f.ce > 0 || x.f.m).slice(0, 12).map(item);
-      peekAll(items);
-      return { hero: items.find((x) => x.media.some((m) => m.type === 'image')) || items[0] || null, items, read: articles(4), watch: video(4), live: live(3), news };
+      const all = circleItems(48, src), big = bigStory(all), used = new Set(big?.light.map((x) => x.id)), by = new Set<string>();
+      const once = (x: LightPost) => !used.has(x.id) && !by.has(x.pubkey) && !!(used.add(x.id), by.add(x.pubkey));
+      const good = all.filter((x) => x.f.c && x.f.s >= 0.5 && heat(x) > 1);
+      // Reactions an hour, for posts from the last few hours; circle reactions count three times.
+      const speed = (x: LightPost) => (heat(x) + 3 * x.f.ce) / (x.f.a + 1.5);
+      const rising = good.filter((x) => x.f.a < 8).sort((a, b) => speed(b) - speed(a)).filter(once).slice(0, 8);
+      const missed = top(good.filter((x) => x.f.a >= 8 && x.pubkey !== cfg.owner && !x.e.me), 60).filter(once).slice(0, 12);
+      const story = big ? (({ light, ...s }) => ({ ...s, posts: light.map(shown) }))(big) : null;
+      const newest = (l: Card[], has: (x: Card) => unknown) => l.filter(has).sort((a, b) => b.created_at - a.created_at).slice(0, 1);
+      return { story, rising: rising.map(shown), missed: missed.map(shown), news, n: numbers([...(big?.light || []), ...rising, ...missed].map((x) => x.id)),
+        newest: Math.max(0, ...all.filter((x) => g.follows.has(x.pubkey)).map((x) => x.created_at)),
+        read: newest(articles(8), (x) => x.image), watch: newest(video(20), (x) => x.media.some((m) => m.thumb)) };
     },
   };
 
   function section(name: string) {
     if (!SECTIONS.includes(name)) throw Object.assign(new Error('unknown section'), { status: 400 });
     const out = builders[name]();
-    const all: Shown[] = [...(out.items || []), ...(out.read || []), ...(out.watch || []), ...(out.clusters || []), ...(out.news || []), ...(out.shared || []), ...(out.dev || []), ...(out.hero ? [out.hero] : [])];
+    const all: Shown[] = [...(out.items || []), ...(out.read || []), ...(out.watch || []), ...(out.clusters || []), ...(out.news || []), ...(out.shared || []), ...(out.dev || []), ...(out.story ? [...out.story.posts, ...out.story.thumbs, ...out.story.said] : []), ...(out.rising || []), ...(out.missed || [])];
     const extra = [...(out.live || []), ...(out.highlights || []), ...(out.curators || [])].map((x) => x.pubkey);
     return { section: name, ...out, profiles: withProfiles(all, extra), quoted: quoted(all), graph: { follows: g.follows.size, hop2: g.hop2.size, updated: g.updated }, generated: now() };
   }
@@ -580,5 +667,5 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }: { cfg: Co
       .sort((a, b) => rank(a[1]) - rank(b[1]) || fans(b[0]) - fans(a[0]) || a[1].name.localeCompare(b[1].name)).slice(0, 40).map(([pk, p]) => card(pk, p));
   }
 
-  return { engagement, cards, people, mentionPks, section, thread, note, author, share, signal, profile, warmLinks, SECTIONS };
+  return { engagement, pulse, cards, people, mentionPks, section, thread, note, author, share, signal, profile, warmLinks, SECTIONS };
 }

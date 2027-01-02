@@ -221,6 +221,7 @@
         break;
       case 'feed.query': reply(m.id, call('feed?section=' + encodeURIComponent(d.section || 'today'))); break;
       case 'feed.thread': if (/^[0-9a-f]{64}$/.test(d.id)) reply(m.id, call('thread/' + d.id + (d.live ? '?live=1' : ''))); break;
+      case 'feed.pulse': reply(m.id, call('pulse?' + new URLSearchParams(d))); break;
       case 'feed.note': if (/^[0-9a-f]{64}$/.test(d.id)) reply(m.id, call('note/' + d.id)); break;
       case 'feed.share': if (HEX.test(d.id || '')) reply(m.id, call('share/' + d.id)); break;
       case 'feed.link': reply(m.id, call('link?url=' + encodeURIComponent(d.url || '') + '&sig=' + encodeURIComponent(d.sig || ''))); break;

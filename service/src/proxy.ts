@@ -6,6 +6,7 @@ import { sniff } from './imaging.ts';
 import { unent, summarize } from './tldr.ts';
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http';
 import type { Cache, Imager, Log, Preview, Signer } from './types.ts';
+import type { Look } from './story.ts';
 
 const RASTER = /^image\/(jpeg|png|gif|webp|avif)/;
 const MEDIA = /^(video\/(mp4|webm|quicktime|x-m4v|mp2t)|audio\/(mpeg|mp3|mp4|ogg|opus|wav|x-wav|flac|aac|webm|x-m4a))/;
@@ -37,6 +38,21 @@ export function makeProxies({ signer, cache, imager, log = () => {} }: { signer:
     // Re-encode (or strip, on the copy backend): removes EXIF/GPS and other metadata.
     return (await converting(async () => (await im).render(body, w))).body;
   });
+
+  /** Size of a picture and whether it is a QR code, asked once per picture. A converter that cannot look lets every picture through. */
+  async function look(url: string): Promise<Look> {
+    const key = `look1|${url}`, hit = await cache.get(key);
+    if (hit) return JSON.parse(hit.toString());
+    const any = { w: 640, h: 480, qr: false }, one = (await im).look;
+    if (!one) return any;
+    const out = await downloading(async () => {
+      const { body, type } = await fetchBuffer(url, { cap: 8 * 1024 * 1024, accept: 'image/avif,image/webp,image/*' });
+      if (!RASTER.test(type) && !sniff(body)) throw new FetchError('not a raster image', 415);
+      return converting(() => one(body));
+    });
+    await cache.put(key, Buffer.from(JSON.stringify(out)));
+    return out;
+  }
 
   async function img(req: IncomingMessage, res: ServerResponse, sig: string, w: string, u: string) {
     const url = signer.verifyImg(sig, w, u);
@@ -120,7 +136,7 @@ export function makeProxies({ signer, cache, imager, log = () => {} }: { signer:
     return { ...o, image: o.image ? signer.img(o.image, 640) : null, icon: o.icon ? signer.img(o.icon, 96) : null };
   }
 
-  return { img, media, link };
+  return { img, media, link, look };
 }
 
 /** Keeps one size of a streamed video (720p, else the nearest below, else the smallest) and signs every address in it (ADR-0019). */

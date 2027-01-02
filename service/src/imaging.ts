@@ -13,6 +13,7 @@ import fs, { promises as fsp } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Imager, Log } from './types.ts';
+import type { Look } from './story.ts';
 
 export const VIPS_PATHS = ['/usr/bin/vips', '/usr/local/bin/vips'];
 
@@ -129,7 +130,7 @@ export function bigProgressive(b: Buffer) {
  *  are converted. Pictures are handed over as temporary files: sending
  *  them as messages holds several copies in memory. It is not given Hibiki's secret (ADR-0013). */
 export async function sharpBackend({ idle = 15000 } = {}): Promise<Imager> {
-  const jobs = new Map<number, (m: { error?: string }) => void>(), env = { PATH: process.env.PATH, MALLOC_ARENA_MAX: '1', MALLOC_MMAP_THRESHOLD_: '65536', MALLOC_TRIM_THRESHOLD_: '65536' };
+  const jobs = new Map<number, (m: { error?: string; look?: Look }) => void>(), env = { PATH: process.env.PATH, MALLOC_ARENA_MAX: '1', MALLOC_MMAP_THRESHOLD_: '65536', MALLOC_TRIM_THRESHOLD_: '65536' };
   let child: ChildProcess | null = null, n = 0, timer: NodeJS.Timeout | undefined;
   function start() {
     const c = fork(new URL('imgworker' + path.extname(import.meta.url), import.meta.url), { env, stdio: ['ignore', 'ignore', 'ignore', 'ipc'], execArgv: ['--optimize-for-size', '--max-old-space-size=32', '--max-semi-space-size=1'] });
@@ -141,27 +142,25 @@ export async function sharpBackend({ idle = 15000 } = {}): Promise<Imager> {
   function ask(file: string, w: number) {
     clearTimeout(timer);
     const c = child ||= start(); c.ref(); c.channel?.ref();
-    return new Promise<void>((resolve, reject) => {
+    return new Promise<Look | undefined>((resolve, reject) => {
       const id = ++n, late = setTimeout(stop, 20000);
       jobs.set(id, (m) => {
         clearTimeout(late); jobs.delete(id);
         if (!jobs.size) { child?.unref(); child?.channel?.unref(); timer = setTimeout(stop, idle); timer.unref(); }
-        if (!m.error) resolve(); else reject(Object.assign(new Error(m.error), { status: 415 }));
+        if (!m.error) resolve(m.look); else reject(Object.assign(new Error(m.error), { status: 415 }));
       });
       c.send({ id, file, w }, (e) => { if (e) jobs.get(id)?.({ error: e.message }); });
     });
   }
-  async function convert(body: Buffer, w: number) {
+  async function using<T>(body: Buffer, job: (file: string) => Promise<T>) {
     const file = path.join(os.tmpdir(), 'hibiki-' + randomUUID());
-    try {
-      await fsp.writeFile(file, body, { flag: 'wx', mode: 0o600 });
-      await ask(file, w);
-      return { body: await fsp.readFile(file + '.webp'), type: 'image/webp' };
-    } finally { for (const f of [file, file + '.webp']) fsp.rm(f, { force: true }).catch(() => {}); }
+    try { await fsp.writeFile(file, body, { flag: 'wx', mode: 0o600 }); return await job(file); }
+    finally { for (const f of [file, file + '.webp']) fsp.rm(f, { force: true }).catch(() => {}); }
   }
+  const convert = (body: Buffer, w: number) => using(body, async (file) => { await ask(file, w); return { body: await fsp.readFile(file + '.webp'), type: 'image/webp' }; });
   // Prove the native library runs on this CPU before relying on it.
   await convert(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>'), 2);
-  return { name: 'sharp', stop, running: () => !!child, render: async (body, w) => (bigProgressive(body) ? { body: stripJpeg(body), type: 'image/jpeg' } : convert(body, w)) };
+  return { name: 'sharp', stop, look: async (body) => (await using(body, (file) => ask(file, 0)))!, running: () => !!child, render: async (body, w) => (bigProgressive(body) ? { body: stripJpeg(body), type: 'image/jpeg' } : convert(body, w)) };
 }
 
 /** Pick the best working backend. `prefer` = auto | sharp | vips | copy. */

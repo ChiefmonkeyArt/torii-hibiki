@@ -7,6 +7,7 @@ import type { loadConfig } from './config.ts';
 import type { makeSigner } from './signer.ts';
 import type { makeIngest } from './ingest.ts';
 import type { makeLinks } from './links.ts';
+import type { makePics, Look } from './story.ts';
 import type { makeFeed } from './feed.ts';
 import type { makeCache } from './imgcache.ts';
 import type { EventStore } from 'applesauce-core';
@@ -17,6 +18,7 @@ export type Config = ReturnType<typeof loadConfig>;
 export type Signer = ReturnType<typeof makeSigner>;
 export type Ingest = ReturnType<typeof makeIngest>;
 export type Links = ReturnType<typeof makeLinks>;
+export type Pics = ReturnType<typeof makePics>;
 export type Feed = ReturnType<typeof makeFeed>;
 export type Cache = ReturnType<typeof makeCache>;
 export type Store = EventStore & { database: HibikiEventDatabase };
@@ -56,4 +58,4 @@ export interface Shown {
 /** Payment details of someone who can be zapped. */
 export interface PayInfo { callback: string; min: number; max: number; comment: number; nostrPubkey: string; lnurl: string; address?: string }
 /** Turns picture bytes into something safe to serve (imaging.ts). */
-export interface Imager { name: string; render(body: Buffer, w: number): Promise<{ body: Buffer; type: string }>; stop?: () => void; running?: () => boolean }
+export interface Imager { name: string; render(body: Buffer, w: number): Promise<{ body: Buffer; type: string }>; look?: (body: Buffer) => Promise<Look>; stop?: () => void; running?: () => boolean }

@@ -23,6 +23,7 @@ import { makeZaps } from './zap.ts';
 import { makeEmoji } from './emoji.ts';
 import { makePodcasts } from './podcasts.ts';
 import { makePodTalk } from './podtalk.ts';
+import { makePics } from './story.ts';
 import { makeNews } from './news.ts';
 import { makeGroups } from './groups.ts';
 import { makeCordn } from './cordn.ts';
@@ -58,7 +59,8 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   const proxies = makeProxies({ signer, cache, imager, log });
   const ingest = deps.ingest || makeIngest({ cfg, store, log });
   const links = deps.links || makeLinks({ fetchMeta: proxies.link, log });
-  const feed = makeFeed({ cfg, store, ingest, signer, links });
+  const pics = makePics({ look: proxies.look, log });
+  const feed = makeFeed({ cfg, store, ingest, signer, links, pics });
   const emoji = makeEmoji({ cfg, ingest, store: db, signer, profile: feed.profile, log });
   const zaps = makeZaps({ cfg, ingest, store: db, get: deps.zapGet });
   const pods = makePodcasts({ file: path.join(cfg.dataDir, 'podcasts.db'), signer, cache, log });
@@ -85,12 +87,26 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   // while a sync runs (ADR-0013).
   const pages = new Map<string, { rev: string; body: Buffer }>();
   function page(name: string) {
-    const { rev: n, running } = ingest.state, rev = `${n}|${ingest.graph.follows.size}|${links.rev?.()}|${Math.floor(Date.now() / (running ? 15000 : 600000))}`, hit = pages.get(name);
+    const { rev: n, running } = ingest.state, rev = `${n}|${ingest.graph.follows.size}|${links.rev?.()}|${name === 'today' ? pics.rev() : ''}|${Math.floor(Date.now() / (running ? 15000 : 600000))}`, hit = pages.get(name);
     if (hit?.rev === rev) return hit.body;
     pages.delete(name);
     const body = Buffer.from(JSON.stringify(feed.section(name)));
     pages.set(name, { rev, body });
     return body;
+  }
+
+  // While Today is open: new reactions to the posts on it, read from the relays
+  // at most every 25 seconds however many pages ask (ADR-0029).
+  let pulsed = 0, pulsing: Promise<unknown> | null = null;
+  async function pulse(ids: string[], since: number) {
+    const t = Math.floor(Date.now() / 1000);
+    if (ids.length && t - pulsed > 25) {
+      const from = Math.max(pulsed - 120, t - 900); pulsed = t;
+      pulsing = ingest.query([cfg.primaryRelay, ...ingest.graph.ownerRelays, ...cfg.indexRelays.slice(1)].filter((r, i, a) => r && a.indexOf(r) === i && !ingest.down.has(r)).slice(0, 7), [{ kinds: [1, 6, 7, 16, 9735], '#e': ids, since: from, limit: 500 }], 3000).catch(() => {}).finally(() => { pulsing = null; });
+    }
+    await pulsing;
+    const out = feed.pulse(ids, since);
+    return { ...out, at: Math.max(out.at, pulsed) };
   }
 
   const json = (res: Res, code: number, obj: unknown, extra: http.OutgoingHttpHeaders = {}) => {
@@ -136,7 +152,11 @@ export function createApp(cfg: Config, deps: Deps = {}) {
     // Built once more if names it was missing have just been found.
     const named = async <T>(make: () => T) => { const out = make(); return await ingest.names?.() ? make() : out; };
 
-    if (route === 'feed') { const out = page(q.get('section') || 'today'); ingest.names?.().catch(() => {}); return json(res, 200, out); }
+    if (route === 'feed') {
+      const name = q.get('section') || 'today'; let out = page(name);
+      if (name === 'today' && pics.checking()) { await pics.settle(2000); out = page(name); } // right after a start: with its pictures
+      ingest.names?.().catch(() => {}); return json(res, 200, out); }
+    if (route === 'pulse') return json(res, 200, await pulse((q.get('ids') || '').split(',').filter((x) => /^[0-9a-f]{64}$/.test(x)).slice(0, 60), Number(q.get('since')) || 0));
     if (route === 'signal') return json(res, 200, feed.signal());
     let m: RegExpExecArray | null;
     if ((m = /^thread\/([0-9a-f]{64})$/.exec(route))) {
@@ -273,7 +293,7 @@ export function createApp(cfg: Config, deps: Deps = {}) {
   }
 
   const server = http.createServer({ requestTimeout: 30000, headersTimeout: 10000 }, handle);
-  return { server, store, ingest, feed, signer, pods, news, handle, close() { ingest.stop(); try { pods.close(); news.close(); groups.close(); } catch {} hop.close(); cordn.close(); marmot.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
+  return { server, store, ingest, feed, page, signer, pods, news, handle, close() { ingest.stop(); try { pods.close(); news.close(); groups.close(); } catch {} hop.close(); cordn.close(); marmot.close(); server.close(); imager.then((i) => i.stop?.(), () => {}); try { db.close(); } catch {} } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -282,7 +302,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   app.server.listen(cfg.port, cfg.host, () => console.log(`hibiki-feed v${VERSION} on ${cfg.host}:${cfg.port}${cfg.dev ? ' (DEV auth bypass)' : ''}`));
   app.ingest.start();
   // Read newly shared links in the background so News is sorted before it is opened (ADR-0005).
-  const warm = () => { try { app.feed.warmLinks(); } catch (e) { console.log('links warm', e.message); } };
+  const warm = () => { try { app.feed.warmLinks(); } catch (e) { console.log('links warm', e.message); } try { app.page('today'); } catch (e) { console.log('today', e.message); } }; // Today too, so its pictures are checked before it is opened
   setTimeout(warm, 90000).unref();
   setInterval(warm, cfg.syncMinutes * 60000).unref();
   // Podcast feeds, one at a time, every 15 minutes; an unchanged feed is not downloaded.
