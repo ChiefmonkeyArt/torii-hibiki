@@ -32,7 +32,7 @@ The owner's words: "not spammy sites, AI driven news sites, but real human being
 - TFTC's articles are not listed, because 28 of the 30 in its feed were signed by "TFTC Newsdesk" rather than a person. Its podcast is.
 - **Limit:** machine text that does not say so cannot be spotted reliably. The about pages of 14 smaller outlets were opened; the larger ones were not checked one by one.
 
-## The Alternative list (v0.2.41, approved by the owner on 2027-01-01)
+## The By subject list (v0.2.41 as "Alternative", approved by the owner on 2027-01-01)
 
 The owner asked for a starter list of alternative news, health and culture, listed but switched off.
 
@@ -49,10 +49,13 @@ The owner asked for a starter list of alternative news, health and culture, list
 
 The owner asked for a dynamic way to find the most relevant sources, for Bitcoiners, libertarians, farmers and electricians among others, with the mainstream still there.
 
-- **Two steps.** Choose from twelve interests, then see five sources for each and untick any you do not want. A name opens its page, and Back keeps your ticks. Nothing is fetched or followed until you press Follow.
+- **Two steps.** Choose from sixteen interests, then see five sources for each and untick any you do not want. A name opens its page, and Back keeps your ticks. Nothing is fetched or followed until you press Follow.
 - **News settings has it as "Choose by interest".** It follows what is ticked and stops what is unticked among the sources it shows. Every other source, and any choice of stories already made, stays. Nodes already set up do not see it unasked.
 - **Ten sources were added for Land and food, and Trades and repair:** Farmers Guardian, Agriland, The Lunatic Farmer, Small Farm Future, Barn Raiser, Electrical Contracting News, EC&M, JLC, Contractor and iFixit. Their feeds and who runs them were checked on 2027-01-01. Their stories go in the sections there already are.
 - **Left out:** Modern Farmer, Professional Electrician and Professional Builder.
+- **Thirty more were added for Permaculture, Renewable energy, Makers and craft, and Art and design.** Twenty are in the picker, the rest in Find sources. Feeds checked on 2027-01-02. Growing, craft and art stories mostly go in Life, now called "Life, craft and sport"; energy goes in Technology.
+- **Names say what a subject is for, not what it is against (owner, 2027-01-02).** "Alternative" became "By subject", "Counter-culture" became "Community and mutual aid", "Liberty" became "Freedom and peace", "Alternative health" became "Natural health". The sources did not change, and each source's own page still says plainly what it is. The health note stays.
+- **Left out on 2027-01-02:** American Craft Council, because its feed titles held what looks like injected script. Heritage Crafts, Crafts Council, Permaculture Association and Permaculture Research Institute have no feed we could find.
 - **The interests are a list in `newslist.ts`.** Choices stay on the node. Nothing is learned from reading; suggestions and shared lists are separate, later decisions.
 
 ## Sorting stories

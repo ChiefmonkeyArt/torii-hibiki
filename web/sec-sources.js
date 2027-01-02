@@ -18,9 +18,9 @@ HibikiNap.def('sources', function (K) {
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
   var TYPE = { b: 'Bitcoin', n: 'Nostr', t: 'TV and radio', p: 'Newspaper', i: 'Independent', c: 'Podcast', a: 'Added by you' };
-  var TYPES = [['', 'All'], ['alt', 'Alternative'], ['b', 'Bitcoin'], ['n', 'Nostr'], ['t', 'TV and radio'], ['p', 'Newspapers'], ['i', 'Independent'], ['c', 'Podcasts']];
-  // The Alternative list: its headings, and what to know before following.
-  var ALT = [['liberty', 'Liberty and economics'], ['anarchy', 'Anarchist and counter-culture'], ['uk', 'UK voices'], ['world', 'Independent and world news'], ['health', 'Alternative health'], ['tech', 'Freedom tech'], ['culture', 'Culture and entertainment']];
+  var TYPES = [['', 'All'], ['alt', 'By subject'], ['b', 'Bitcoin'], ['n', 'Nostr'], ['t', 'TV and radio'], ['p', 'Newspapers'], ['i', 'Independent'], ['c', 'Podcasts']];
+  // The sources under By subject: their headings, and what to know before following.
+  var ALT = [['grow', 'Permaculture and growing'], ['land', 'Land and food'], ['energy', 'Renewable energy'], ['trades', 'Trades and repair'], ['craft', 'Makers and craft'], ['art', 'Art and design'], ['culture', 'Culture and entertainment'], ['tech', 'Privacy and open tools'], ['liberty', 'Freedom and economics'], ['anarchy', 'Community and mutual aid'], ['uk', 'Independent UK voices'], ['world', 'World news'], ['health', 'Natural health']];
   var HEALTH = 'These sites often disagree with mainstream medical advice. Check with a doctor before acting on what you read.';
   var ORDER = ['bn', 'top', 'pods', 'circle', 'nat', 'world', 'business', 'tech', 'opinion', 'life'];
 
@@ -104,7 +104,7 @@ HibikiNap.def('sources', function (K) {
         if (!l.length || (isUrl(T.q) && /\/./.test(bare))) res.appendChild(isUrl(T.q) ? h('div', { class: 'nem' }, h('p', {}, bare + (l.length ? ' may be a different feed from the ones below.' : ' is not in the list.') + ' You can add it, and it will be marked \u201CAdded by you\u201D.'), btn('Add this source', { class: 'btn p', 'data-add': '1' }, function (e) { addIt(T.q, e.currentTarget); })) : F.none('Nothing matches. Paste the address of a site or feed to add it yourself.'));
         if (!l.length) return;
         if (T.type === 'alt') {
-          res.appendChild(h('p', { class: 's', style: 'margin-top:16px;max-width:640px' }, 'Independent, alternative and state-run sources, grouped by subject. Nothing here is a recommendation. Open a name to see who runs it, then follow the ones you want.'));
+          res.appendChild(h('p', { class: 's', style: 'margin-top:16px;max-width:640px' }, 'Independent, specialist and state-run sources, grouped by subject. Nothing here is a recommendation. Open a name to see who runs it, then follow the ones you want.'));
           return ALT.forEach(function (a) { var r = l.filter(function (s) { return s.g === a[0]; }); if (r.length) res.appendChild(h('section', { class: 'ns' }, F.bar(a[1]), a[0] === 'health' ? h('p', { class: 's', style: 'margin:8px 0 12px' }, HEALTH) : null, rows(r))); });
         }
         if (w || T.type || T.cc) return res.appendChild(rows(l));

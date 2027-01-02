@@ -105,9 +105,9 @@ test('every listed outlet says what it is', () => {
   for (const k of Object.keys(INFO)) assert.ok(LIST.some((l) => l.key === k), k);
 });
 
-test('the Alternative list: every entry has a heading, only the long-listed ones start followed, and left-out sites stay out', () => {
+test('sources by subject: every entry has a heading, only the long-listed ones start followed, and left-out sites stay out', () => {
   const alt = LIST.filter((l) => l.g); assert.ok(alt.length > 60);
-  for (const l of alt) assert.match(l.g, /^(liberty|anarchy|uk|world|health|tech|culture)$/, l.key);
+  for (const l of alt) assert.match(l.g, /^(liberty|anarchy|uk|world|health|tech|culture|grow|land|energy|trades|craft|art)$/, l.key);
   assert.equal(LIST.filter((l) => l.on).length, 22, 'the first visit does not change');
   assert.ok(!/citadelwire|naturalnews|\brt\.com|sputnik/.test(JSON.stringify(LIST)));
 });
@@ -122,7 +122,7 @@ test('a first culture source switches its section on; switched off again it stay
 });
 
 test('interests: five listed sources each, none twice, and the starting 22 are only for Skip', () => {
-  const all = INTERESTS.flatMap((i) => i.s); assert.equal(INTERESTS.length, 12); assert.equal(new Set(all).size, all.length);
+  const all = INTERESTS.flatMap((i) => i.s); assert.equal(INTERESTS.length, 16); assert.equal(new Set(all).size, all.length);
   for (const i of INTERESTS) { assert.equal(i.s.length, 5, i.k); for (const k of i.s) assert.ok(LIST.some((l) => l.key === k), k); }
 });
 

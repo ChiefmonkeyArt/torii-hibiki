@@ -25,7 +25,7 @@ HibikiNap.def('front', function (K) {
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
   var LAND = { UK: 'United Kingdom', US: 'United States', IE: 'Ireland', DE: 'Germany', FR: 'France', EU: 'Europe', QA: 'Qatar', AU: 'Australia', NZ: 'New Zealand', IN: 'India', ES: 'Spain', BR: 'Brazil', IT: 'Italy', CA: 'Canada', HK: 'Hong Kong', SG: 'Singapore', ZA: 'South Africa', CN: 'China', NL: 'Netherlands', WW: 'Worldwide' };
-  var NAMES = { front: 'Front page', bn: 'Bitcoin and Nostr', bitcoin: 'Bitcoin', nostr: 'Nostr', top: 'More top stories', world: 'World', business: 'Business', tech: 'Technology', opinion: 'Opinion', life: 'Life and sport', pods: 'News podcasts', circle: 'From your circle', saved: 'Saved', set: 'News settings' };
+  var NAMES = { front: 'Front page', bn: 'Bitcoin and Nostr', bitcoin: 'Bitcoin', nostr: 'Nostr', top: 'More top stories', world: 'World', business: 'Business', tech: 'Technology', opinion: 'Opinion', life: 'Life, craft and sport', pods: 'News podcasts', circle: 'From your circle', saved: 'Saved', set: 'News settings' };
   // C: what the pages share. at: the open page. from: where Back returns to.
   var C = { D: null, src: {}, saved: [], prefs: { home: 'UK', off: [], order: [] } }, from = [], feed = null, circleView = null, main = null, nav = null, turn = 0, clusters = {};
   function get(k, a) { return rpc('feed.src', Object.assign({ k: k }, a)).then(keep); }
