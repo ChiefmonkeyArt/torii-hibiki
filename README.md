@@ -25,6 +25,8 @@ Status: **v0.2.41, first working feed.** Your circle's original posts, news, vid
 - [ADR-0024: Inviting people who are not here yet](docs/adr/0024-inviting-people.md) — Accepted
 - [ADR-0025: Telling people apart when you invite them](docs/adr/0025-who-is-who.md) — Accepted
 - [ADR-0026: White Noise groups](docs/adr/0026-white-noise-groups.md) — Accepted
+- [ADR-0027: A small graph of sources and people](docs/adr/0027-source-graph.md) — Proposed
+- [ADR-0028: Search the open web for sources](docs/adr/0028-search-the-open-web.md) — Proposed
 - [Implementation roadmap](docs/roadmap.md) — P0 preview → P6 mount anywhere
 - Continuity: [strategy](hibiki-strategy.md), [todo](hibiki-todo.md), [progress](hibiki-progress.md), [handoff](hibiki-handoff.md)
 

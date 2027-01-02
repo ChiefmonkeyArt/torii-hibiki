@@ -128,7 +128,7 @@ sed -i '/^ *\/\/ /d' "$RELEASE_DIR"/web/{napplet,rank,shell,signer,wallet,podpay
 install -m 0644 "$SRC"/web/fonts/* "$RELEASE_DIR/web/fonts/"
 install -m 0644 "$SRC"/web/stickers/*.webp "$RELEASE_DIR/web/stickers/"
 install -m 0644 "$SRC"/service/package.json "$SRC"/service/package-lock.json "$RELEASE_DIR/service/"
-install -m 0644 "$SRC"/service/src/*.ts "$SRC/service/src/emoji.json" "$SRC/service/src/shows.json" "$RELEASE_DIR/service/src/"
+install -m 0644 "$SRC"/service/src/*.ts "$SRC/service/src/emoji.json" "$SRC/service/src/shows.json" "$SRC/service/src/blogs.tsv.gz" "$RELEASE_DIR/service/src/"
 log "installing service dependencies (pinned, no package scripts)"
 # The service runs as one file holding only the code it uses (ADR-0013); the
 # picture worker and the store clean-up are built beside it (ADR-0015). The

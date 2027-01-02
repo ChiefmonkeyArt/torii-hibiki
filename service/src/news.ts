@@ -8,6 +8,7 @@ import { limit, parseOg } from './proxy.ts';
 import { attrs, idOf, inner, line, now, secure, tags } from './podcasts.ts';
 import type { makePodcasts } from './podcasts.ts';
 import { ICONS, INFO, INTERESTS, LIST } from './newslist.ts';
+import { findBlogs, findSites } from './blogs.ts';
 import type { Listed, Sec } from './newslist.ts';
 import type { Log, Signer } from './types.ts';
 
@@ -294,6 +295,11 @@ export function makeNews({ file, signer, pods, log = () => {}, get = open, list 
     if (k === 'sec') { const s = q.get('s') || '', l = build().filter((x) => s === 'bn' ? x.sec === 'bitcoin' || x.sec === 'nostr' : x.sec === s); return { ...base(), list: l.sort((a, b) => b.score - a.score).slice(0, 60).map(slim) }; }
     if (k === 'src') return source(q.get('s') || '');
     if (k === 'find') { const ws = (q.get('q') || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8); return { ...base(), list: ws.length ? build().filter((s) => { const t = `${s.t} ${s.d} ${s.n.map((x) => x.t).join(' ')} ${byKey.get(s.s)?.name || ''}`.toLowerCase(); return ws.every((w) => t.includes(w)); }).slice(0, 60).map(slim) : [] }; }
+    if (k === 'blogs' || k === 'sites') {
+      const bare = (u: string) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''), have = new Set(sources().flatMap((s) => s.feeds.map((f) => bare(f[1])))), w = (q.get('q') || '').trim().slice(0, 100), skip = (u: string) => have.has(bare(u)); if (!w) return { n: 0, list: [] };
+      if (k === 'sites') return findSites(w, skip).then((l) => ({ n: l.length, list: l.map((s) => ({ ...s, i: signer.img(s.i, 96) })) }));
+      return findBlogs(w, skip).then((r) => ({ n: r.n, list: r.list.map((b) => ({ n: b.name, u: b.url, h: host(b.url), d: b.about })) }));
+    }
     if (k === 'opml') return opml();
     throw new FetchError('unknown page', 400);
   }

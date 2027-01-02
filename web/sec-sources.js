@@ -90,7 +90,7 @@ HibikiNap.def('sources', function (K) {
     function isUrl(q) { return /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(q); }
     function finding() {
       var res = h('div', {}), wait = 0;
-      var q = h('input', { class: 'sin grow', type: 'search', value: T.q, placeholder: 'Search, or paste a site, feed or podcast address', 'aria-label': 'Find a source' });
+      var q = h('input', { class: 'sin grow', type: 'search', value: T.q, placeholder: 'Any subject, or paste a site, feed or podcast address', 'aria-label': 'Find a source' });
       var lands = {}; L.forEach(function (s) { if (s.c) lands[s.c] = F.LAND[s.c] || s.c; });
       var cc = h('select', { class: 'sin', 'aria-label': 'Country' }, h('option', { value: '' }, 'All countries'), Object.keys(lands).sort(function (a, b) { return lands[a] < lands[b] ? -1 : 1; }).map(function (k) { return h('option', { value: k, selected: T.cc === k }, lands[k]); }));
       q.addEventListener('input', function () { T.q = q.value.trim(); clearTimeout(wait); wait = setTimeout(results, 120); });
@@ -101,6 +101,8 @@ HibikiNap.def('sources', function (K) {
         var w = T.q.toLowerCase(), bare = w.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
         var l = L.filter(function (s) { return (!w || (s.n + ' ' + s.h + ' ' + (F.LAND[s.c] || '')).toLowerCase().indexOf(bare) >= 0) && (!T.type || (T.type === 'alt' ? s.g : s.k === T.type || s.x === T.type)) && (!T.cc || s.c === T.cc); });
         clear(res);
+        var far = T.q.length > 2 && !T.cc && !T.type && !isUrl(T.q);
+        if (far) { if (l.length) res.appendChild(h('section', { class: 'ns' }, F.bar('Hibiki\u2019s own list'), rows(l))); return wide(res, T.q); }
         if (!l.length || (isUrl(T.q) && /\/./.test(bare))) res.appendChild(isUrl(T.q) ? h('div', { class: 'nem' }, h('p', {}, bare + (l.length ? ' may be a different feed from the ones below.' : ' is not in the list.') + ' You can add it, and it will be marked \u201CAdded by you\u201D.'), btn('Add this source', { class: 'btn p', 'data-add': '1' }, function (e) { addIt(T.q, e.currentTarget); })) : F.none('Nothing matches. Paste the address of a site or feed to add it yourself.'));
         if (!l.length) return;
         if (T.type === 'alt') {
@@ -116,6 +118,35 @@ HibikiNap.def('sources', function (K) {
       }
       results();
       return [h('div', { class: 'ssb' }, q, cc, btn('Choose by interest', { class: 'btn' }, function () { F.open('pick'); })), chips, res];
+    }
+    // ---------- the open web: blogs are searched on the node; sites and podcasts only when asked, as that asks outside directories ----------
+    function wide(res, q) {
+      var blogs = h('section', { class: 'ns' }), sites = h('section', { class: 'ns' }), pods = h('section', { class: 'ns' });
+      function here() { return blogs.isConnected && T.q === q; }
+      function say(t) { return h('p', { class: 's', style: 'margin:8px 0 4px;max-width:640px' }, t); }
+      function found(box, name, note, l) {
+        var all = l.length < 9;
+        (function show() { add(clear(box), [F.bar(name), say(l.length ? note : 'Nothing found for that.'), h('div', { class: 'srs' }, (all ? l : l.slice(0, 6)).map(hit)), all ? null : btn('Show ' + (l.length - 6) + ' more', { class: 'btn', style: 'margin-top:14px' }, function () { all = true; show(); })]); })();
+      }
+      function hit(x) {
+        var b = btn('', { class: 'btn' }, function () {
+          var on = !x.id; b.disabled = true; b.textContent = on ? 'Adding\u2026' : 'Follow';
+          F.act(on ? 'add' : 'follow', on ? { url: x.u } : { id: x.id, on: false }).then(function (r) { take(r); x.id = on ? r.added : ''; body.querySelector('[data-t=mine]').textContent = 'Following ' + L.filter(function (s) { return s.f; }).length; }).catch(oops).then(function () { b.disabled = false; look(); });
+        });
+        function look() { b.textContent = x.id ? 'Following' : 'Follow'; b.classList.toggle('on', !!x.id); b.setAttribute('aria-pressed', String(!!x.id)); b.setAttribute('aria-label', b.textContent + ' ' + x.n); }
+        look();
+        return h('article', { class: 'sr1' }, F.fav(x), h('div', {}, h('h3', {}, x.h ? btn(x.n, { class: 'nt', title: 'Open ' + x.h }, function () { tell('feed.open', { url: x.w || 'https://' + x.h + '/' }); }) : x.n), h('span', { class: 'm' }, [x.h || x.by, x.week > 1 ? 'about ' + x.week + ' a week' : null].filter(Boolean).join(' \u00B7 ')), x.d ? h('span', { class: 's', title: x.d }, x.d) : null), b);
+      }
+      var go = btn('Search the wider web', { class: 'btn p', 'data-wide': '1' }, function () {
+        go.disabled = true; go.textContent = 'Looking\u2026';
+        function bad(box, name) { return function (e) { if (here()) add(clear(box), [F.bar(name), say('Did not answer: ' + e.message)]); }; }
+        var s = F.get('sites', { q: q }).then(function (r) { if (here()) found(sites, 'Websites and channels', 'Found by Feedly. Anyone can be in here, so look before you follow.', r.list); }).catch(bad(sites, 'Websites and channels'));
+        var p = K.rpc('feed.pod', { k: 'find', q: q }).then(function (r) { if (here()) found(pods, 'Podcasts', 'Found by Podcast Index, the open directory. Hibiki has not checked them.', r.found.map(function (x) { return { n: x.title, u: x.url, by: x.by, i: x.art }; })); }).catch(bad(pods, 'Podcasts'));
+        Promise.all([s, p]).then(function () { ask.remove(); });
+      });
+      var ask = h('div', { class: 'row', style: 'margin-top:24px;gap:12px;flex-wrap:wrap;justify-content:flex-start' }, go, h('span', { class: 'm' }, 'Sends \u201C' + q.slice(0, 40) + '\u201D from your node to Feedly and Podcast Index'));
+      add(res, [blogs, sites, pods, ask]);
+      setTimeout(function () { if (here()) F.get('blogs', { q: q }).then(function (r) { if (here() && r.list.length) found(blogs, 'Personal blogs', (r.n > r.list.length ? 'The closest ' + r.list.length + ' of ' + r.n + '. ' : '') + 'From an open list of blogs written by people. Hibiki has not checked them one by one.', r.list); }, oops); }, 250);
     }
     function addIt(url, b) {
       b.disabled = true; b.textContent = 'Looking for its feed\u2026';
