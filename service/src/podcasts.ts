@@ -96,7 +96,7 @@ export function parseCaptions(s: string) {
 }
 
 /** Shows offered in Discover, by topic: made by tools/build-shows.mjs. */
-interface Offer { url: string; title: string; by: string; art: string; video: boolean; sats: boolean }
+interface Offer { url: string; title: string; by: string; art: string; video: boolean; sats: boolean; yt?: string }
 const OFFERS = (JSON.parse(fs.readFileSync(new URL('../src/shows.json', import.meta.url), 'utf8')) as [string, Offer[]][]).map(([topic, shows]) => [topic, shows.map((s) => ({ ...s, id: idOf(s.url), topic }))] as const);
 
 // ---- the shelf --------------------------------------------------------------
@@ -109,12 +109,13 @@ export function makePodcasts({ file, signer, cache, log = () => {}, get = open, 
     CREATE TABLE IF NOT EXISTS shows(id TEXT PRIMARY KEY, url TEXT, title TEXT, author TEXT, art TEXT, about TEXT, value TEXT, etag TEXT, modified TEXT, checked INT DEFAULT 0, error TEXT, follow INT DEFAULT 0, fav INT DEFAULT 0);
     CREATE TABLE IF NOT EXISTS eps(id TEXT PRIMARY KEY, show TEXT, title TEXT, date INT, dur INT, audio TEXT, video TEXT, vtype TEXT, art TEXT, about TEXT, chapters TEXT, transcript TEXT, value TEXT, guid TEXT, link TEXT);
     CREATE INDEX IF NOT EXISTS eps_show ON eps(show, date DESC);
+    CREATE INDEX IF NOT EXISTS eps_guid ON eps(guid);
     CREATE TABLE IF NOT EXISTS marks(ep TEXT PRIMARY KEY, pos INT DEFAULT 0, dur INT DEFAULT 0, played INT DEFAULT 0, fav INT DEFAULT 0, at INT DEFAULT 0);
     CREATE TABLE IF NOT EXISTS queue(ep TEXT PRIMARY KEY, n REAL);
     CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
   if (!db.prepare("SELECT 1 FROM pragma_table_info('shows') WHERE name='topic'").get()) db.exec('ALTER TABLE shows ADD COLUMN topic TEXT'); // before v0.2.33
   // Shows whose name and picture are known before their feed is read, so adding one is instant.
-  const known = new Map<string, { url: string; title: string; art: string; topic?: string }>(OFFERS.flatMap((g) => g[1]).map((s) => [s.id, s]));
+  const known = new Map<string, { url: string; title: string; art: string; topic?: string; yt?: string }>(OFFERS.flatMap((g) => g[1]).map((s) => [s.id, s]));
   const Q = new Map<string, ReturnType<typeof db.prepare>>();
   const sql = (s: string) => { let q = Q.get(s); if (!q) Q.set(s, q = db.prepare(s)); return q; };
   const all = (s: string, ...a: any[]) => sql(s).all(...a) as Row[];
@@ -123,6 +124,8 @@ export function makePodcasts({ file, signer, cache, log = () => {}, get = open, 
   const together = (f: () => void) => { db.exec('BEGIN'); try { f(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } };
   const reading = limit(1);
 
+  // What each feed last held, to skip one sent again unchanged. `heavy`: large feeds whose server never says "unchanged".
+  const held = new Map<string, string>(), heavy = new Set<string>();
   /** Reads one feed, if it changed since last time. */
   const refresh = (id: string) => reading(async () => {
     const s = one('SELECT * FROM shows WHERE id=?', id);
@@ -134,7 +137,10 @@ export function makePodcasts({ file, signer, cache, log = () => {}, get = open, 
       const parts: Buffer[] = []; let n = 0;
       const stop = setTimeout(() => res.destroy(new FetchError('the feed took too long', 504)), 60000);
       try { for await (const c of res) { n += c.length; if (n > FEED_CAP) { res.destroy(); throw new FetchError('the feed is too large', 413); } parts.push(c); } } finally { clearTimeout(stop); }
-      const f = parseFeed(Buffer.concat(parts).toString('utf8'));
+      const raw = Buffer.concat(parts), sum = crypto.createHash('sha256').update(raw).digest('hex');
+      if (held.get(id) === sum) { if (n > 1e6) heavy.add(id); run('UPDATE shows SET checked=?, error=NULL WHERE id=?', now(), id); return; }
+      const f = parseFeed(raw.toString('utf8'));
+      held.set(id, sum);
       together(() => {
         run('UPDATE shows SET title=?, author=?, art=?, about=?, topic=?, value=?, etag=?, modified=?, checked=?, error=NULL WHERE id=?', f.title, f.author, f.art, f.about, known.get(id)?.topic || f.topic, f.value, res.headers.etag || null, res.headers['last-modified'] || null, now(), id);
         const kept = new Set(all('SELECT ep FROM marks UNION SELECT ep FROM queue').map((r) => r.ep)), seen = new Set<string>();
@@ -146,13 +152,26 @@ export function makePodcasts({ file, signer, cache, log = () => {}, get = open, 
       });
     } catch (e) { run('UPDATE shows SET checked=?, error=? WHERE id=?', now(), String(e.message).slice(0, 200), id); throw e; }
   });
-  /** Every followed show whose feed is an hour old. Shows only looked at are dropped after a week. */
+  /** A show's own video channel, for shows that only put video on YouTube. This node reads the
+   *  channel's public list; a press opens YouTube itself. Shorts are left out. */
+  async function videos(id: string) {
+    const yt = known.get(id)?.yt;
+    if (!yt) return;
+    const x = (await read('https://www.youtube.com/feeds/videos.xml?channel_id=' + yt, { cap: 1024 * 1024 })).body.toString('utf8');
+    const l = [...x.matchAll(/<entry>[\s\S]*?<\/entry>/g)].map(([e]) => ({ url: tags(e, 'link')[0]?.href || '', title: line(inner(e, 'title'), 300), date: Math.floor(Date.parse(inner(e, 'published')) / 1000) || 0, art: secure(tags(e, 'media:thumbnail')[0]?.url || '') })).filter((v) => /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]+$/.test(v.url));
+    if (l.length) run('INSERT OR REPLACE INTO kv VALUES(?,?)', 'yt:' + id, JSON.stringify(l));
+  }
+  /** Every followed show not read for a quarter of an hour (an hour for `heavy` ones). Shows only looked at are dropped after a week. */
   let going = false;
   async function tick() {
     if (going) return; going = true;
     try {
       for (const r of all('SELECT id FROM shows WHERE follow=0 AND fav=0 AND checked<? AND id NOT IN (SELECT show FROM eps WHERE id IN (SELECT ep FROM marks UNION SELECT ep FROM queue))', now() - 7 * DAY)) together(() => { run('DELETE FROM eps WHERE show=?', r.id); run('DELETE FROM shows WHERE id=?', r.id); });
-      for (const r of all('SELECT id, url FROM shows WHERE follow=1 AND checked<? ORDER BY checked', now() - 3500)) await refresh(r.id).catch((e) => log('podcast', r.url, e.message));
+      for (const r of all('SELECT id, url, checked FROM shows WHERE follow=1 AND checked<? ORDER BY checked', now() - 850)) {
+        if (heavy.has(r.id) && r.checked > now() - 3500) continue;
+        await refresh(r.id).catch((e) => log('podcast', r.url, e.message));
+        await videos(r.id).catch((e) => log('podcast videos', r.url, e.message));
+      }
     } finally { going = false; }
   }
 
@@ -178,6 +197,27 @@ export function makePodcasts({ file, signer, cache, log = () => {}, get = open, 
     if (k === 'show') return all(`${EP} WHERE e.show=? ORDER BY e.date DESC`, id).map(ep);
     return all(`${EP} WHERE ${NEW} ORDER BY e.date DESC LIMIT 200`, since()).map(ep);
   }
+  const big = (r: Row) => ({ ...ep(r), big: signer.img(r.art || r.sart, 320) });
+  const followed = () => new Set(all('SELECT id FROM shows WHERE follow=1').map((r) => r.id as string));
+  /** The start of the show notes, without addresses and adverts. */
+  const gist = (s: string) => s.split('\n').map((x) => x.trim()).filter((x) => x.length > 50 && !/https?:|sponsor|discount|% off|promo code/i.test(x)).slice(0, 2).join(' ').slice(0, 320);
+  /** Listen's Home: one new episode per show, what you started, and five shows you do not follow, other ones each day. */
+  function front() {
+    const by = new Map<string, Row & { more: number }>(), fresh = all(`${EP} WHERE ${NEW} AND COALESCE(m.pos,0)=0 ORDER BY e.date DESC LIMIT 200`, since());
+    for (const r of fresh) { const had = by.get(r.show); if (had) had.more++; else by.set(r.show, { ...r, more: 0 }); }
+    const mine = followed(), day = new Date().toISOString().slice(0, 10), order = (s: string) => idOf(day + s);
+    const pool = OFFERS.map((g) => g[1].filter((s) => !mine.has(s.id)).sort((a, b) => (order(a.id) < order(b.id) ? -1 : 1))[0]).filter(Boolean).sort((a, b) => (order(a.topic) < order(b.topic) ? -1 : 1));
+    return {
+      at: one('SELECT MAX(checked) AS at FROM shows WHERE follow=1')?.at || 0, ids: fresh.map((r) => r.id),
+      just: [...by.values()].slice(0, 7).map((r, i) => ({ ...big(r), more: r.more, about: i ? '' : gist(one('SELECT about FROM eps WHERE id=?', r.id)?.about || '') })),
+      on: all(`${EP} WHERE m.pos>0 AND m.played=0 ORDER BY m.at DESC LIMIT 3`).map(big),
+      daily: pool.slice(0, 5).map((s) => ({ id: s.id, url: s.url, title: s.title, topic: s.topic, art: signer.img(s.art, 320) })),
+    };
+  }
+  /** The newest YouTube videos of followed shows, as links. */
+  const tube = () => { const mine = followed(); return all("SELECT k, v FROM kv WHERE k LIKE 'yt:%'").filter((r) => mine.has(r.k.slice(3))).flatMap((r) => { const by = one('SELECT title FROM shows WHERE id=?', r.k.slice(3))!.title; return (JSON.parse(r.v) as Row[]).map((v) => ({ ...v, by, art: signer.img(v.art, 320) }) as Row); }).sort((a, b) => b.date - a.date).slice(0, 12); };
+  /** The episode with this public ID, when this node knows it. */
+  const byGuid = (guid: string) => all(`${EP} WHERE e.guid=? LIMIT 1`, guid).map(big)[0] || null;
   /** For News (ADR-0020): the newest episodes of these shows, one each, and whether a show is followed. */
   const latest = (ids: string[], days = 7) => ids.flatMap((id) => all(`${EP} WHERE s.follow=1 AND e.show=? AND e.date>? ORDER BY e.date DESC LIMIT 1`, id, now() - days * DAY).map(ep)).sort((a, b) => b.date - a.date);
   const follows = (id: string) => !!one('SELECT follow FROM shows WHERE id=?', id)?.follow;
@@ -207,6 +247,17 @@ export function makePodcasts({ file, signer, cache, log = () => {}, get = open, 
   }); };
   const transcript = (id: string) => { const u = fileOf(id, 'transcript'); return kept('podtr|' + u, async () => parseCaptions((await read(u, { cap: 4 * 1024 * 1024 })).body.toString('utf8'))); };
 
+  /** The show, title and picture of an episode page on Fountain or OnlyBoosts, for episodes of shows this node does not read. */
+  const linked = async (url: string) => {
+    if (!/^https:\/\/(fountain\.fm|onlyboosts\.social)\/episode\/[\w%.:-]+$/.test(url)) return null;
+    const c = await kept('podln|' + url, async () => {
+      const m: Record<string, string> = {}; for (const a of tags((await read(url, { cap: 3 * 1024 * 1024 })).body.toString('utf8'), 'meta')) if (a.property) m[a.property] ??= a.content || '';
+      const t = m['og:title'] || '', f = t.split(' \u2022 '), o = /^(.*) \u2014 (.*) \| OnlyBoosts$/.exec(t);
+      return { show: line(o ? o[2] : f.length > 2 ? f[0] : '', 200), title: line(o ? o[1] : f.length > 2 ? f.slice(1, -1).join(' \u2022 ') : '', 300), art: secure(m['og:image'] || '') };
+    });
+    return c.title ? { url, show: c.show as string, title: c.title as string, art: signer.img(c.art, 320) } : null;
+  };
+
   /** Adds a show by its feed address, reading it once so a wrong address says so. */
   async function add(raw: unknown) {
     const url = secure(String(raw || ''));
@@ -230,6 +281,8 @@ export function makePodcasts({ file, signer, cache, log = () => {}, get = open, 
     const k = p.get('k') || '', id = p.get('id') || '';
     if (id && !ID.test(id)) throw new FetchError('bad id', 400);
     if (k === 'home') return home();
+    if (k === 'front') return front();
+    if (k === 'vid') return { eps: list(k, id), yt: tube() };
     if (k === 'offers') return offers();
     if (k === 'ep') return full(id);
     if (k === 'ch') return chapters(id);
@@ -246,7 +299,7 @@ export function makePodcasts({ file, signer, cache, log = () => {}, get = open, 
     if (op === 'follow') {
       const url = secure(String(b.url || '')), k = url && known.get(idOf(url));
       if (k && on && !one('SELECT id FROM shows WHERE id=?', idOf(url))) { run('INSERT INTO shows(id,url,title,art,topic) VALUES(?,?,?,?,?)', idOf(url), url, k.title, k.art, k.topic || ''); refresh(idOf(url)).catch((e) => log('podcast', url, e.message)); }
-      const s = k ? idOf(url) : b.url ? await add(b.url) : id; if (!one('SELECT id FROM shows WHERE id=?', s)) throw new FetchError('show not found', 404); run('UPDATE shows SET follow=? WHERE id=?', on ? 1 : 0, s); }
+      const s = k ? idOf(url) : b.url ? await add(b.url) : id; if (!one('SELECT id FROM shows WHERE id=?', s)) throw new FetchError('show not found', 404); run('UPDATE shows SET follow=? WHERE id=?', on ? 1 : 0, s); if (on) videos(s).catch((e) => log('podcast videos', e.message)); }
     else if (op === 'favshow') run('UPDATE shows SET fav=? WHERE id=?', on ? 1 : 0, id);
     else if (op === 'fav') { isEp(); mark(id, 'fav=?, at=CASE WHEN at=0 THEN ? ELSE at END', on ? 1 : 0, now()); }
     else if (op === 'played') { isEp(); mark(id, 'played=?, pos=0, at=?', on ? 1 : 0, now()); if (on) run('DELETE FROM queue WHERE ep=?', id); }
@@ -271,5 +324,5 @@ export function makePodcasts({ file, signer, cache, log = () => {}, get = open, 
     } else throw new FetchError('unknown action', 400);
     return home();
   }
-  return { view, act, tick, about, latest, follows, close: () => db.close() };
+  return { view, act, tick, about, latest, follows, byGuid, linked, close: () => db.close() };
 }

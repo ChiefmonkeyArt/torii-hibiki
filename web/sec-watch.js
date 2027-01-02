@@ -22,10 +22,13 @@ HibikiNap.def('watch', function (K) {
     P.get('vid').then(function (r) {
       var l = r.eps.filter(function (x) { return P.canSee(x) && !(e && P.mode === 'v' && x.id === e.id); });
       if (!top.isConnected) return;
+      // Videos a show only puts on YouTube: pictures come through the node, a press opens YouTube.
+      function yt() { if (r.yt.length) add(top, [sec('Your shows on YouTube', 'Open on YouTube'), h('div', { class: 'grid sm' }, r.yt.slice(0, 8).map(function (x) { return btn([P.art(x.art), h('b', {}, x.title), h('span', { class: 'm' }, x.by + ' \u00B7 ' + ago(x.date))], { class: 'glass vcd', title: x.title + ' (opens on YouTube)' }, function () { K.tell('feed.open', { url: x.url }); }); }))]); }
+      if (!l.length && r.yt.length) return yt();
       if (!l.length) return add(top, h('div', { class: 'glass empty' }, h('p', {}, 'Follow a show with video and its episodes play here.'), btn('Find video shows', { class: 'btn p' }, function () { S.pod = { k: 'discover', vid: true }; K.go('listen'); })));
       add(top, [sec('Your shows', 'Video episodes \u00B7 played through your node at 720p'), h('div', { class: 'grid sm' }, l.slice(0, 12).map(function (x) {
         return btn([P.art(x.big || x.art), h('b', {}, x.title), h('span', { class: 'm' }, [x.by, ago(x.date), P.len(x.dur)].join(' \u00B7 '))], { class: 'glass vcd', title: x.title }, function () { P.play(x.id, 'v').then(function () { K.render(); window.scrollTo(0, 0); }); });
-      }))]);
+      }))]); yt();
     });
     P.draw = null;
   }

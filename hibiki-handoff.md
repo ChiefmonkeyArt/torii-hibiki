@@ -7,13 +7,13 @@
 First install on a new server (Kobo had its first install, v0.2.15, on 2026-12-30; ADR-0007):
 
 ```bash
-git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.41 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
+git clone https://git.plebeian.app/npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6/torii-hibiki.git ~/torii-hibiki && cd ~/torii-hibiki && git checkout v0.2.42 && sudo ./install.sh hibiki.kobo.plebeian.app npub1a3um269aaf3u5cy37kuykrrrnsg2pyv7za06pxjduv25lq5sdujs2qmdj6
 ```
 
 Updates (address, owner and secret are kept):
 
 ```bash
-cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.41 && sudo ./install.sh
+cd ~/torii-hibiki && git fetch --tags && git checkout v0.2.42 && sudo ./install.sh
 ```
 
 It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. With no Node 22.13+ on the server it keeps its own pinned copy in `/apps/hibiki/node-v*` (`NODE_VERSION` and two checksums in `install.sh`; bump them together). There is no agent deploy access: ADR-0002 is retired.
@@ -22,7 +22,7 @@ It needs Caddy running from `/etc/caddy/Caddyfile` with `import sites/*.caddy`. 
 
 **What the service does:** reads the owner's follows and where they post (NIP-65), stores 14 days of their public posts and reactions in SQLite, works out public features (circle, friend-of-friend, reactions, zaps, spam), and proxies images, video and link previews so third-party hosts never see the reader. It relays only events the owner signed in their own signer after confirming. It holds no keys.
 
-**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.41"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
+**Live check:** `curl -s https://hibiki.kobo.plebeian.app/hibiki/api/health` returns `"version":"0.2.42"` and `"img"` (the image backend). Logs: `journalctl -u hibiki-feed -n 50`.
 
 **Development:** `HIBIKI_DEV=1` (with owner, secret, data dir and origin in env) lets loopback requests skip sign-in; never set it on a VPS (the installer never writes it). Run `node service/src/server.ts` and `node tools/dev-server.mjs` (serves `web/` with the production headers on :8790 and proxies the API). Tests: `npm test` (needs `npm ci` in `service/`). Running the source and the tests needs Node 22.18+, which reads `.ts` files as they are; a server runs the built files and still needs only 22.13+.
 
@@ -117,6 +117,8 @@ The installer now keeps two releases. Live result on chiefmonkey.art (v0.2.8): 1
 **v0.2.34 (ADR-0021):** public groups (NIP-29). `service/src/groups.ts` reads group servers and answers `/api/groups` (one read and one write route). Messages stay in memory; `/var/lib/hibiki/groups.json` holds servers, groups and last-read times, so **it is not a cache**. The relay library waits 30 seconds for a sign-in by default; `NOWAIT` turns that off so the owner is asked at once, and a test holds it. In the page, `sec-groups.js` is Discover, the list and the forms; `sec-room.js` is one group. `group()` in `shell.js` signs; the shell is at its 8 KB limit, so make room before adding to it.
 
 **v0.2.35 (ADR-0022):** private groups with Cordn. `install.sh` also runs the coordinator: unit `hibiki-cordn`, key in `/etc/hibiki/cordn.env` (root only), data and seven nightly copies in `/var/lib/hibiki-cordn`, no open port. `HIBIKI_CORDN=off` turns it off; another coordinator's npub uses that one instead. If it does not start, Hibiki still updates and private groups stay hidden. Source is `tools/cordn`: `upstream/` is Cordn's own code (MIT, keep it close to theirs), `engine.ts` is the groups, `disk.ts` the browser store, `link.ts` the sealed transport, `entry.ts` what the page may ask for. After any change run `node tools/build-cordn.mjs`. `service/src/cordn.ts` is the sealed hop. `HIBIKI_CORDN` (npub or hex of the coordinator) turns it on; `HIBIKI_CORDN_RELAYS` is a list with commas, as the installer drops spaces. In the page, `sec-private.js` has the dialogs, and `sec-groups.js` and `sec-room.js` show public and private groups alike. Chat keys are in the browser only: never log them or send them to the node. Interop with Cordn's own client was checked by hand on 2027-01-01; do it again when Cordn or ts-mls changes version.
+
+**v0.2.42 (ADR-0019):** Listen opens on Home (`web/sec-home.js`). `front()` in `podcasts.ts` answers `k=front`; `circle()` in `podtalk.ts` answers `k=circle` and asks relays only while the page is open. Feeds are read every 15 minutes. `yt` in `shows.json` is a show's YouTube channel, listed in Watch as links. Nothing new to set up on the server.
 
 **v0.2.41 (ADR-0020):** News settings > Find sources has an Alternative choice: 72 sources under seven headings, 62 of them new and none followed from the start. In `newslist.ts`, `g` is the heading and `slow` keeps 60 days of stories. The section for sport, culture and health is now called Life and sport. Nothing new to set up on the server.
 

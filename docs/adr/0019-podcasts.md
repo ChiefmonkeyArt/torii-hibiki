@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (the owner, 31 December 2026: "these layouts are great"). Discover added the same day at the owner's request
 - **Date:** 2026-12-31
-- **Ships in:** v0.2.31 (following, player, queue, favourites, chapters, transcripts, video); v0.2.37 (Discover, comments, zaps and streaming sats)
+- **Ships in:** v0.2.31 (following, player, queue, favourites, chapters, transcripts, video); v0.2.37 (Discover, comments, zaps and streaming sats); v0.2.42 (Home and livelier checks)
 
 ## The problem
 
@@ -51,6 +51,20 @@ The owner asked for these on 31 December 2026.
    - "None" sends the comment without sats. Without a connected wallet, only that choice is offered, because Hibiki cannot see whether an outside wallet has paid.
    - The amount on another person's comment is what their app says. Hibiki cannot prove it, so amounts never change the order of the chat.
    - Payments carry the words and the episode's name where the receiving wallet accepts a note. The [podcast payment note](https://podcasting2.org/docs/podcast-namespace/examples/value/metadata) is not used: it needs a public address for each payment.
+
+## Home, and keeping it lively (v0.2.42, approved by the owner on 2027-01-02)
+
+The owner found Listen the same from one day to the next. Feeds were read about once an hour, and the page asked for its list once and never again.
+
+1. **Listen opens on Home** when a show is followed: Just out (one new episode per show), Carry on, what your circle is talking about, and five shows not followed, one from each of five topics, changed each day. Happening now and Up next sit at the side.
+2. **Feeds are read every 15 minutes.** On 2 January 2027, 84 of the 92 offered shows answered "not changed", so nothing was downloaded again. A feed sent again unchanged is not stored again, and one over 1 MB whose server never says "not changed" stays hourly.
+3. **The page never moves while you read.** New episodes wait behind a button. Counts change in place.
+4. **Live counts are for what is on screen.** An open Home asks the node every 30 seconds and stops when the tab is hidden. The node asks the relays for new posts every 3 minutes and for their likes, replies, reposts and zaps every 25 seconds at most, and only while someone asks.
+5. **"Talking about" comes from posts.** As far as we know, no app shares what people are playing. Posts and comments that name an episode by its public ID are used, from people you follow, this week. Boosted amounts are what the app says and are not proven.
+6. **Episodes of shows you do not follow** get their name and picture from the Fountain or OnlyBoosts page the post links to, read by the node and kept. A press opens that page.
+7. **Video only on YouTube:** a show in `shows.json` can name its channel (`yt`). The node reads the channel's public list, leaves out Shorts, and Watch shows the videos as links that open on YouTube. The pictures come through the node. Nothing from Google loads in Hibiki. American Alchemy with Jesse Michels is the first.
+
+Today and Circle are to get the same treatment next.
 
 ## Video goes through the node
 

@@ -101,3 +101,33 @@ test('Discover offers shows by topic, and a press follows one at once while its 
   const d = await pods.view(new URLSearchParams({ k: 'home' })); assert.deepEqual([d.reading, d.counts.new, d.shows[0].topic], [0, 1, 'Bitcoin']);
   assert.equal((await pods.act({ op: 'follow', url: s.url, id: s.id, on: false })).shows.length, 0);
 });
+
+test('Home offers one new episode per show, what you started, and five shows you do not follow', async (t) => {
+  const s = shelf(t, () => ({ body: feed([item(1), item(2), item(3)]) }));
+  await s.act('follow', { url: URL1, on: true });
+  let f = await s.view('front');
+  assert.equal(f.just.length, 1); assert.equal(f.just[0].more, 2); assert.equal(f.ids.length, 3); assert.ok(f.at > 0);
+  assert.equal(f.daily.length, 5); assert.equal(new Set(f.daily.map((x) => x.topic)).size, 5, 'five topics');
+  assert.deepEqual((await s.view('front')).daily, f.daily, 'the same all day');
+  await s.act('place', { id: f.just[0].id, pos: 60, dur: 100 });
+  const g = await s.view('front');
+  assert.equal(g.on[0].id, f.just[0].id); assert.notEqual(g.just[0].id, f.just[0].id, 'a started episode moves to Carry on');
+  assert.equal(s.pods.byGuid('g2').title, 'Episode 2 & more'); assert.equal(s.pods.byGuid('nope'), null);
+});
+
+test('a show with its videos on YouTube lists them as links, without Shorts', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hibiki-pod-')), asked = [];
+  const entry = (u, n) => `<entry><title>${n} &amp; more</title><link rel="alternate" href="${u}"/><published>2026-12-30T23:05:30+00:00</published><media:group><media:thumbnail url="https://i1.ytimg.com/vi/x/hq.jpg"/></media:group></entry>`;
+  const pods = makePodcasts({ file: path.join(dir, 'p.db'), signer: { img: (u) => u && '/i/' + u, media: (u) => u }, cache: { get: async () => null, put: async () => {} },
+    get: async (url) => ({ url, res: Object.assign(Readable.from([Buffer.from(feed([item(1)]))]), { statusCode: 200, headers: {} }) }),
+    read: async (u) => { asked.push(u); return { body: Buffer.from(/youtube/.test(u) ? '<feed>' + entry('https://www.youtube.com/watch?v=abc', 'Long') + entry('https://www.youtube.com/shorts/def', 'Short') + entry('https://evil.example/watch?v=1', 'Other') + '</feed>' : '<meta property="og:title" content="A Show \u2022 An episode \u2022 Listen on Fountain"/><meta property="og:image" content="https://cdn.example/a.jpg"/>') }; } });
+  t.after(() => { pods.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const url = 'https://feeds.megaphone.fm/jessemichels', vid = () => pods.view(new URLSearchParams({ k: 'vid' }));
+  await pods.act({ op: 'follow', url, on: true }); await new Promise((r) => setTimeout(r, 60));
+  const { yt } = await vid();
+  assert.deepEqual(yt.map((v) => [v.title, v.url, v.art]), [['Long & more', 'https://www.youtube.com/watch?v=abc', '/i/https://i1.ytimg.com/vi/x/hq.jpg']]);
+  const { shows } = await pods.view(new URLSearchParams({ k: 'home' }));
+  await pods.act({ op: 'follow', id: shows[0].id, on: false }); assert.equal((await vid()).yt.length, 0, 'gone when unfollowed');
+  assert.deepEqual(await pods.linked('https://fountain.fm/episode/abc'), { url: 'https://fountain.fm/episode/abc', show: 'A Show', title: 'An episode', art: '/i/https://cdn.example/a.jpg' });
+  asked.length = 0; assert.equal(await pods.linked('https://evil.example/episode/abc'), null); assert.equal(asked.length, 0, 'only the two known sites are read');
+});

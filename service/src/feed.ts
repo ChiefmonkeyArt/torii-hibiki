@@ -580,5 +580,5 @@ export function makeFeed({ cfg, store, ingest, signer, links = null }: { cfg: Co
       .sort((a, b) => rank(a[1]) - rank(b[1]) || fans(b[0]) - fans(a[0]) || a[1].name.localeCompare(b[1].name)).slice(0, 40).map(([pk, p]) => card(pk, p));
   }
 
-  return { cards, people, mentionPks, section, thread, note, author, share, signal, profile, warmLinks, SECTIONS };
+  return { engagement, cards, people, mentionPks, section, thread, note, author, share, signal, profile, warmLinks, SECTIONS };
 }
